@@ -4,10 +4,24 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
-## Unreleased
+## 1.1.38 — 2026-11-29
+
+### Security
+- Weekly supply-chain pass. Default Roundcube download is **1.7.7** (upstream 1.7 security release, 2026-11-23: spellcheck ATD HTTP request injection, CSS-scoping bypasses, SVG FuncIRI remote-content bypass, CSS-proxy response disclosure, washtml namespace-prefixed attribute bypass on PHP &lt; 8.4, ImageMagick insecure attachments, Sieve comparator and body/address/envelope injection, TNEF decoder DoS, XIMSS password-plugin XML injection, TLS capability fallback to cleartext). The generated `install-roundcube.sh` helper uses the same default. An existing on-disk tree is not rewritten until webmail is installed again. `roundcubemail-1.7.7-complete.tar.gz` exists (HTTP 200).
+- SnappyMail stays **3.1.4** (latest application tarball; no 3.1.5).
+- `ip-address` override lifted to **10.7.7** (10.7.7 labels IPv4-translated and reserved space in `getType`).
+- `ip@2.0.1` (via `bittorrent-tracker@11.2.3`) still has no upstream patch. The tracker calls `ip.toString()` only, in UDP announce parsing. Panel DDNS uses its own public-IP checks. No override or fork. See [docs/security/2026-11-29-supply-chain.md](docs/security/2026-11-29-supply-chain.md).
 
 ### Dependency upgrades
-- i18next **27.2.2** and react-i18next **18.0.3** together. Dependabot #32 (react-i18next 18 while locking i18next ^26.7.2) and #33 (i18next 27 alone) conflict and are not merged as-is. Panel init keeps `fallbackLng`, `enableSelector: false`, `initAsync: false`, and sets `returnEmptyString: true` so optional empty hints stay blank. Types set `strictInterpolationChecks: false` so helpers that take `(key, opts?) => string` still accept `TFunction`. Package versions stay **1.1.37**.
+- Already on main since 2026-11-23, now in this cut: `@testing-library/jest-dom` **8.0.0** (Dependabot #31; breaking change only drops Vitest &lt;5; this repo is on Vitest 5.1). i18next **27.2.2** and react-i18next **18.0.3** together (#34). Dependabot #28/#29/#32/#33 were closed as superseded and are not reopened. Panel init keeps `fallbackLng`, `enableSelector: false`, `initAsync: false`, and `returnEmptyString: true` so optional empty hints stay blank. Types set `strictInterpolationChecks: false` so helpers that take `(key, opts?) => string` still accept `TFunction`.
+- Direct patch/minor this week: i18next **27.2.10**, Vitest **5.1.2** / `@vitest/coverage-v8` **5.1.2**, Vite **8.4.0**, `react-router-dom` **7.18.7**, `ws` **8.23.1**, `@types/node` **26.6.11**, `@types/react` **19.3.3**, `bencode` **4.0.1**.
+- Override: `ip-address` **10.7.7**. Release npm CLI stays **11.21.3** (latest 11.x).
+- Left on the current line: pnpm **9.15.9** (12.23.0 deferred), installer `pm2@6.0.14` and `node-gyp-build@4.8.4`, npm CLI 12, Kotlin compiler **2.1.0**.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.1.38**.
+
+### Internal & CI
+- Actions remain SHA-pinned at checkout **v7.0.1**, setup-node **v7.1.0**, and pnpm/action-setup **v6.1.1**. No newer release of those three.
+- README pages keep the latest three versions. Older notes live here.
 
 ## 1.1.37 — 2026-11-22
 

@@ -4,10 +4,24 @@
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
 
-## Unreleased
+## 1.1.38 — 2026-11-29
+
+### 安全
+- 每週供應鏈檢查。Roundcube 預設下載改為 **1.7.7**（上游 2026-11-23 安全發布：spellcheck ATD HTTP 請求注入、CSS 作用域繞過、SVG FuncIRI 遠端內容繞過、CSS proxy 回應洩露、PHP &lt; 8.4 上 washtml 命名空間前綴屬性繞過、ImageMagick 不安全附件、Sieve comparator 同 body／address／envelope 注入、TNEF 解碼器 DoS、XIMSS 密碼外掛 XML 注入、TLS capability 回落到明文）。產生的 `install-roundcube.sh` 用同一個預設。已經喺磁碟上的目錄，要再裝一次 webmail 先會換。`roundcubemail-1.7.7-complete.tar.gz` 存在（HTTP 200）。
+- SnappyMail 維持 **3.1.4**（最新應用程式 tarball；沒有 3.1.5）。
+- `ip-address` 覆寫抬到 **10.7.7**（10.7.7 在 `getType` 標出 IPv4-translated 同 reserved 空間）。
+- 經 `bittorrent-tracker@11.2.3` 的 `ip@2.0.1` 仍然沒有上游修補。tracker 只喺 UDP announce 解析呼叫 `ip.toString()`。面板 DDNS 用自己的公網 IP 檢查。沒有加 override 或 fork。見 [docs/security/2026-11-29-supply-chain-ZH.md](docs/security/2026-11-29-supply-chain-ZH.md)。
 
 ### 依賴升級
-- i18next **27.2.2** 同 react-i18next **18.0.3** 一齊升。Dependabot #32（react-i18next 18 仍然鎖 i18next ^26.7.2）同 #33（只升 i18next 27）互相衝突，唔會原樣合併。面板 init 維持 `fallbackLng`、`enableSelector: false`、`initAsync: false`，並設 `returnEmptyString: true`，空嘅提示字串保持空白。型別設 `strictInterpolationChecks: false`，`(key, opts?) => string` 嘅 helper 仍然接受 `TFunction`。套件版本維持 **1.1.37**。
+- 2026-11-23 已在 main，今次一齊出：`@testing-library/jest-dom` **8.0.0**（Dependabot #31；唯一破壞性改動是去掉 Vitest &lt;5；本倉已用 Vitest 5.1）。i18next **27.2.2** 同 react-i18next **18.0.3** 一齊（#34）。Dependabot #28／#29／#32／#33 當被取代關閉，唔會重開。面板 init 維持 `fallbackLng`、`enableSelector: false`、`initAsync: false`，並設 `returnEmptyString: true`，空嘅提示字串保持空白。型別設 `strictInterpolationChecks: false`，`(key, opts?) => string` 嘅 helper 仍然接受 `TFunction`。
+- 今週直接修補／次版本：i18next **27.2.10**、Vitest **5.1.2**／`@vitest/coverage-v8` **5.1.2**、Vite **8.4.0**、`react-router-dom` **7.18.7**、`ws` **8.23.1**、`@types/node` **26.6.11**、`@types/react` **19.3.3**、`bencode` **4.0.1**。
+- 覆寫：`ip-address` **10.7.7**。發布用 npm CLI 維持 **11.21.3**（11.x 最新）。
+- 留在現有線：pnpm **9.15.9**（12.23.0 延後）、安裝程式 `pm2@6.0.14` 同 `node-gyp-build@4.8.4`、npm CLI 12、Kotlin 編譯器 **2.1.0**。
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.38**。
+
+### 內部／CI
+- Actions 仍然 SHA 釘在 checkout **v7.0.1**、setup-node **v7.1.0**、pnpm/action-setup **v6.1.1**。呢三個沒有更新的發布。
+- README 只保留最近三個版本。更早的紀錄在本檔。
 
 ## 1.1.37 — 2026-11-22
 
