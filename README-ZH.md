@@ -39,13 +39,27 @@
 |:-----------|:-------------|:---------|:---------|
 | 你操作的一台 Linux — VPS 或實體機 | 面板、CLI 與 API 同一模型 | 改主機需要 **root** + `YSK_EXECUTE=1`。預演不會報成功 | 網站、電郵、資料庫、DNS／SSL、防護、Docker |
 
+## 1.1.38 新內容
+
+### 安全
+- 每週供應鏈檢查。新裝 Roundcube 預設 **1.7.7**（上游 1.7 安全發布，2026-11-23）。SnappyMail 維持 **3.1.4**。經 `bittorrent-tracker` 的殘餘 `ip@2.0.1` 沒有變（上游沒有修補版）。報告：[docs/security/2026-11-29-supply-chain-ZH.md](docs/security/2026-11-29-supply-chain-ZH.md)。
+
+### 依賴升級
+- `@testing-library/jest-dom` **8.0.0**（Dependabot #31；唯一破壞性改動是去掉 Vitest &lt;5）。i18next **27.2.10** 配 react-i18next **18.0.3**（#34 已落地 27.2.2／18.0.3；Dependabot #28／#29／#32／#33 當被取代關閉）。
+- Vitest **5.1.2**、Vite **8.4.0**、`react-router-dom` **7.18.7**、`ws` **8.23.1**、`@types/node` **26.6.11**、`@types/react` **19.3.3**、`bencode` **4.0.1**。`ip-address` 覆寫 **10.7.7**。發布用 npm CLI 維持 **11.21.3**。pnpm 維持 **9.15.9**。
+
+### 內部／CI
+- GitHub Actions SHA 釘沒有變（checkout **v7.0.1**、setup-node **v7.1.0**、`pnpm/action-setup` **v6.1.1**）。
+- 本頁只保留最近三個版本。
+- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.38**。
+
 ## 1.1.37 新內容
 
 ### 安全
 - 每週供應鏈檢查。新裝 SnappyMail 預設 **3.1.4**（應用程式 tarball 存在；3.1.0–3.1.2 新安裝有嚴重錯誤）。Roundcube 維持 **1.7.6**。經 `bittorrent-tracker` 的殘餘 `ip@2.0.1` 沒有變（上游沒有修補版）。報告：[docs/security/2026-11-22-supply-chain-ZH.md](docs/security/2026-11-22-supply-chain-ZH.md)。
 
 ### 依賴升級
-- Vitest **5.1.1**、`react-router-dom` **7.18.6**、`sql.js` **1.17.0**、`@testing-library/user-event` **14.6.13**。`source-map-js` 覆寫 **1.2.4**。發布用 npm CLI **11.21.3**。pnpm 維持 **9.15.9**。i18next **27.2.2** 配 react-i18next **18.0.3**（一齊升；Dependabot #32／#33 唔會原樣合併）。
+- Vitest **5.1.1**、`react-router-dom` **7.18.6**、`sql.js` **1.17.0**、`@testing-library/user-event` **14.6.13**。`source-map-js` 覆寫 **1.2.4**。發布用 npm CLI **11.21.3**。pnpm 維持 **9.15.9**。i18next 27／react-i18next 18 繼續延後（Dependabot #28／#29；未同意）。
 
 ### 內部／CI
 - GitHub Actions SHA 釘沒有變（checkout **v7.0.1**、setup-node **v7.1.0**、`pnpm/action-setup` **v6.1.1**）。
@@ -64,19 +78,6 @@
 - GitHub Actions SHA 釘沒有變（checkout **v7.0.1**、setup-node **v7.1.0**、`pnpm/action-setup` **v6.1.1**）。
 - 本頁只保留最近三個版本。
 - **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.36**。
-
-## 1.1.35 新內容
-
-### 安全
-- 每週供應鏈檢查。新裝 SnappyMail 預設 **3.0.0**（上游 2026-11-05 安全主版本）。PHP ≥ **8.2**（產品預設）。已經喺磁碟上的 2.38.2 目錄，要再裝一次 webmail 先會換。經 `bittorrent-tracker` 的殘餘 `ip@2.0.1` 沒有變（上游沒有修補版）。報告：[docs/security/2026-11-08-supply-chain-ZH.md](docs/security/2026-11-08-supply-chain-ZH.md)。
-
-### 依賴升級
-- `maxmind` **5.0.8**、Vite **8.3.6**、`@simplewebauthn/server` **14.1.0**（`install.sh` 修復釘一致）、`@vitejs/plugin-react` **6.2.1**、Vitest **5.1.0**、`playwright-core` **1.65.0**、i18next **26.7.2**、`react-i18next` **17.1.13**、`ip-address` 覆寫 **10.7.6**。發布用 npm CLI **11.21.2**。pnpm 維持 **9.15.9**。
-
-### 內部／CI
-- GitHub Action `pnpm/action-setup` **v6.1.1**。
-- 本頁只保留最近三個版本。
-- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.35**。
 
 [完整變更紀錄](./CHANGELOG.zh.md)
 

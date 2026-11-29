@@ -30,6 +30,18 @@ Free, open, **single-host**. Install on your VPS or bare metal. The same core dr
 
 Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 
+## What's new in 1.1.38
+
+### Security
+- Weekly supply-chain pass. New Roundcube installs default to **1.7.7**. SnappyMail stays **3.1.4**. Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged. Report: [2026-11-29 supply chain](https://github.com/yanshekki/ysk-server/blob/main/docs/security/2026-11-29-supply-chain.md).
+
+### Dependency upgrades
+- `@testing-library/jest-dom` **8.0.0** (#31). i18next **27.2.10** and react-i18next **18.0.3** (#34). Vitest **5.1.2**, Vite **8.4.0**, `react-router-dom` **7.18.7**, `ws` **8.23.1**. pnpm stays **9.15.9**.
+
+### Internal & CI
+- This page keeps the latest three versions.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.38**.
+
 ## What's new in 1.1.37
 
 ### Security
@@ -53,18 +65,6 @@ Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 ### Internal & CI
 - This page keeps the latest three versions.
 - `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.36**.
-
-## What's new in 1.1.35
-
-### Security
-- Weekly supply-chain pass. New SnappyMail installs default to **3.0.0**. PHP ≥ **8.2** (product default). Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged. Report: [2026-11-08 supply chain](https://github.com/yanshekki/ysk-server/blob/main/docs/security/2026-11-08-supply-chain.md).
-
-### Dependency upgrades
-- `maxmind` **5.0.8**, Vite **8.3.6**, `@simplewebauthn/server` **14.1.0**, `@vitejs/plugin-react` **6.2.1**, Vitest **5.1.0**, `playwright-core` **1.65.0**, i18next **26.7.2**, `react-i18next` **17.1.13**. pnpm stays **9.15.9**.
-
-### Internal & CI
-- This page keeps the latest three versions.
-- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.35**.
 
 [Full changelog](https://github.com/yanshekki/ysk-server/blob/main/CHANGELOG.md)
 
@@ -133,8 +133,8 @@ ysk-server readiness --json
 | Package | Role |
 |:--------|:-----|
 | **[ysk-server](https://www.npmjs.com/package/ysk-server)** | **This package** — CLI + API + embedded panel |
-| [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) | Types and locales (1.1.37) |
-| [ysk-server-core](https://www.npmjs.com/package/ysk-server-core) | Hosting and security core (1.1.37) |
+| [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) | Types and locales (1.1.38) |
+| [ysk-server-core](https://www.npmjs.com/package/ysk-server-core) | Hosting and security core (1.1.38) |
 
 `ysk-server` **bundles** shared and core so `npm install -g` is reliable.
 
