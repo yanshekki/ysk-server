@@ -18,7 +18,7 @@ See [../getting-started/install.md](../getting-started/install.md) · [setup.md]
 ## 2. Secure the panel
 
 1. Login → change password if bootstrap was weak (`mustChangePassword` shows a form on `/login`).  
-2. Enable **panel 2FA** (Security).  
+2. Enable **panel 2FA** or register a **WebAuthn Passkey** (Security) for one-tap sign-in on `/login`; follow the Dashboard **Host Go-Live Checklist** and press `⌘K` / `Ctrl+K` anywhere to open the Command Palette.  
 3. Prefer listen `127.0.0.1` + reverse proxy / SSH tunnel.  
 4. Optional: `security.require_admin_totp`.  
 

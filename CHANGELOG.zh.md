@@ -4,6 +4,32 @@
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
 
+## 1.2.0 — 2026-12-06
+
+### 新功能
+- **Design System 2.0 與原生深淺雙主題** — 首幀同步解析外觀主題（`system`／`light`／`dark`，消除啟動閃白）、全站符合 WCAG AA 對比度（`≥ 4.5:1`）、恢復 `sm`／`md`／`lg` 三級按鈕尺寸、內建 50+ 枚向量 SVG `FeatureIcon` 圖標、右側滑出 `Drawer` 面板，以及零外部依賴的 SVG `Sparkline` 即時折線與 `MetricRing` 環形指標元件。
+- **端到端 WebAuthn Passkey 無密碼登入** — `/login` 新增一鍵 Passkey 登入按鈕，串接後端 `POST /api/v1/auth/webauthn/login/begin` 與 `POST /api/v1/auth/webauthn/login/finish`。
+- **置中模態全域命令面板（`⌘K`／`Ctrl+K`）** — 自動識別作業系統快捷鍵，零輸入時即顯示快捷操作、已釘選資源與最近瀏覽，並支援即時搜尋頁面與主機資源。
+- **環形時序指標庫與行動端終端機工具列** — 後端每 30 秒採樣時序歷史（`GET /api/v1/metrics/history`，保留最近 120 筆），驅動儀表板即時 CPU／記憶體趨勢圖與「主機安全上線清單」，並為網頁終端機加入行動端觸控快捷鍵列（`Esc`、`Tab`、`Ctrl+C`、方向鍵與字型縮放）。
+
+### 改進
+- **原生 `node:sqlite`（WAL）狀態引擎** — `YSK_STORE=sqlite` 改用 Node.js 22+ 進程內 `node:sqlite`（`DatabaseSync` WAL 模式，保留 `sql.js` 後備），徹底消除每次 `persist()` 同步開子進程的延遲瓶頸。
+- **「核心與已裝」精簡側邊欄** — 預設收斂為約 16 個高頻入口、合併資料庫服務設定齒輪捷徑並動態收納未裝擴充模組，同時提供一鍵切換顯示全部項目。
+- **儀表板並行 SWR 快取與一鍵發布 HTTPS** — `useDashboard` 改為並行請求配記憶體 SWR 快取（`query-cache.ts`）實現跨頁秒開、一鍵建立自動填入公網 IPv4／IPv6、專案網絡設定支援一鍵簽發 Let's Encrypt 憑證與「儲存並發布至 Nginx」，並於 SQL 引擎頁補齊逐庫匯出與資料庫用戶套用重試。
+- **請求級認證快取** — HTTP 中介層以 `WeakMap` 快取單次請求的 `UserDto`，避免多重路由守衛重複雜湊驗證權杖。
+
+### 修正
+- **專案備份與還原完整性** — `backupProject` 新增儲存 `yskenc:v1:` 加密的 `.env.enc` 旁路檔，且 `restoreProjectBackup` 在完整還原時會自動還原加密環境變數檔並匯入對應 `.sql` 資料庫備份。
+- **誠實狀態燈號與多語系修復** — 修正 `NginxPage` 在 `written`／`failed` 狀態下誤亮綠燈的問題、將系統工具頁的原始 ISO 憑證到期日改為人性化本地時間與剩餘日數、修正儀表板空審計紀錄文案與裸露英文狀態碼，並清零 `zh-HK` 與 `zh-CN` 中損壞的 `{{...}}` 插值變數與被誤譯的 CLI 旗標。
+
+### 安全
+- **密鑰環境隔離與 RBAC 順序加固** — Restic 與 SQL 匯出／匯入改由進程 `env` 傳遞密碼（不暴露於 `/proc/<pid>/cmdline`），Restic／S3 憑證納入 `yskenc:v1:` 靜態加密，Postgres 暫存檔收緊為 `0600` 權限，並將 `MUTATING_ROUTE_CAP_RULES` 中 `/api/v1/users/:id/impersonate`（`users.impersonate`）排在 `users.manage` 之前。
+
+### 內部／CI
+- 於 `pnpm gates` 新增 `pnpm i18n:check-placeholders`（`scripts/i18n-check-placeholders.mjs`），自動攔截 13 種語系的非法插值變數。
+- 同步更新中英文架構、功能、國際化、前端 UI 與操作員手冊。
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.2.0**。
+
 ## 1.1.39 — 2026-12-06
 
 ### 安全

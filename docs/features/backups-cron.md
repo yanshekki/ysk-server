@@ -53,6 +53,7 @@ YSK_EXECUTE=1 ysk-server cron host edit --user root --old-schedule '*/15 * * * *
 - Backup “written” path ≠ verified offsite copy.  
 - Panel delete is not an immediate unlink: the file stays in trash for **7 days**, then `purgeExpired` removes it. Empty-trash and permanent delete still type-to-confirm.  
 - SFTP test uses the same outbound identity as `backup all`. A publickey denial is auth, not panel EXECUTE-off.  
+- Project archives save encrypted `.env.enc` sidecars (`yskenc:v1:`) alongside `.sql` dumps; full restore automatically restores encrypted env files and imports the matching `.sql` dump when `.db.env` is present. Restic and SQL dump credentials are passed via process `env` (never shell `argv`) and encrypted at rest.  
 
 ## Panel-only ⚠️
 

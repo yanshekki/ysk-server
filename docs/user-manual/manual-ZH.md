@@ -18,7 +18,7 @@ ysk-server serve --data-dir /var/lib/ysk-server
 ## 2. 加固面板
 
 1. 登入 → 若 bootstrap 密碼偏弱請立即更改（`mustChangePassword` 會在 `/login` 顯示改密表單）。  
-2. 開啟**面板 2FA**（帳號安全）。  
+2. 開啟**面板 2FA** 或綁定 **WebAuthn Passkey**（帳號安全），即可於 `/login` 無密碼一鍵登入；可依儀表板「主機安全上線清單」逐項完成設定，並隨時按 `⌘K`／`Ctrl+K` 喚出全域命令面板。  
 3. 建議監聽 `127.0.0.1` + 反向代理／SSH tunnel。  
 4. 可選：`security.require_admin_totp`。  
 

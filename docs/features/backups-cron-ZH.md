@@ -53,6 +53,7 @@ YSK_EXECUTE=1 ysk-server cron host edit --user root --old-schedule '*/15 * * * *
 - 備份「已寫入」路徑 ≠ 已驗證異地副本。  
 - 面板刪除唔會即刻 `unlink`：檔案留喺回收區 **7 日**，之後 `purgeExpired` 先清。清空與永久刪仍要打字確認。  
 - SFTP 測試與 `backup all` 使用同一出站身分。公鑰被拒是認證問題，不是面板未開 EXECUTE。  
+- 專案備份會額外儲存 `yskenc:v1:` 加密的 `.env.enc` 旁路檔及 `.sql` 匯出檔；完整還原時會自動解密還原環境變數檔，並在具備 `.db.env` 時自動匯入對應 `.sql` 資料庫備份。Restic 與 SQL 匯出密碼均透過進程 `env` 傳遞（不暴露於 `argv`），且於設定庫內加密儲存。  
 
 ## 僅面板 ⚠️
 

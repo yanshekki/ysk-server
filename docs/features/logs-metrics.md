@@ -23,7 +23,7 @@
 | Panel action | CLI | Risk | Notes |
 |--------------|-----|------|-------|
 | Log sources / query / journal | `ysk-server logs sources\|query\|journal\|overview` | read | |
-| Host metrics / overview | `ysk-server host metrics\|overview` | read | |
+| Host metrics / overview | `ysk-server host metrics\|overview` | read | Includes 30s ring-buffer telemetry history (`GET /api/v1/metrics/history`, up to 120 samples) |
 
 ## CLI quick start
 

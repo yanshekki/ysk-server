@@ -9,8 +9,8 @@ Control-plane state (users, projects, settings, sessions, api_keys, …) is a **
 | Kind | When | Notes |
 |------|------|-------|
 | **json** | Default | `dataDir/ysk.json`, atomic rename |
-| **sqlite** | `YSK_STORE=sqlite` or path ends `.sqlite` | sql.js child process; JSON mirror |
-| **postgres** | `YSK_STORE=postgres` + URL | Experimental document blob; needs `pg` |
+| **sqlite** | `YSK_STORE=sqlite` or path ends `.sqlite` | In-process Node `node:sqlite` (WAL mode) with `sql.js` fallback; JSON mirror |
+| **postgres** | `YSK_STORE=postgres` + URL | Experimental document blob (`0600` spool); needs `pg` |
 
 ## CLI
 

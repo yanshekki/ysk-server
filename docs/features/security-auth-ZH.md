@@ -52,6 +52,7 @@ ysk-server audit --limit 50 --json
 | 介面 | 理由 |
 |------|------|
 | TOTP QR 註冊 UI | 互動；可用 CLI 確認（若已暴露） |
+| WebAuthn Passkey 無密碼登入與綁定 | 需瀏覽器 `navigator.credentials` 互動（`/login` 一鍵登入與 `/security` 管理，對應 `/api/v1/auth/webauthn/*`；須 HTTPS） |
 
 ## 相關
 

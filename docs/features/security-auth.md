@@ -52,6 +52,7 @@ ysk-server audit --limit 50 --json
 | Surface | Rationale |
 |---------|-----------|
 | TOTP QR enrollment UI | Interactive; confirm via CLI where exposed |
+| WebAuthn Passkey login & enrollment | Browser `navigator.credentials` ceremony (`/login` + `/security`, backed by `/api/v1/auth/webauthn/*`; requires HTTPS) |
 
 ## Related
 

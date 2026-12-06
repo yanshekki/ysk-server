@@ -39,6 +39,26 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 |:----------------|:------------------|:-------------|:-----------------|
 | One Linux host you operate — VPS or bare metal | Panel, CLI, and API share one model | Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success | Sites, mail, databases, DNS/SSL, defense, Docker |
 
+## What's new in 1.2.0
+
+### New features
+- **Design System 2.0 & Light/Dark themes** — flash-free theme resolution (`system` / `light` / `dark`), WCAG AA contrast tokens, 3-tier button sizing, 50+ vector SVG icons, slide-over `Drawer`, SVG telemetry `Sparkline` & `MetricRing`, modal `⌘K` / `Ctrl+K` Command Palette, Go-Live checklist, and mobile Web Terminal quick-key bar.
+- **WebAuthn Passkey sign-in** — one-tap passwordless Passkey login on `/login` (`POST /api/v1/auth/webauthn/login/begin|finish`).
+
+### Improvements
+- **Native `node:sqlite` (WAL) store & SWR UX** — in-process `node:sqlite` replaces `sql.js` child-process writes (`sql.js` kept as fallback); streamlined **Core & Installed** sidebar; parallel SWR Dashboard bootstrap with 30s time-series history; one-click SSL issue + **Save & Publish to Nginx** in Project Network; per-DB SQL export.
+
+### Fixes
+- **Verified backup restore & i18n cleanup** — `restoreProjectBackup` now restores encrypted `.env.enc` sidecars and imports `.sql` dumps; fixed `NginxPage` false-green status badge, raw ISO dates, and corrupted `{{...}}` placeholders / CLI flags in `zh-HK` and `zh-CN`.
+
+### Security
+- Restic and SQL credentials pass via process `env` (never `argv`), Restic/S3 secrets use `yskenc:v1:` encryption at rest, Postgres spool files use `0600`, and `users.impersonate` precedes `users.manage` in central route guards.
+
+### Internal & CI
+- Added `pnpm i18n:check-placeholders` to `pnpm gates` and updated bilingual docs.
+- This page keeps the latest three versions.
+- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.2.0** together.
+
 ## What's new in 1.1.39
 
 ### Security
@@ -65,19 +85,6 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 - GitHub Actions SHA pins unchanged (checkout **v7.0.1**, setup-node **v7.1.0**, `pnpm/action-setup` **v6.1.1**).
 - This page keeps the latest three versions.
 - **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.38** together.
-
-## What's new in 1.1.37
-
-### Security
-- Weekly supply-chain pass. New SnappyMail installs default to **3.1.4** (application tarball exists; 3.1.0–3.1.2 had new-install bugs). Roundcube stays **1.7.6**. Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged (no upstream patch). Report: [docs/security/2026-11-22-supply-chain.md](docs/security/2026-11-22-supply-chain.md).
-
-### Dependency upgrades
-- Vitest **5.1.1**, `react-router-dom` **7.18.6**, `sql.js` **1.17.0**, `@testing-library/user-event` **14.6.13**. `source-map-js` override **1.2.4**. Release npm CLI **11.21.3**. pnpm stays **9.15.9**. i18next 27 / react-i18next 18 stay deferred (Dependabot #28/#29; no consent).
-
-### Internal & CI
-- GitHub Actions SHA pins unchanged (checkout **v7.0.1**, setup-node **v7.1.0**, `pnpm/action-setup` **v6.1.1**).
-- This page keeps the latest three versions.
-- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.37** together.
 
 [Full changelog](./CHANGELOG.md)
 

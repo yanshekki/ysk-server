@@ -39,6 +39,26 @@
 |:-----------|:-------------|:---------|:---------|
 | 你操作的一台 Linux — VPS 或實體機 | 面板、CLI 與 API 同一模型 | 改主機需要 **root** + `YSK_EXECUTE=1`。預演不會報成功 | 網站、電郵、資料庫、DNS／SSL、防護、Docker |
 
+## 1.2.0 新內容
+
+### 新功能
+- **Design System 2.0 與深淺雙主題** — 首幀同步解析外觀主題（`system`／`light`／`dark`，消除啟動閃白）、WCAG AA 對比度色彩、三級按鈕尺寸、50+ 枚向量 SVG 圖標、滑出式 `Drawer`、SVG 即時趨勢 `Sparkline` 與 `MetricRing`、置中模態 `⌘K`／`Ctrl+K` 全域命令面板、主機上線清單，以及行動端網頁終端機觸控快捷鍵列。
+- **WebAuthn Passkey 無密碼登入** — `/login` 新增一鍵 Passkey 登入（`POST /api/v1/auth/webauthn/login/begin|finish`）。
+
+### 改進
+- **原生 `node:sqlite`（WAL）狀態庫與極速互動** — 進程內 `node:sqlite` 取代 `sql.js` 子進程寫入（保留 `sql.js` 後備）；側邊欄預設「核心與已裝」精簡視圖；儀表板並行 SWR 快取配 30 秒環形時序歷史；專案網絡支援一鍵簽發 SSL 與「儲存並發布至 Nginx」；SQL 引擎頁支援逐庫匯出。
+
+### 修正
+- **完整備份還原與多語系清零** — `restoreProjectBackup` 自動解密還原 `.env.enc` 並匯入 `.sql` 備份；修正 `NginxPage` 狀態假綠燈、原始 ISO 到期日字串，以及 `zh-HK`／`zh-CN` 中損壞的 `{{...}}` 插值變數與被誤譯的 CLI 旗標。
+
+### 安全
+- Restic 與 SQL 密碼改經進程 `env` 傳遞（不入 `argv`），Restic／S3 憑證採用 `yskenc:v1:` 靜態加密，Postgres 暫存檔收緊為 `0600`，並修正中央路由守衛 `users.impersonate` 優先順序。
+
+### 內部／CI
+- 於 `pnpm gates` 新增 `pnpm i18n:check-placeholders` 並同步更新雙語產品文件。
+- 本頁只保留最近三個版本。
+- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.2.0**。
+
 ## 1.1.39 新內容
 
 ### 安全
@@ -65,19 +85,6 @@
 - GitHub Actions SHA 釘沒有變（checkout **v7.0.1**、setup-node **v7.1.0**、`pnpm/action-setup` **v6.1.1**）。
 - 本頁只保留最近三個版本。
 - **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.38**。
-
-## 1.1.37 新內容
-
-### 安全
-- 每週供應鏈檢查。新裝 SnappyMail 預設 **3.1.4**（應用程式 tarball 存在；3.1.0–3.1.2 新安裝有嚴重錯誤）。Roundcube 維持 **1.7.6**。經 `bittorrent-tracker` 的殘餘 `ip@2.0.1` 沒有變（上游沒有修補版）。報告：[docs/security/2026-11-22-supply-chain-ZH.md](docs/security/2026-11-22-supply-chain-ZH.md)。
-
-### 依賴升級
-- Vitest **5.1.1**、`react-router-dom` **7.18.6**、`sql.js` **1.17.0**、`@testing-library/user-event` **14.6.13**。`source-map-js` 覆寫 **1.2.4**。發布用 npm CLI **11.21.3**。pnpm 維持 **9.15.9**。i18next 27／react-i18next 18 繼續延後（Dependabot #28／#29；未同意）。
-
-### 內部／CI
-- GitHub Actions SHA 釘沒有變（checkout **v7.0.1**、setup-node **v7.1.0**、`pnpm/action-setup` **v6.1.1**）。
-- 本頁只保留最近三個版本。
-- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.37**。
 
 [完整變更紀錄](./CHANGELOG.zh.md)
 

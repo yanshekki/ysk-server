@@ -59,6 +59,7 @@ RTL：`isRtlLocale()` 為 `ar`、`ur` 設定 `<html dir="rtl" lang="…">`。
 | 腳本 | 作用 |
 |------|------|
 | `i18n:check-keys` | **所有** locale 目錄 key 集合一致（SSOT = en） |
+| `i18n:check-placeholders` | 確保 13 種語言所有 `{{變數}}` 插值保持合法 ASCII 識別碼 |
 | `i18n:check-ui` | Web 源碼禁止硬編碼中文 |
 | `i18n:check-api` | core／server 禁止硬編碼操作員中文 |
 | `i18n:check-glossary` | zh-HK 禁用詞（台／陸用詞 + 粵語口語） |

@@ -4,6 +4,32 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
+## 1.2.0 — 2026-12-06
+
+### New features
+- **Design System 2.0 & native Light/Dark mode** — flash-free pre-paint theme resolution (`system` / `light` / `dark`), WCAG AA contrast tokens (`≥ 4.5:1`), 3-tier button geometry (`sm` / `md` / `lg`), 50+ precision vector SVG `FeatureIcon` glyphs, slide-over `Drawer` panel, and zero-dependency SVG `Sparkline` & `MetricRing` telemetry primitives.
+- **End-to-end WebAuthn Passkey sign-in** — passwordless one-tap Passkey login on `/login` backed by `POST /api/v1/auth/webauthn/login/begin` and `POST /api/v1/auth/webauthn/login/finish`.
+- **Modal Command Palette (`⌘K` / `Ctrl+K`)** — OS-aware shortcut opens a centered command palette with zero-query Quick Actions, Pinned Resources, Recent Pages, and live resource search.
+- **Time-series metrics ring buffer** — 30-second sampling (`GET /api/v1/metrics/history`, up to 120 samples) powering live CPU/memory trend sparklines and a **Host Go-Live Checklist** on the Dashboard, plus a mobile/tablet touch quick-key toolbar on Web Terminal.
+
+### Improvements
+- **Native `node:sqlite` (WAL) document store** — `YSK_STORE=sqlite` now uses Node.js 22+ in-process `node:sqlite` (`DatabaseSync` in WAL mode, with `sql.js` fallback), eliminating synchronous child-process spawning on every `persist()`.
+- **Streamlined Installed-First sidebar** — defaults to **Core & Installed** (~16 primary entries, inline gear shortcut for database service consoles, collapsible extensions), with a one-click toggle to show all routes.
+- **Parallel SWR Dashboard & 1-click HTTPS publish** — `useDashboard` loads all endpoints concurrently with in-memory SWR caching (`query-cache.ts`), auto-prefills public IPv4/IPv6 in Quick Create, adds one-click Let's Encrypt issuance + **Save & Publish to Nginx** in Project Network settings, and adds per-database SQL export + user Apply/Retry in SQL Engine pages.
+- **Per-request auth caching** — HTTP middleware caches `UserDto` per `IncomingMessage` (`WeakMap`) to avoid repeated token hashing across route guards.
+
+### Fixes
+- **Full project backup & restore completeness** — `backupProject` now saves `yskenc:v1:` encrypted `.env.enc` sidecars alongside `.sql` dumps, and `restoreProjectBackup` automatically restores encrypted `.env`/`.db.env` files and imports the `.sql` dump.
+- **Honest status & localization cleanup** — fixed `NginxPage` status badge false-green when `apply_status` is `written`/`failed`, formatted raw ISO TLS expiry timestamps on System Tools, fixed empty-audit copy and raw `applyAudit` tokens on Dashboard, and repaired corrupted `{{...}}` interpolation placeholders and translated CLI flags across `zh-HK` and `zh-CN`.
+
+### Security
+- **Secret isolation & RBAC rule ordering** — Restic and SQL dump/import credentials now pass via process `env` instead of shell `argv` (`/proc/<pid>/cmdline`), Restic/S3 secrets are encrypted at rest with `yskenc:v1:`, Postgres temporary spool files use `0600` permissions, and `MUTATING_ROUTE_CAP_RULES` orders `/api/v1/users/:id/impersonate` (`users.impersonate`) ahead of `users.manage`.
+
+### Internal & CI
+- Added `pnpm i18n:check-placeholders` (`scripts/i18n-check-placeholders.mjs`) to `pnpm gates` to enforce valid ASCII interpolation tokens across all 13 locales.
+- Updated bilingual architecture, feature, i18n, frontend UI, and operator manual handbooks.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.2.0**.
+
 ## 1.1.39 — 2026-12-06
 
 ### Security

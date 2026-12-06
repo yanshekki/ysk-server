@@ -23,7 +23,7 @@
 | 面板操作 | CLI | 風險 | 備註 |
 |----------|-----|------|------|
 | 日誌來源／查詢／journal | `ysk-server logs sources\|query\|journal\|overview` | read | |
-| 主機指標／總覽 | `ysk-server host metrics\|overview` | read | |
+| 主機指標／總覽 | `ysk-server host metrics\|overview` | read | 附每 30 秒採樣的環形時序歷史（`GET /api/v1/metrics/history`，最多 120 筆） |
 
 ## CLI 速查
 

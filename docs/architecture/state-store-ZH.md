@@ -9,8 +9,8 @@
 | 種類 | 何時 | 說明 |
 |------|------|------|
 | **json** | 預設 | `dataDir/ysk.json`，atomic rename |
-| **sqlite** | `YSK_STORE=sqlite` 或路徑 `.sqlite` | sql.js 子進程；另有 JSON mirror |
-| **postgres** | `YSK_STORE=postgres` + URL | 實驗性 document blob；需 `pg` |
+| **sqlite** | `YSK_STORE=sqlite` 或路徑 `.sqlite` | 進程內原生 `node:sqlite`（WAL 模式，附 `sql.js` 後備）+ JSON mirror |
+| **postgres** | `YSK_STORE=postgres` + URL | 實驗性 document blob（`0600` 暫存權限）；需 `pg` |
 
 ## CLI
 
