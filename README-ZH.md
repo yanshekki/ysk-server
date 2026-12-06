@@ -39,6 +39,19 @@
 |:-----------|:-------------|:---------|:---------|
 | 你操作的一台 Linux — VPS 或實體機 | 面板、CLI 與 API 同一模型 | 改主機需要 **root** + `YSK_EXECUTE=1`。預演不會報成功 | 網站、電郵、資料庫、DNS／SSL、防護、Docker |
 
+## 1.1.39 新內容
+
+### 安全
+- 每週供應鏈檢查。新裝 SnappyMail 預設 **3.2.1**（上游 3.2.0 安全發布，2026-11-30；3.2.1，2026-12-02，是今次用嘅第一個 3.2.x）。Roundcube 維持 **1.7.7**。經 `bittorrent-tracker` 的殘餘 `ip@2.0.1` 沒有變（上游沒有修補版）。`cross-spawn` 覆寫 **7.1.2**。報告：[docs/security/2026-12-06-supply-chain-ZH.md](docs/security/2026-12-06-supply-chain-ZH.md)。
+
+### 依賴升級
+- Vite **8.4.1**、`@vitejs/plugin-react` **6.3.1**、i18next **27.2.11**、`maxmind` **5.1.1**、`playwright-core` **1.65.2**、`@testing-library/user-event` **14.6.14**。覆寫：`cross-spawn` **7.1.2**。發布用 npm CLI 維持 **11.21.3**。pnpm 維持 **9.15.9**。
+
+### 內部／CI
+- `actions/setup-node` SHA 釘在 **v7.2.0**。checkout 維持 **v7.0.1**，`pnpm/action-setup` 維持 **v6.1.1**。
+- 本頁只保留最近三個版本。
+- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.39**。
+
 ## 1.1.38 新內容
 
 ### 安全
@@ -65,19 +78,6 @@
 - GitHub Actions SHA 釘沒有變（checkout **v7.0.1**、setup-node **v7.1.0**、`pnpm/action-setup` **v6.1.1**）。
 - 本頁只保留最近三個版本。
 - **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.37**。
-
-## 1.1.36 新內容
-
-### 安全
-- 每週供應鏈檢查。新裝 Roundcube 預設 **1.7.6**（上游 1.7 安全發布，2026-11-09）。新裝 SnappyMail 預設 **3.0.1**（應用程式 tarball 存在；標籤 3.0.1.1／3.0.1.2 沒有源碼 tarball）。經 `bittorrent-tracker` 的殘餘 `ip@2.0.1` 沒有變（上游沒有修補版）。報告：[docs/security/2026-11-15-supply-chain-ZH.md](docs/security/2026-11-15-supply-chain-ZH.md)。
-
-### 依賴升級
-- `maxmind` **5.1.0**、Vite **8.3.8**、`@vitejs/plugin-react` **6.3.0**、`playwright-core` **1.65.1**、`ws` **8.23.0**、`sql.js` **1.16.0**、`@testing-library/user-event` **14.6.10**。brace-expansion 覆寫 **1.1.22**／**2.1.8**／**3.0.10**／**5.0.13**。發布用 npm CLI 維持 **11.21.2**。pnpm 維持 **9.15.9**。
-
-### 內部／CI
-- GitHub Actions SHA 釘沒有變（checkout **v7.0.1**、setup-node **v7.1.0**、`pnpm/action-setup` **v6.1.1**）。
-- 本頁只保留最近三個版本。
-- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.36**。
 
 [完整變更紀錄](./CHANGELOG.zh.md)
 

@@ -4,6 +4,24 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
+## 1.1.39 — 2026-12-06
+
+### Security
+- Weekly supply-chain pass. Default SnappyMail download is **3.2.1** (application tarball exists, 2026-12-02, 6 936 088 bytes). 3.2.0 (2026-11-30) is the upstream security minor: authenticated IMAP command injection via CRLF (GHSA-fxmr-mpr7-79vr), IMAP/Sieve/SMTP command injection via unescaped line breaks (GHSA-9cg5-w57w-g5f8), stored XSS via IMAP folder name plus GnuPG option injection and SSRF bypass of GHSA-xpr6-5vj6-wq26 (GHSA-q76m-wrw4-pc7q), arbitrary log files (GHSA-9cmw-3ghj-9q55). 3.2.1 is the first 3.2.x used (IMAP-auth misreport, OpenPGP persistence / PGP/MIME, Nextcloud `array_any` clash). Extract layout is still flat `index.php` + `_include.php` + `snappymail/`. PHP ≥ **8.2**. Domain JSON still has `shortLogin` (default `false`). An existing on-disk tree is not rewritten until webmail is installed again.
+- Roundcube stays **1.7.7** (latest 1.7.x; `roundcubemail-1.7.7-complete.tar.gz` still HTTP 200, 6 480 086 bytes).
+- `cross-spawn` override lifts `>=7 <7.1.2` to **7.1.2**. `pnpm audit` on 1.1.38 showed three Windows-only advisories via WebTorrent → `@silentbot1/nat-api` → `default-gateway` → `execa` → `cross-spawn@7.0.6`: GHSA-ghv9-86vm-4v8m (critical in the npm DB / high on GitHub), GHSA-m6qr-m48x-3xhh (high in the npm DB / moderate on GitHub), GHSA-w3gc-668g-rf8f (high). 7.1.0 patches the first two, 7.1.1 patches the third, 7.1.2 restores `%~dp0` for PATH batch files. `cross-spawn@8.0.0` is a major and is not used. Product installs are Ubuntu; the override still clears the lockfile.
+- `ip@2.0.1` (via `bittorrent-tracker@11.2.3`) still has no upstream patch. The tracker calls `ip.toString()` only, in UDP announce parsing. Panel DDNS uses its own public-IP checks. No override or fork. See [docs/security/2026-12-06-supply-chain.md](docs/security/2026-12-06-supply-chain.md).
+
+### Dependency upgrades
+- Direct patch/minor this week: Vite **8.4.1**, `@vitejs/plugin-react` **6.3.1**, i18next **27.2.11**, `maxmind` **5.1.1**, `playwright-core` **1.65.2**, `@testing-library/user-event` **14.6.14**.
+- Override: `cross-spawn` **7.1.2**. Release npm CLI stays **11.21.3** (latest 11.x).
+- Left on the current line: pnpm **9.15.9** (12.26.0 deferred), installer `pm2@6.0.14` and `node-gyp-build@4.8.4`, npm CLI 12, Kotlin compiler **2.1.0**.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.1.39**.
+
+### Internal & CI
+- `actions/setup-node` SHA-pinned at **v7.2.0** (`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`, 2026-12-02). checkout stays **v7.0.1**, `pnpm/action-setup` stays **v6.1.1**.
+- README pages keep the latest three versions. Older notes live here.
+
 ## 1.1.38 — 2026-11-29
 
 ### Security

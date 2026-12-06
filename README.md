@@ -39,6 +39,19 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 |:----------------|:------------------|:-------------|:-----------------|
 | One Linux host you operate — VPS or bare metal | Panel, CLI, and API share one model | Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success | Sites, mail, databases, DNS/SSL, defense, Docker |
 
+## What's new in 1.1.39
+
+### Security
+- Weekly supply-chain pass. New SnappyMail installs default to **3.2.1** (upstream 3.2.0 security release, 2026-11-30; 3.2.1, 2026-12-02, is the first 3.2.x used). Roundcube stays **1.7.7**. Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged (no upstream patch). `cross-spawn` override **7.1.2**. Report: [docs/security/2026-12-06-supply-chain.md](docs/security/2026-12-06-supply-chain.md).
+
+### Dependency upgrades
+- Vite **8.4.1**, `@vitejs/plugin-react` **6.3.1**, i18next **27.2.11**, `maxmind` **5.1.1**, `playwright-core` **1.65.2**, `@testing-library/user-event` **14.6.14**. Override: `cross-spawn` **7.1.2**. Release npm CLI stays **11.21.3**. pnpm stays **9.15.9**.
+
+### Internal & CI
+- `actions/setup-node` SHA-pinned at **v7.2.0**. checkout stays **v7.0.1**, `pnpm/action-setup` stays **v6.1.1**.
+- This page keeps the latest three versions.
+- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.39** together.
+
 ## What's new in 1.1.38
 
 ### Security
@@ -65,19 +78,6 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 - GitHub Actions SHA pins unchanged (checkout **v7.0.1**, setup-node **v7.1.0**, `pnpm/action-setup` **v6.1.1**).
 - This page keeps the latest three versions.
 - **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.37** together.
-
-## What's new in 1.1.36
-
-### Security
-- Weekly supply-chain pass. New Roundcube installs default to **1.7.6** (upstream 1.7 security release, 2026-11-09). New SnappyMail installs default to **3.0.1** (application tarball exists; tags 3.0.1.1 / 3.0.1.2 publish none). Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged (no upstream patch). Report: [docs/security/2026-11-15-supply-chain.md](docs/security/2026-11-15-supply-chain.md).
-
-### Dependency upgrades
-- `maxmind` **5.1.0**, Vite **8.3.8**, `@vitejs/plugin-react` **6.3.0**, `playwright-core` **1.65.1**, `ws` **8.23.0**, `sql.js` **1.16.0**, `@testing-library/user-event` **14.6.10**. brace-expansion overrides **1.1.22** / **2.1.8** / **3.0.10** / **5.0.13**. Release npm CLI stays **11.21.2**. pnpm stays **9.15.9**.
-
-### Internal & CI
-- GitHub Actions SHA pins unchanged (checkout **v7.0.1**, setup-node **v7.1.0**, `pnpm/action-setup` **v6.1.1**).
-- This page keeps the latest three versions.
-- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.36** together.
 
 [Full changelog](./CHANGELOG.md)
 

@@ -4,6 +4,24 @@
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
 
+## 1.1.39 — 2026-12-06
+
+### 安全
+- 每週供應鏈檢查。SnappyMail 預設下載改為 **3.2.1**（應用程式 tarball 存在，2026-12-02，6 936 088 bytes）。3.2.0（2026-11-30）是上游安全次版本：已認證 IMAP CRLF 指令注入（GHSA-fxmr-mpr7-79vr）、IMAP／Sieve／SMTP 未轉義換行指令注入（GHSA-9cg5-w57w-g5f8）、IMAP 資料夾名儲存型 XSS 加 GnuPG 選項注入同 SSRF 繞過 GHSA-xpr6-5vj6-wq26（GHSA-q76m-wrw4-pc7q）、任意日誌檔（GHSA-9cmw-3ghj-9q55）。今次用 3.2.1（第一個 3.2.x：IMAP 認證誤報、OpenPGP 持久化／PGP/MIME、Nextcloud `array_any` 衝突）。解壓目錄仍是平坦的 `index.php` + `_include.php` + `snappymail/`。PHP ≥ **8.2**。網域 JSON 仍有 `shortLogin`（預設 `false`）。已經喺磁碟上的目錄，要再裝一次 webmail 先會換。
+- Roundcube 維持 **1.7.7**（1.7.x 最新；`roundcubemail-1.7.7-complete.tar.gz` 仍 HTTP 200，6 480 086 bytes）。
+- `cross-spawn` 覆寫把 `>=7 <7.1.2` 抬到 **7.1.2**。1.1.38 上 `pnpm audit` 經 WebTorrent → `@silentbot1/nat-api` → `default-gateway` → `execa` → `cross-spawn@7.0.6` 顯示三條只影響 Windows 的公告：GHSA-ghv9-86vm-4v8m（npm 資料庫嚴重／GitHub 高）、GHSA-m6qr-m48x-3xhh（npm 資料庫高／GitHub 中）、GHSA-w3gc-668g-rf8f（高）。7.1.0 修前兩條，7.1.1 修第三條，7.1.2 還原 PATH 批次檔嘅 `%~dp0`。唔用主版本 `cross-spawn@8.0.0`。產品安裝係 Ubuntu；覆寫仍然清走鎖檔告警。
+- 經 `bittorrent-tracker@11.2.3` 的 `ip@2.0.1` 仍然沒有上游修補。tracker 只喺 UDP announce 解析呼叫 `ip.toString()`。面板 DDNS 用自己的公網 IP 檢查。沒有加 override 或 fork。見 [docs/security/2026-12-06-supply-chain-ZH.md](docs/security/2026-12-06-supply-chain-ZH.md)。
+
+### 依賴升級
+- 今週直接修補／次版本：Vite **8.4.1**、`@vitejs/plugin-react` **6.3.1**、i18next **27.2.11**、`maxmind` **5.1.1**、`playwright-core` **1.65.2**、`@testing-library/user-event` **14.6.14**。
+- 覆寫：`cross-spawn` **7.1.2**。發布用 npm CLI 維持 **11.21.3**（11.x 最新）。
+- 留在現有線：pnpm **9.15.9**（12.26.0 延後）、安裝程式 `pm2@6.0.14` 同 `node-gyp-build@4.8.4`、npm CLI 12、Kotlin 編譯器 **2.1.0**。
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.39**。
+
+### 內部／CI
+- `actions/setup-node` SHA 釘在 **v7.2.0**（`8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`，2026-12-02）。checkout 維持 **v7.0.1**，`pnpm/action-setup` 維持 **v6.1.1**。
+- README 只保留最近三個版本。更早的紀錄在本檔。
+
 ## 1.1.38 — 2026-11-29
 
 ### 安全

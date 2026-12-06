@@ -1,6 +1,6 @@
 {
   "name": "ysk-server-core",
-  "version": "1.1.38",
+  "version": "1.1.39",
   "description": "YSK Server core business logic — security, hosting, LLM, update, email",
   "type": "module",
   "main": "./dist/index.js",
@@ -37,9 +37,9 @@
     "bencode": "^4.0.1",
     "bittorrent-tracker": "^11.2.3",
     "create-torrent": "^6.1.3",
-    "maxmind": "^5.1.0",
+    "maxmind": "^5.1.1",
     "parse-torrent": "^11.0.24",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.65.2",
     "sql.js": "^1.17.0",
     "webtorrent": "^3.0.21"
   },
