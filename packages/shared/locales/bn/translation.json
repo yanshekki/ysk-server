@@ -2265,7 +2265,16 @@
     "done": "সম্পন্ন",
     "next": "পরবর্তী",
     "previous": "আগের",
-    "redirectedTo": "{{to}} খোলা হয়েছে (আগে {{from}})"
+    "redirectedTo": "{{to}} খোলা হয়েছে (আগে {{from}})",
+    "saveAndApply": "Save & Apply",
+    "createAndApply": "Create & Apply",
+    "issueSslNow": "Issue Let's Encrypt SSL",
+    "publishNginxNow": "Save & Publish to Nginx",
+    "daysRemaining": "{{days}}d left",
+    "expiredAgo": "Expired",
+    "termZoomOut": "Smaller font",
+    "termZoomIn": "Larger font",
+    "drawerClose": "Close panel"
   },
   "cron": {
     "presetCdTrue": "সিডি অ্যাপ + সত্য (পরীক্ষা)",
@@ -2597,7 +2606,51 @@
     "notifSearch": "অনুসন্ধান সতর্কতা",
     "notifAll": "সব",
     "notifDismiss": "লুকান",
-    "goFix": "ঠিক করুন"
+    "goFix": "ঠিক করুন",
+    "auditEmpty": "No audit events recorded yet",
+    "cpuLoad": "CPU Load",
+    "diskUsage": "Disk Usage",
+    "memUsage": "Memory Usage",
+    "liveTrend": "Live telemetry trend",
+    "onboardingTitle": "Host Go-Live Checklist",
+    "onboardingProgress": "{{done}} / {{total}} completed",
+    "step2fa": "Enable Admin 2FA or Passkey",
+    "stepPanelTls": "Bind trusted HTTPS certificate for panel",
+    "stepExecute": "Host execution permission active",
+    "stepProject": "Create your first site or project",
+    "applyKind": {
+      "dns_zone": "DNS Zone",
+      "nginx_site": "Nginx Site",
+      "certificate": "SSL Certificate",
+      "mysql_db": "MySQL Database",
+      "mysql_user": "MySQL User",
+      "postgres_db": "PostgreSQL Database",
+      "postgres_user": "PostgreSQL User",
+      "redis": "Redis Instance",
+      "ftp": "FTPS Account",
+      "email_domain": "Mail Domain",
+      "project": "Project",
+      "firewall_rule": "Firewall Rule",
+      "cron_job": "Cron Job"
+    },
+    "applyIssue": {
+      "failed": "Apply failed",
+      "blocked": "Blocked (awaiting permission)",
+      "written": "Written to config (not yet applied)",
+      "pending_execute": "Pending host execution",
+      "draft": "Draft only",
+      "issued": "Issued (awaiting bind)"
+    },
+    "notifSource": {
+      "apply-audit": "Apply Audit",
+      "host": "Host Monitor",
+      "ssl": "SSL Certificate",
+      "security": "Security",
+      "backup": "Backup",
+      "updates": "Updates",
+      "email": "Mail",
+      "validators": "Validators"
+    }
   },
   "dataTable": {
     "empty": "কোন তথ্য নেই",
@@ -5294,7 +5347,11 @@
     "newPasswordAgain": "নতুন পাসওয়ার্ড নিশ্চিত করুন",
     "changePassword": "পাসওয়ার্ড পরিবর্তন",
     "passwordMismatch": "পাসওয়ার্ড মিলছে না",
-    "passwordChanged": "পাসওয়ার্ড আপডেট হয়েছে"
+    "passwordChanged": "পাসওয়ার্ড আপডেট হয়েছে",
+    "passkeySubmit": "Sign in with Passkey",
+    "passkeyDivider": "or sign in without password",
+    "passkeyFailed": "Passkey verification failed or was cancelled",
+    "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
   },
   "logs": {
     "catSystem": "সিস্টেম ফাইল",
@@ -5847,7 +5904,26 @@
     "noAccessDesc": "আপনার ভূমিকায় এই পৃষ্ঠা নেই। প্রয়োজন হলে অ্যাডমিনকে জানান।",
     "backToDashboard": "ড্যাশবোর্ডে ফিরুন",
     "validators": "ভ্যালিডেটর (Beta)",
-    "docker": "ডকার"
+    "docker": "ডকার",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "themeToggle": "Switch theme",
+    "filterInstalled": "Core & Installed",
+    "filterAll": "All ({{count}})",
+    "extensionsGroup": "Extensions & Uninstalled ({{count}})",
+    "serviceSettings": "Service settings",
+    "mainAria": "Main navigation",
+    "cmdPaletteTitle": "Command & Search",
+    "cmdQuickActions": "Quick Actions",
+    "cmdRecent": "Recent Pages",
+    "cmdPinned": "Pinned Resources",
+    "cmdActNewProject": "Create new site / project",
+    "cmdActTerminal": "Open web terminal",
+    "cmdActReadiness": "Run production readiness check",
+    "cmdActProtection": "Open defense & firewall center",
+    "cmdActTheme": "Toggle dark / light theme",
+    "cmdNavHint": "↑↓ Navigate · ↵ Open · Esc Close"
   },
   "network": {
     "title": "নেটওয়ার্ক ইন্টারফেস",

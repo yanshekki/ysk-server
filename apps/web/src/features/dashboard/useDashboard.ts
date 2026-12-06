@@ -1,44 +1,38 @@
 /**
- * Dashboard feature — load health, metrics, projects, summary.
- * Re-fetches when UI language changes so API summary strings match chrome.
+ * Dashboard feature — parallel bootstrap with SWR cache so returning to '/'
+ * renders instantaneously without a 10-request sequential waterfall.
  */
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HealthResponse } from 'ysk-server-shared';
+import { peekQueryCache, setQueryCache } from '../../shared/lib/query-cache';
 import { dashboardApi } from './api';
 
-export function useDashboard() {
-  const { i18n, t } = useTranslation();
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [audit, setAudit] = useState<Array<Record<string, unknown>>>([]);
-  const [metrics, setMetrics] = useState<Record<string, unknown> | null>(null);
-  const [projects, setProjects] = useState<
-    Array<{ id: string; name: string; processStatus?: string; port?: number; status?: string }>
-  >([]);
-  const [backups, setBackups] = useState(0);
-  const [expiringCerts, setExpiringCerts] = useState<
-    Array<{ domain: string; expires_at: string; days: number }>
-  >([]);
-  const [summary, setSummary] = useState<Record<string, unknown> | null>(null);
-  const [readiness, setReadiness] = useState<{
+type DashboardSnapshotCache = {
+  health: HealthResponse | null;
+  audit: Array<Record<string, unknown>>;
+  metrics: Record<string, unknown> | null;
+  projects: Array<{ id: string; name: string; processStatus?: string; port?: number; status?: string }>;
+  backups: number;
+  expiringCerts: Array<{ domain: string; expires_at: string; days: number }>;
+  summary: Record<string, unknown> | null;
+  readiness: {
     productionReady: boolean;
     mode: string;
     summary: string[];
     score: { ready: number; degraded: number; missing: number; total: number };
-  } | null>(null);
-  const [notifications, setNotifications] = useState<
-    Array<{
-      id: string;
-      level: 'critical' | 'warn' | 'info';
-      title: string;
-      body: string;
-      href?: string;
-      source: string;
-      at: string;
-    }>
-  >([]);
-  const [notifCounts, setNotifCounts] = useState({ critical: 0, warn: 0, info: 0 });
-  const [applyAudit, setApplyAudit] = useState<{
+  } | null;
+  notifications: Array<{
+    id: string;
+    level: 'critical' | 'warn' | 'info';
+    title: string;
+    body: string;
+    href?: string;
+    source: string;
+    at: string;
+  }>;
+  notifCounts: { critical: number; warn: number; info: number };
+  applyAudit: {
     summary: { ok: number; warn: number; bad: number; total: number };
     findings: Array<{
       kind: string;
@@ -49,15 +43,43 @@ export function useDashboard() {
       severity: string;
       href?: string;
     }>;
-  } | null>(null);
+  } | null;
+};
+
+export function useDashboard() {
+  const { i18n, t } = useTranslation();
+  const cacheKey = `dashboard:bootstrap:${i18n.language}`;
+  const cached = peekQueryCache<DashboardSnapshotCache>(cacheKey);
+
+  const [health, setHealth] = useState<HealthResponse | null>(cached?.health ?? null);
+  const [audit, setAudit] = useState<Array<Record<string, unknown>>>(cached?.audit ?? []);
+  const [metrics, setMetrics] = useState<Record<string, unknown> | null>(cached?.metrics ?? null);
+  const [projects, setProjects] = useState<DashboardSnapshotCache['projects']>(
+    cached?.projects ?? [],
+  );
+  const [backups, setBackups] = useState(cached?.backups ?? 0);
+  const [expiringCerts, setExpiringCerts] = useState<DashboardSnapshotCache['expiringCerts']>(
+    cached?.expiringCerts ?? [],
+  );
+  const [summary, setSummary] = useState<Record<string, unknown> | null>(cached?.summary ?? null);
+  const [readiness, setReadiness] = useState<DashboardSnapshotCache['readiness']>(
+    cached?.readiness ?? null,
+  );
+  const [notifications, setNotifications] = useState<DashboardSnapshotCache['notifications']>(
+    cached?.notifications ?? [],
+  );
+  const [notifCounts, setNotifCounts] = useState(
+    cached?.notifCounts ?? { critical: 0, warn: 0, info: 0 },
+  );
+  const [applyAudit, setApplyAudit] = useState<DashboardSnapshotCache['applyAudit']>(
+    cached?.applyAudit ?? null,
+  );
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      // Isolate each call so one failed/down API never aborts the whole dashboard
-      // (proxy ECONNREFUSED while API restarts previously left the page half-dead).
       const soft = async <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
         try {
           return await fn();
@@ -67,63 +89,98 @@ export function useDashboard() {
       };
 
       try {
-        const h = await soft(() => dashboardApi.health());
-        if (!cancelled && h) setHealth(h);
-        else if (!cancelled && !h) setError(t('errors.http.apiUnreachable', { defaultValue: t('common.loadFailed') }));
+        const [h, a, m, p, b, s, sum, r, n, aa] = await Promise.all([
+          soft(() => dashboardApi.health()),
+          soft(() => dashboardApi.audit()),
+          soft(() => dashboardApi.metrics()),
+          soft(() => dashboardApi.projects()),
+          soft(() => dashboardApi.backups()),
+          soft(() => dashboardApi.sslBindings()),
+          soft(() => dashboardApi.summary()),
+          soft(() => dashboardApi.readiness()),
+          soft(() => dashboardApi.notifications()),
+          soft(() => dashboardApi.applyAudit()),
+        ]);
 
-        const a = await soft(() => dashboardApi.audit());
-        if (!cancelled && a?.items) setAudit(a.items.slice(0, 12));
+        if (cancelled) return;
 
-        const m = await soft(() => dashboardApi.metrics());
-        if (!cancelled && m) setMetrics(m);
+        if (h) {
+          setHealth(h);
+          setError(null);
+        } else {
+          setError(
+            t('errors.http.apiUnreachable', { defaultValue: t('common.loadFailed') }),
+          );
+        }
 
-        const p = await soft(() => dashboardApi.projects());
-        if (!cancelled && p?.items) setProjects(p.items.slice(0, 12));
+        const nextAudit = a?.items ? a.items.slice(0, 12) : [];
+        if (a?.items) setAudit(nextAudit);
 
-        const b = await soft(() => dashboardApi.backups());
-        if (!cancelled && b?.items) setBackups(b.items.length);
+        if (m) setMetrics(m);
 
-        const s = await soft(() => dashboardApi.sslBindings());
-        if (!cancelled && s?.items) {
+        const nextProjects = p?.items ? p.items.slice(0, 12) : [];
+        if (p?.items) setProjects(nextProjects);
+
+        const nextBackups = b?.items ? b.items.length : 0;
+        if (b?.items) setBackups(nextBackups);
+
+        let nextExpiring: DashboardSnapshotCache['expiringCerts'] = [];
+        if (s?.items) {
           const now = Date.now();
-          const exp = (s.items ?? [])
+          nextExpiring = (s.items ?? [])
             .filter((c) => c.expires_at)
             .map((c) => {
-              const t = new Date(String(c.expires_at)).getTime();
-              const days = Math.floor((t - now) / (86400 * 1000));
+              const ts = new Date(String(c.expires_at)).getTime();
+              const days = Math.floor((ts - now) / (86400 * 1000));
               return { domain: c.domain, expires_at: String(c.expires_at), days };
             })
             .filter((c) => c.days <= 30)
             .sort((x, y) => x.days - y.days);
-          setExpiringCerts(exp);
+          setExpiringCerts(nextExpiring);
         }
 
-        const sum = await soft(() => dashboardApi.summary());
-        if (!cancelled && sum) setSummary(sum);
+        if (sum) setSummary(sum);
 
-        const r = await soft(() => dashboardApi.readiness());
-        // Guard shape: never set partial objects that crash render (score/summary)
+        let nextReadiness: DashboardSnapshotCache['readiness'] = null;
         if (
-          !cancelled &&
           r &&
           r.score &&
           typeof r.score.ready === 'number' &&
           Array.isArray(r.summary)
         ) {
+          nextReadiness = r;
           setReadiness(r);
         }
 
-        const n = await soft(() => dashboardApi.notifications());
-        if (!cancelled && n) {
-          setNotifications(n.items ?? []);
-          setNotifCounts(n.counts ?? { critical: 0, warn: 0, info: 0 });
+        const nextNotifs = n?.items ?? [];
+        const nextNotifCounts = n?.counts ?? { critical: 0, warn: 0, info: 0 };
+        if (n) {
+          setNotifications(nextNotifs);
+          setNotifCounts(nextNotifCounts);
         }
 
-        const aa = await soft(() => dashboardApi.applyAudit());
-        if (!cancelled && aa?.summary) {
-          setApplyAudit({
+        let nextApplyAudit: DashboardSnapshotCache['applyAudit'] = null;
+        if (aa?.summary) {
+          nextApplyAudit = {
             summary: aa.summary,
             findings: (aa.findings ?? []).filter((f) => f.severity !== 'ok').slice(0, 12),
+          };
+          setApplyAudit(nextApplyAudit);
+        }
+
+        if (h) {
+          setQueryCache<DashboardSnapshotCache>(cacheKey, {
+            health: h,
+            audit: nextAudit,
+            metrics: m ?? null,
+            projects: nextProjects,
+            backups: nextBackups,
+            expiringCerts: nextExpiring,
+            summary: sum ?? null,
+            readiness: nextReadiness,
+            notifications: nextNotifs,
+            notifCounts: nextNotifCounts,
+            applyAudit: nextApplyAudit,
           });
         }
       } catch (e) {
@@ -137,8 +194,7 @@ export function useDashboard() {
     return () => {
       cancelled = true;
     };
-    // Re-load when language changes so readiness.summary / notifications match UI locale
-  }, [i18n.language, t]);
+  }, [cacheKey, i18n.language, t]);
 
   return {
     health,

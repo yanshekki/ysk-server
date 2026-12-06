@@ -795,8 +795,26 @@ export function SystemPage() {
                         {panelTls?.expiresAt ? (
                           <div>
                             <dt>{t('system.panelTls.expires')}</dt>
-                            <dd>
-                              <code>{panelTls.expiresAt}</code>
+                            <dd className="u-flex-gap">
+                              <span title={panelTls.expiresAt}>
+                                {formatDateTime(panelTls.expiresAt, {
+                                  locale: i18n.language,
+                                  ...hostTimeZoneOpts({ withOffset: true }),
+                                })}
+                              </span>
+                              {(() => {
+                                const days = Math.floor(
+                                  (new Date(panelTls.expiresAt).getTime() - Date.now()) / 86_400_000,
+                                );
+                                if (!Number.isFinite(days)) return null;
+                                return (
+                                  <Badge tone={days < 0 ? 'danger' : days <= 14 ? 'warn' : 'ok'}>
+                                    {days < 0
+                                      ? t('common.expiredAgo')
+                                      : t('common.daysRemaining', { days })}
+                                  </Badge>
+                                );
+                              })()}
                             </dd>
                           </div>
                         ) : null}

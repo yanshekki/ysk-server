@@ -15,5 +15,9 @@
   "newPasswordAgain": "Konfirmasi kata sandi baru",
   "changePassword": "Ubah kata sandi",
   "passwordMismatch": "Kata sandi tidak cocok",
-  "passwordChanged": "Kata sandi diperbarui"
+  "passwordChanged": "Kata sandi diperbarui",
+  "passkeySubmit": "Sign in with Passkey",
+  "passkeyDivider": "or sign in without password",
+  "passkeyFailed": "Passkey verification failed or was cancelled",
+  "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
 }

@@ -4,9 +4,10 @@ import { tl } from 'ysk-server-shared';
  */
 
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { HostExecutor } from '../host/executor.js';
 import type { JsonStore } from '../db/store.js';
+import { encryptPrivateKey, decryptPrivateKey, resolveMasterKey } from '../security/ssh-identity/crypto.js';
 import { binPresent } from './software-probe/index.js';
 
 export type ResticSettings = {
@@ -22,11 +23,52 @@ export type ResticSettings = {
 };
 
 const KEY = 'restic_settings';
+const ENC_PREFIX = 'yskenc:v1:';
+
+function storeDataDir(db: JsonStore): string | null {
+  try {
+    return db.storePath ? dirname(db.storePath) : null;
+  } catch {
+    return null;
+  }
+}
+
+function encryptResticField(db: JsonStore, aad: string, plain?: string): string | undefined {
+  if (!plain) return plain;
+  if (plain.startsWith(ENC_PREFIX)) return plain;
+  const dir = storeDataDir(db);
+  if (!dir) return plain;
+  try {
+    const { key } = resolveMasterKey(dir);
+    return ENC_PREFIX + encryptPrivateKey(key, `restic:${aad}`, plain);
+  } catch {
+    return plain;
+  }
+}
+
+function decryptResticField(db: JsonStore, aad: string, stored?: string): string | undefined {
+  if (!stored || !stored.startsWith(ENC_PREFIX)) return stored;
+  const dir = storeDataDir(db);
+  if (!dir) return stored;
+  try {
+    const { key } = resolveMasterKey(dir);
+    return decryptPrivateKey(key, `restic:${aad}`, stored.slice(ENC_PREFIX.length));
+  } catch {
+    return stored;
+  }
+}
 
 export function getResticSettings(db: JsonStore): ResticSettings {
   try {
     const raw = db.snapshot.settings?.[KEY];
-    if (raw) return JSON.parse(raw) as ResticSettings;
+    if (raw) {
+      const parsed = JSON.parse(raw) as ResticSettings;
+      return {
+        ...parsed,
+        password: decryptResticField(db, 'password', parsed.password),
+        awsSecretAccessKey: decryptResticField(db, 'awsSecretAccessKey', parsed.awsSecretAccessKey),
+      };
+    }
   } catch {
     /* ignore */
   }
@@ -51,7 +93,12 @@ export function setResticSettings(
   if (!patch.awsSecretAccessKey || patch.awsSecretAccessKey === '***') {
     next.awsSecretAccessKey = prev.awsSecretAccessKey;
   }
-  db.snapshot.settings[KEY] = JSON.stringify(next);
+  const persisted: ResticSettings = {
+    ...next,
+    password: encryptResticField(db, 'password', next.password),
+    awsSecretAccessKey: encryptResticField(db, 'awsSecretAccessKey', next.awsSecretAccessKey),
+  };
+  db.snapshot.settings[KEY] = JSON.stringify(persisted);
   db.persist();
   return getResticSettingsPublic(db);
 }
@@ -101,15 +148,15 @@ export async function resticBackupProject(input: {
   const password = settings.password.trim();
   mkdirSync(defaultRepo, { recursive: true });
 
-  const envPrefix = buildResticEnv(settings, password, repo);
+  const resticEnv = buildResticEnv(settings, password, repo);
   // init if needed
   const init = await input.host.runCommand(
     [
       'bash',
       '-c',
-      `${envPrefix} restic snapshots >/dev/null 2>&1 || restic init 2>&1`,
+      'restic snapshots >/dev/null 2>&1 || restic init 2>&1',
     ],
-    { timeoutMs: 60_000 },
+    { timeoutMs: 60_000, env: resticEnv },
   );
   const notes = [`repo=${repo}`, (init.stdout || init.stderr || '').slice(0, 200)];
 
@@ -122,9 +169,9 @@ export async function resticBackupProject(input: {
     [
       'bash',
       '-c',
-      `${envPrefix} restic backup ${JSON.stringify(input.homeDir)} --tag ${JSON.stringify(tag)} --host ysk 2>&1`,
+      `restic backup ${JSON.stringify(input.homeDir)} --tag ${JSON.stringify(tag)} --host ysk 2>&1`,
     ],
-    { timeoutMs: 600_000 },
+    { timeoutMs: 600_000, env: resticEnv },
   );
   const out = (backup.stdout || backup.stderr || '').slice(0, 500);
   notes.push(out);
@@ -151,20 +198,22 @@ export async function resticBackupProject(input: {
     snapshotId: snapMatch?.[1] };
 }
 
-function buildResticEnv(settings: ResticSettings, password: string, repo: string): string {
-  const parts = [
-    `export RESTIC_PASSWORD=${JSON.stringify(password)}`,
-    `export RESTIC_REPOSITORY=${JSON.stringify(repo)}`,
-  ];
+function buildResticEnv(
+  settings: ResticSettings,
+  password: string,
+  repo: string,
+): Record<string, string> {
+  const env: Record<string, string> = {
+    RESTIC_PASSWORD: password,
+    RESTIC_REPOSITORY: repo,
+  };
   if (settings.s3Repo && settings.awsAccessKeyId) {
-    parts.push(`export AWS_ACCESS_KEY_ID=${JSON.stringify(settings.awsAccessKeyId)}`);
+    env.AWS_ACCESS_KEY_ID = settings.awsAccessKeyId;
     if (settings.awsSecretAccessKey) {
-      parts.push(
-        `export AWS_SECRET_ACCESS_KEY=${JSON.stringify(settings.awsSecretAccessKey)}`,
-      );
+      env.AWS_SECRET_ACCESS_KEY = settings.awsSecretAccessKey;
     }
   }
-  return parts.join('; ') + ';';
+  return env;
 }
 
 export type ResticSnapshot = {
@@ -210,13 +259,13 @@ export async function listResticSnapshots(input: {
   const defaultRepo = join(input.dataDir, 'restic-repo');
   const repo = settings.s3Repo || settings.repoPath || defaultRepo;
   const password = settings.password.trim();
-  const envPrefix = buildResticEnv(settings, password, repo);
+  const resticEnv = buildResticEnv(settings, password, repo);
   const tagArg = input.projectId
     ? ` --tag ${JSON.stringify(`project:${input.projectId}`)}`
     : '';
   const r = await input.host.runCommand(
-    ['bash', '-c', `${envPrefix} restic snapshots --json${tagArg} 2>/dev/null || echo '[]'`],
-    { timeoutMs: 60_000 },
+    ['bash', '-c', `restic snapshots --json${tagArg} 2>/dev/null || echo '[]'`],
+    { timeoutMs: 60_000, env: resticEnv },
   );
   let snapshots: ResticSnapshot[] = [];
   try {
@@ -305,7 +354,7 @@ export async function resticRestoreProject(input: {
   const defaultRepo = join(input.dataDir, 'restic-repo');
   const repo = settings.s3Repo || settings.repoPath || defaultRepo;
   const password = settings.password.trim();
-  const envPrefix = buildResticEnv(settings, password, repo);
+  const resticEnv = buildResticEnv(settings, password, repo);
 
   // Dry-run: restic ls snapshot (paths only)
   if (input.dryRun) {
@@ -313,9 +362,9 @@ export async function resticRestoreProject(input: {
       [
         'bash',
         '-c',
-        `${envPrefix} restic ls ${JSON.stringify(snap)} 2>&1 | head -n 200`,
+        `restic ls ${JSON.stringify(snap)} 2>&1 | head -n 200`,
       ],
-      { timeoutMs: 120_000 },
+      { timeoutMs: 120_000, env: resticEnv },
     );
     const lines = (ls.stdout || '')
       .split('\n')
@@ -353,9 +402,9 @@ export async function resticRestoreProject(input: {
     [
       'bash',
       '-c',
-      `${envPrefix} restic restore ${JSON.stringify(snap)} --target ${JSON.stringify(target)} 2>&1`,
+      `restic restore ${JSON.stringify(snap)} --target ${JSON.stringify(target)} 2>&1`,
     ],
-    { timeoutMs: 600_000 },
+    { timeoutMs: 600_000, env: resticEnv },
   );
   const out = (r.stdout || r.stderr || '').slice(0, 500);
   const ok = r.exitCode === 0;

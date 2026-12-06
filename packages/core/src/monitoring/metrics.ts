@@ -7,11 +7,50 @@ import { tl } from 'ysk-server-shared';
 import { cpus, freemem, loadavg, totalmem, uptime } from 'node:os';
 import { readFileSync, existsSync } from 'node:fs';
 import fs from 'node:fs';
-import type { DiskMountDto, MetricsSnapshotDto } from 'ysk-server-shared';
+import type { DiskMountDto, MetricsHistoryPointDto, MetricsSnapshotDto } from 'ysk-server-shared';
 import type { HostExecutor } from '../host/executor.js';
 
 export type DiskMount = DiskMountDto;
 export type MetricsSnapshot = MetricsSnapshotDto;
+
+const MAX_METRICS_HISTORY = 120;
+const MIN_SAMPLE_GAP_MS = 2_000;
+const metricsHistoryRing: MetricsHistoryPointDto[] = [];
+let lastSampleMs = 0;
+
+export function recordMetricsSample(snap: MetricsSnapshotDto, force = false): MetricsHistoryPointDto {
+  const now = Date.now();
+  const cpuCount = Math.max(1, snap.cpuCount || 1);
+  const load1 = Number(snap.loadavg?.[0] ?? 0);
+  const cpuLoadPct = Math.min(100, Math.max(0, Math.round((load1 / cpuCount) * 1000) / 10));
+  const memUsedPct = Math.min(100, Math.max(0, Math.round((snap.memory?.usedRatio ?? 0) * 1000) / 10));
+  const diskUsedPct =
+    snap.disk?.usedRatio != null
+      ? Math.min(100, Math.max(0, Math.round(snap.disk.usedRatio * 1000) / 10))
+      : undefined;
+  const point: MetricsHistoryPointDto = {
+    at: snap.at || new Date(now).toISOString(),
+    load1: Math.round(load1 * 100) / 100,
+    cpuLoadPct,
+    memUsedPct,
+    ...(diskUsedPct != null ? { diskUsedPct } : {}),
+  };
+  if (!force && metricsHistoryRing.length > 0 && now - lastSampleMs < MIN_SAMPLE_GAP_MS) {
+    metricsHistoryRing[metricsHistoryRing.length - 1] = point;
+    return point;
+  }
+  lastSampleMs = now;
+  metricsHistoryRing.push(point);
+  if (metricsHistoryRing.length > MAX_METRICS_HISTORY) {
+    metricsHistoryRing.splice(0, metricsHistoryRing.length - MAX_METRICS_HISTORY);
+  }
+  return point;
+}
+
+export function getMetricsHistory(limit = MAX_METRICS_HISTORY): MetricsHistoryPointDto[] {
+  const n = Math.max(1, Math.min(MAX_METRICS_HISTORY, Math.floor(limit)));
+  return metricsHistoryRing.slice(-n);
+}
 
 export function collectMetrics(diskPath = '/'): MetricsSnapshot {
   const total = totalmem();
@@ -151,11 +190,14 @@ export async function collectMetricsDeep(
       }
     : base.disk;
 
-  return {
+  const snap: MetricsSnapshot & { notes?: string[] } = {
     ...base,
     disk,
     diskMounts: mounts,
     alerts,
     notes: notes.length ? notes : undefined,
   };
+  recordMetricsSample(snap);
+  snap.history = getMetricsHistory();
+  return snap;
 }

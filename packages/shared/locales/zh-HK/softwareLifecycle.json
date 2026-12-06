@@ -1,7 +1,7 @@
 {
   "kindInstall": "安裝",
   "kindUninstall": "解除安裝",
-  "dockBusy": "{{種類}} · {{標題}}",
+  "dockBusy": "{{kind}} · {{title}}",
   "dockFail": "失敗 · {{title}}",
   "dockDone": "完成 · {{title}}",
   "minimize": "縮小",

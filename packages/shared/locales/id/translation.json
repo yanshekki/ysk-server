@@ -2265,7 +2265,16 @@
     "done": "Selesai",
     "next": "Berikutnya",
     "previous": "Sebelumnya",
-    "redirectedTo": "Membuka {{to}} (sebelumnya {{from}})"
+    "redirectedTo": "Membuka {{to}} (sebelumnya {{from}})",
+    "saveAndApply": "Save & Apply",
+    "createAndApply": "Create & Apply",
+    "issueSslNow": "Issue Let's Encrypt SSL",
+    "publishNginxNow": "Save & Publish to Nginx",
+    "daysRemaining": "{{days}}d left",
+    "expiredAgo": "Expired",
+    "termZoomOut": "Smaller font",
+    "termZoomIn": "Larger font",
+    "drawerClose": "Close panel"
   },
   "cron": {
     "presetCdTrue": "cd aplikasi + benar (tes)",
@@ -2597,7 +2606,51 @@
     "notifSearch": "Peringatan pencarian",
     "notifAll": "Semua",
     "notifDismiss": "Bersembunyi",
-    "goFix": "Memperbaiki"
+    "goFix": "Memperbaiki",
+    "auditEmpty": "No audit events recorded yet",
+    "cpuLoad": "CPU Load",
+    "diskUsage": "Disk Usage",
+    "memUsage": "Memory Usage",
+    "liveTrend": "Live telemetry trend",
+    "onboardingTitle": "Host Go-Live Checklist",
+    "onboardingProgress": "{{done}} / {{total}} completed",
+    "step2fa": "Enable Admin 2FA or Passkey",
+    "stepPanelTls": "Bind trusted HTTPS certificate for panel",
+    "stepExecute": "Host execution permission active",
+    "stepProject": "Create your first site or project",
+    "applyKind": {
+      "dns_zone": "DNS Zone",
+      "nginx_site": "Nginx Site",
+      "certificate": "SSL Certificate",
+      "mysql_db": "MySQL Database",
+      "mysql_user": "MySQL User",
+      "postgres_db": "PostgreSQL Database",
+      "postgres_user": "PostgreSQL User",
+      "redis": "Redis Instance",
+      "ftp": "FTPS Account",
+      "email_domain": "Mail Domain",
+      "project": "Project",
+      "firewall_rule": "Firewall Rule",
+      "cron_job": "Cron Job"
+    },
+    "applyIssue": {
+      "failed": "Apply failed",
+      "blocked": "Blocked (awaiting permission)",
+      "written": "Written to config (not yet applied)",
+      "pending_execute": "Pending host execution",
+      "draft": "Draft only",
+      "issued": "Issued (awaiting bind)"
+    },
+    "notifSource": {
+      "apply-audit": "Apply Audit",
+      "host": "Host Monitor",
+      "ssl": "SSL Certificate",
+      "security": "Security",
+      "backup": "Backup",
+      "updates": "Updates",
+      "email": "Mail",
+      "validators": "Validators"
+    }
   },
   "dataTable": {
     "empty": "Tidak ada data",
@@ -5294,7 +5347,11 @@
     "newPasswordAgain": "Konfirmasi kata sandi baru",
     "changePassword": "Ubah kata sandi",
     "passwordMismatch": "Kata sandi tidak cocok",
-    "passwordChanged": "Kata sandi diperbarui"
+    "passwordChanged": "Kata sandi diperbarui",
+    "passkeySubmit": "Sign in with Passkey",
+    "passkeyDivider": "or sign in without password",
+    "passkeyFailed": "Passkey verification failed or was cancelled",
+    "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
   },
   "logs": {
     "catSystem": "File sistem",
@@ -5847,7 +5904,26 @@
     "noAccessDesc": "Peran Anda tidak mencakup halaman ini. Minta admin jika Anda membutuhkannya.",
     "backToDashboard": "Kembali ke dasbor",
     "validators": "Validator (Beta)",
-    "docker": "Buruh pelabuhan"
+    "docker": "Buruh pelabuhan",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "themeToggle": "Switch theme",
+    "filterInstalled": "Core & Installed",
+    "filterAll": "All ({{count}})",
+    "extensionsGroup": "Extensions & Uninstalled ({{count}})",
+    "serviceSettings": "Service settings",
+    "mainAria": "Main navigation",
+    "cmdPaletteTitle": "Command & Search",
+    "cmdQuickActions": "Quick Actions",
+    "cmdRecent": "Recent Pages",
+    "cmdPinned": "Pinned Resources",
+    "cmdActNewProject": "Create new site / project",
+    "cmdActTerminal": "Open web terminal",
+    "cmdActReadiness": "Run production readiness check",
+    "cmdActProtection": "Open defense & firewall center",
+    "cmdActTheme": "Toggle dark / light theme",
+    "cmdNavHint": "↑↓ Navigate · ↵ Open · Esc Close"
   },
   "network": {
     "title": "Antarmuka jaringan",

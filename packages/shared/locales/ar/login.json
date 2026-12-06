@@ -15,5 +15,9 @@
   "newPasswordAgain": "تأكيد كلمة المرور الجديدة",
   "changePassword": "تغيير كلمة المرور",
   "passwordMismatch": "كلمتا المرور غير متطابقتين",
-  "passwordChanged": "تم تحديث كلمة المرور"
+  "passwordChanged": "تم تحديث كلمة المرور",
+  "passkeySubmit": "Sign in with Passkey",
+  "passkeyDivider": "or sign in without password",
+  "passkeyFailed": "Passkey verification failed or was cancelled",
+  "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
 }

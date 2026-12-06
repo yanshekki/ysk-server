@@ -55,7 +55,7 @@
   "statusFlow": "仅注册→在线→陈旧（>60s）→离线（断开连接）。过滤器“离线”已断开。",
   "colSession": "会话UUID",
   "copySession": "复制集群/CLI --session 的会话 UUID",
-  "staleFor": "看不见的{{年龄}}",
+  "staleFor": "超时 {{age}}",
   "commandTitle": "为此会话排队命令",
   "historyTitleShort": "打开命令历史记录（只读）",
   "fleetTitle": "机群（{{count}}）",

@@ -10,7 +10,7 @@
   "stop": "停止 Tracker",
   "stopTitle": "停止跟踪器 - 播种和下载将中断",
   "stopDesc": "正在运行的种子停止通知。对等点会断开连接，直到您再次启动跟踪器。",
-  "fillPublicHost": "使用{{主机}}",
+  "fillPublicHost": "使用 {{host}}",
   "fillPublicHostTitle": "填写当前面板主机名作为公告主机",
   "refresh": "重新整理",
   "settings": "设定",

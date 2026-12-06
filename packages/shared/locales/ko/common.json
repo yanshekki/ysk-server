@@ -133,5 +133,14 @@
   "done": "완료",
   "next": "다음",
   "previous": "이전",
-  "redirectedTo": "{{to}}(으)로 이동했습니다(원래 {{from}})"
+  "redirectedTo": "{{to}}(으)로 이동했습니다(원래 {{from}})",
+  "saveAndApply": "Save & Apply",
+  "createAndApply": "Create & Apply",
+  "issueSslNow": "Issue Let's Encrypt SSL",
+  "publishNginxNow": "Save & Publish to Nginx",
+  "daysRemaining": "{{days}}d left",
+  "expiredAgo": "Expired",
+  "termZoomOut": "Smaller font",
+  "termZoomIn": "Larger font",
+  "drawerClose": "Close panel"
 }

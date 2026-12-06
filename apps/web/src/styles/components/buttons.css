@@ -30,24 +30,38 @@
 
 .btn--primary {
   color: #fff;
-  background: var(--brand-gradient);
-  box-shadow: var(--shadow-sm);
+  background: #2563eb;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    var(--shadow-xs);
 }
 
 .btn--primary:hover:not(:disabled) {
+  background: #1d4ed8;
   box-shadow: var(--shadow-hover);
-  transform: translateY(-1px);
+}
+
+:root[data-theme='dark'] .btn--primary {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .btn--primary:hover:not(:disabled) {
+  background: #2563eb;
 }
 
 .btn--secondary {
   color: var(--text-main);
   background: var(--bg-white);
   border-color: var(--border-color);
+  box-shadow: var(--shadow-xs);
 }
 
 .btn--secondary:hover:not(:disabled) {
   border-color: var(--brand-blue-light);
   color: var(--brand-blue);
+  background: var(--bg-subtle);
 }
 
 .btn--ghost {
@@ -57,25 +71,39 @@
 
 .btn--ghost:hover:not(:disabled) {
   color: var(--brand-blue);
-  background: rgba(59, 130, 246, 0.06);
+  background: rgba(59, 130, 246, 0.08);
 }
 
 .btn--danger {
   color: #fff;
-  background: var(--danger);
+  background: #dc2626;
 }
 
-/*
- * Size tokens kept for class compatibility (size="sm"|"md"|"lg") but all
- * resolve to the same geometry so the whole product has one button size.
- */
-.btn--sm,
-.btn--md,
-.btn--lg {
+.btn--danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+/* 3-tier precision button sizing (sm: dense tables/toolbars, md: standard controls, lg: hero/auth CTA) */
+.btn--sm {
+  height: 2rem;
+  min-height: 2rem;
+  padding: 0 0.72rem;
+  font-size: 0.8125rem;
+  border-radius: 7px;
+}
+
+.btn--md {
   height: var(--control-height);
   min-height: var(--control-height);
-  padding: 0 1rem;
+  padding: 0 0.95rem;
   font-size: 0.875rem;
+}
+
+.btn--lg {
+  height: 2.625rem;
+  min-height: 2.625rem;
+  padding: 0 1.25rem;
+  font-size: 0.9375rem;
 }
 
 .btn--block {

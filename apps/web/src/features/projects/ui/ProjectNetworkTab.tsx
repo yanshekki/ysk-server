@@ -150,11 +150,11 @@ export function ProjectNetworkTab({
     return Math.floor(n);
   }
 
-  async function saveNetwork() {
+  async function saveNetwork(publishLive = false) {
     setSaving(true);
     try {
       const portVal = preferredPortPayload();
-      await projectsApi.updateNetwork(project.id, {
+      const res = await projectsApi.updateNetwork(project.id, {
         domain: domain.trim() || undefined,
         domainAliases: parseAliases(),
         forceHttps,
@@ -167,9 +167,9 @@ export function ProjectNetworkTab({
         preferredPort: portVal === undefined ? undefined : portVal,
         realIpProvider:
           realIpProvider === 'inherit' ? null : realIpProvider || null,
-        publish: false,
+        publish: publishLive,
       });
-      onOpsResult?.(null, t('projects.netSavedOnly'));
+      onOpsResult?.(res as never, publishLive ? t('common.applyDone') : t('projects.netSavedOnly'));
       await onSaved?.();
     } catch (e) {
       onOpsResult?.(null, e instanceof Error ? e.message : t('common.saveFailed'));
@@ -265,9 +265,19 @@ export function ProjectNetworkTab({
                     : ''}
                 </code>
               ) : (
-                <span id="net-bound-cert" className="muted">
-                  {t('projects.netNoBoundCert')}
-                </span>
+                <div className="u-flex-gap">
+                  <span id="net-bound-cert" className="muted">
+                    {t('projects.netNoBoundCert')}
+                  </span>
+                  {domain.trim() ? (
+                    <Link
+                      to={`/ssl?domain=${encodeURIComponent(domain.trim())}&action=le`}
+                      className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+                    >
+                      {t('common.issueSslNow')}
+                    </Link>
+                  ) : null}
+                </div>
               )}
             </Field>
           </FormLayout>
@@ -449,8 +459,18 @@ export function ProjectNetworkTab({
           variant="primary"
           size="md"
           loading={localBusy}
+          disabled={suspended || !domain.trim()}
+          title={!domain.trim() ? t('dashboard.needDomainFirst') : t('common.publishNginxNow')}
+          onClick={() => void saveNetwork(true)}
+        >
+          {t('common.publishNginxNow')}
+        </Button>
+        <Button
+          variant="secondary"
+          size="md"
+          loading={localBusy}
           disabled={suspended}
-          onClick={() => void saveNetwork()}
+          onClick={() => void saveNetwork(false)}
         >
           {t('common.save')}
         </Button>

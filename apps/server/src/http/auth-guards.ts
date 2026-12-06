@@ -4,7 +4,7 @@
 import type { IncomingMessage } from 'node:http';
 import { ErrorCodes, yskError } from 'ysk-server-shared';
 import type { AppContext } from '../app-context.js';
-import { getBearer } from './util.js';
+import { authenticateReq, getBearer } from './util.js';
 
 /** Paths allowed while must_change_password is set. */
 const MUST_CHANGE_ALLOW = [
@@ -43,7 +43,7 @@ export function enforceMustChangePassword(
   const token = getBearer(req);
   if (!token) return;
   try {
-    const user = ctx.auth.authenticate(token);
+    const user = authenticateReq(ctx, req);
     if (user.mustChangePassword) {
       throw yskError(ErrorCodes.FORBIDDEN, {
         httpStatus: 403,
@@ -84,7 +84,7 @@ export function enforceMustEnrollTotp(
   const token = getBearer(req);
   if (!token) return;
   try {
-    const user = ctx.auth.authenticate(token);
+    const user = authenticateReq(ctx, req);
     if (ctx.auth.userMustEnrollTotp(user)) {
       throw yskError(ErrorCodes.FORBIDDEN, {
         httpStatus: 403,

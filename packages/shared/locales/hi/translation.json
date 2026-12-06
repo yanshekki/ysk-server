@@ -2265,7 +2265,16 @@
     "done": "हो गया",
     "next": "अगला",
     "previous": "पहले का",
-    "redirectedTo": "{{to}} खोला गया (पहले {{from}})"
+    "redirectedTo": "{{to}} खोला गया (पहले {{from}})",
+    "saveAndApply": "Save & Apply",
+    "createAndApply": "Create & Apply",
+    "issueSslNow": "Issue Let's Encrypt SSL",
+    "publishNginxNow": "Save & Publish to Nginx",
+    "daysRemaining": "{{days}}d left",
+    "expiredAgo": "Expired",
+    "termZoomOut": "Smaller font",
+    "termZoomIn": "Larger font",
+    "drawerClose": "Close panel"
   },
   "cron": {
     "presetCdTrue": "सीडी ऐप + सत्य (परीक्षण)",
@@ -2597,7 +2606,51 @@
     "notifSearch": "अलर्ट खोजें",
     "notifAll": "सभी",
     "notifDismiss": "छिपाना",
-    "goFix": "हल करना"
+    "goFix": "हल करना",
+    "auditEmpty": "No audit events recorded yet",
+    "cpuLoad": "CPU Load",
+    "diskUsage": "Disk Usage",
+    "memUsage": "Memory Usage",
+    "liveTrend": "Live telemetry trend",
+    "onboardingTitle": "Host Go-Live Checklist",
+    "onboardingProgress": "{{done}} / {{total}} completed",
+    "step2fa": "Enable Admin 2FA or Passkey",
+    "stepPanelTls": "Bind trusted HTTPS certificate for panel",
+    "stepExecute": "Host execution permission active",
+    "stepProject": "Create your first site or project",
+    "applyKind": {
+      "dns_zone": "DNS Zone",
+      "nginx_site": "Nginx Site",
+      "certificate": "SSL Certificate",
+      "mysql_db": "MySQL Database",
+      "mysql_user": "MySQL User",
+      "postgres_db": "PostgreSQL Database",
+      "postgres_user": "PostgreSQL User",
+      "redis": "Redis Instance",
+      "ftp": "FTPS Account",
+      "email_domain": "Mail Domain",
+      "project": "Project",
+      "firewall_rule": "Firewall Rule",
+      "cron_job": "Cron Job"
+    },
+    "applyIssue": {
+      "failed": "Apply failed",
+      "blocked": "Blocked (awaiting permission)",
+      "written": "Written to config (not yet applied)",
+      "pending_execute": "Pending host execution",
+      "draft": "Draft only",
+      "issued": "Issued (awaiting bind)"
+    },
+    "notifSource": {
+      "apply-audit": "Apply Audit",
+      "host": "Host Monitor",
+      "ssl": "SSL Certificate",
+      "security": "Security",
+      "backup": "Backup",
+      "updates": "Updates",
+      "email": "Mail",
+      "validators": "Validators"
+    }
   },
   "dataTable": {
     "empty": "कोई डेटा नहीं",
@@ -5294,7 +5347,11 @@
     "newPasswordAgain": "नया पासवर्ड पुष्टि करें",
     "changePassword": "पासवर्ड बदलें",
     "passwordMismatch": "पासवर्ड मेल नहीं खाते",
-    "passwordChanged": "पासवर्ड अपडेट हो गया"
+    "passwordChanged": "पासवर्ड अपडेट हो गया",
+    "passkeySubmit": "Sign in with Passkey",
+    "passkeyDivider": "or sign in without password",
+    "passkeyFailed": "Passkey verification failed or was cancelled",
+    "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
   },
   "logs": {
     "catSystem": "सिस्टम फ़ाइलें",
@@ -5847,7 +5904,26 @@
     "noAccessDesc": "आपकी भूमिका इस पृष्ठ को नहीं खोल सकती। आवश्यकता हो तो व्यवस्थापक से पूछें।",
     "backToDashboard": "डैशबोर्ड पर वापस",
     "validators": "वैलिडेटर (Beta)",
-    "docker": "डाक में काम करनेवाला मज़दूर"
+    "docker": "डाक में काम करनेवाला मज़दूर",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "themeToggle": "Switch theme",
+    "filterInstalled": "Core & Installed",
+    "filterAll": "All ({{count}})",
+    "extensionsGroup": "Extensions & Uninstalled ({{count}})",
+    "serviceSettings": "Service settings",
+    "mainAria": "Main navigation",
+    "cmdPaletteTitle": "Command & Search",
+    "cmdQuickActions": "Quick Actions",
+    "cmdRecent": "Recent Pages",
+    "cmdPinned": "Pinned Resources",
+    "cmdActNewProject": "Create new site / project",
+    "cmdActTerminal": "Open web terminal",
+    "cmdActReadiness": "Run production readiness check",
+    "cmdActProtection": "Open defense & firewall center",
+    "cmdActTheme": "Toggle dark / light theme",
+    "cmdNavHint": "↑↓ Navigate · ↵ Open · Esc Close"
   },
   "network": {
     "title": "नेटवर्क इंटरफेस",

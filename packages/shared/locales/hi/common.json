@@ -133,5 +133,14 @@
   "done": "हो गया",
   "next": "अगला",
   "previous": "पहले का",
-  "redirectedTo": "{{to}} खोला गया (पहले {{from}})"
+  "redirectedTo": "{{to}} खोला गया (पहले {{from}})",
+  "saveAndApply": "Save & Apply",
+  "createAndApply": "Create & Apply",
+  "issueSslNow": "Issue Let's Encrypt SSL",
+  "publishNginxNow": "Save & Publish to Nginx",
+  "daysRemaining": "{{days}}d left",
+  "expiredAgo": "Expired",
+  "termZoomOut": "Smaller font",
+  "termZoomIn": "Larger font",
+  "drawerClose": "Close panel"
 }

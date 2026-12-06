@@ -51,15 +51,16 @@ export async function dumpSqlDatabase(input: {
   }
 
   if (input.engine === 'postgres') {
-    const user = input.username || 'postgres';
-    const pw = (input.password || '').replace(/'/g, `'\\''`);
+    const user = (input.username || 'postgres').replace(/[^a-zA-Z0-9_.-]/g, '');
+    const dbEnv: Record<string, string> = {};
+    if (input.password) dbEnv.PGPASSWORD = input.password;
     const r = await input.host.runCommand(
       [
         'bash',
         '-c',
-        `PGPASSWORD='${pw}' pg_dump -U ${user} -d ${db} -f ${JSON.stringify(out)} 2>&1`,
+        `pg_dump -U ${JSON.stringify(user)} -d ${JSON.stringify(db)} -f ${JSON.stringify(out)} 2>&1`,
       ],
-      { timeoutMs: 180_000 },
+      { timeoutMs: 180_000, env: dbEnv },
     );
     return {
       ok: r.exitCode === 0 && existsSync(out),
@@ -72,8 +73,9 @@ export async function dumpSqlDatabase(input: {
 
   const client = input.engine === 'mariadb' ? 'mariadb-dump' : 'mysqldump';
   const fallback = 'mysqldump';
-  const user = input.username || 'root';
-  const passFlag = input.password ? `-p'${input.password.replace(/'/g, `'\\''`)}'` : '';
+  const user = (input.username || 'root').replace(/[^a-zA-Z0-9_.-]/g, '');
+  const dbEnv: Record<string, string> = {};
+  if (input.password) dbEnv.MYSQL_PWD = input.password;
   const { resolveBin } = await import('./software-probe/index.js');
   const dumpBin =
     (await resolveBin(input.host, client)) ||
@@ -83,9 +85,9 @@ export async function dumpSqlDatabase(input: {
     [
       'bash',
       '-c',
-      `${JSON.stringify(dumpBin)} -u ${user} ${passFlag} ${db} > ${JSON.stringify(out)} 2>&1`,
+      `${JSON.stringify(dumpBin)} -u ${JSON.stringify(user)} ${JSON.stringify(db)} > ${JSON.stringify(out)} 2>&1`,
     ],
-    { timeoutMs: 180_000 },
+    { timeoutMs: 180_000, env: dbEnv },
   );
   // mysqldump writes to stdout redirected; check file size
   const ok = existsSync(out) && statSafe(out) > 0;
@@ -116,15 +118,16 @@ export async function importSqlDatabase(input: {
   }
   const db = input.dbName.replace(/[^a-zA-Z0-9_]/g, '');
   if (input.engine === 'postgres') {
-    const user = input.username || 'postgres';
-    const pw = (input.password || '').replace(/'/g, `'\\''`);
+    const user = (input.username || 'postgres').replace(/[^a-zA-Z0-9_.-]/g, '');
+    const dbEnv: Record<string, string> = {};
+    if (input.password) dbEnv.PGPASSWORD = input.password;
     const r = await input.host.runCommand(
       [
         'bash',
         '-c',
-        `PGPASSWORD='${pw}' psql -U ${user} -d ${db} -f ${JSON.stringify(input.sqlPath)} 2>&1`,
+        `psql -U ${JSON.stringify(user)} -d ${JSON.stringify(db)} -f ${JSON.stringify(input.sqlPath)} 2>&1`,
       ],
-      { timeoutMs: 180_000 },
+      { timeoutMs: 180_000, env: dbEnv },
     );
     return {
       ok: r.exitCode === 0,
@@ -132,15 +135,16 @@ export async function importSqlDatabase(input: {
       notes: [r.exitCode === 0 ? tl('notes.auto.n0020') : tl('notes.auto.t0343', { v0: (r.stderr || r.stdout) })] };
   }
   const client = input.engine === 'mariadb' ? 'mariadb' : 'mysql';
-  const user = input.username || 'root';
-  const passFlag = input.password ? `-p'${input.password.replace(/'/g, `'\\''`)}'` : '';
+  const user = (input.username || 'root').replace(/[^a-zA-Z0-9_.-]/g, '');
+  const dbEnv: Record<string, string> = {};
+  if (input.password) dbEnv.MYSQL_PWD = input.password;
   const r = await input.host.runCommand(
     [
       'bash',
       '-c',
-      `${client} -u ${user} ${passFlag} ${db} < ${JSON.stringify(input.sqlPath)} 2>&1`,
+      `${client} -u ${JSON.stringify(user)} ${JSON.stringify(db)} < ${JSON.stringify(input.sqlPath)} 2>&1`,
     ],
-    { timeoutMs: 180_000 },
+    { timeoutMs: 180_000, env: dbEnv },
   );
   return {
     ok: r.exitCode === 0,

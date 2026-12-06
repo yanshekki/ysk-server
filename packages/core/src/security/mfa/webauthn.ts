@@ -240,3 +240,134 @@ export function deleteWebAuthnCredential(
   saveBlob(db, userId, blob);
   return blob.credentials.length < before;
 }
+
+const pendingLoginChallenges = new Map<
+  string,
+  { challenge: string; userId?: string; expiresAt: number }
+>();
+
+function pruneLoginChallenges(): void {
+  const now = Date.now();
+  for (const [k, v] of pendingLoginChallenges.entries()) {
+    if (v.expiresAt <= now) pendingLoginChallenges.delete(k);
+  }
+}
+
+export async function beginWebAuthnLogin(input: {
+  db: JsonStore;
+  username?: string;
+  origin?: string;
+}): Promise<{ ok: boolean; challengeId?: string; options?: unknown; notes: string[] }> {
+  pruneLoginChallenges();
+  let targetUserId: string | undefined;
+  let allowCredentials: Array<{ id: string; transports?: string[] }> | undefined;
+
+  const trimmed = input.username?.trim();
+  if (trimmed) {
+    const user = input.db.snapshot.users.find(
+      (u) => u.username.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (!user) {
+      return { ok: false, notes: [tl('notes.auto.n0712')] };
+    }
+    const blob = loadBlob(input.db, user.id);
+    if (!blob.credentials.length) {
+      return { ok: false, notes: [tl('notes.auto.n0712')] };
+    }
+    targetUserId = user.id;
+    allowCredentials = blob.credentials.map((c) => ({
+      id: c.credentialID,
+      transports: c.transports,
+    }));
+  } else {
+    const allCreds: Array<{ id: string; transports?: string[] }> = [];
+    for (const u of input.db.snapshot.users) {
+      const b = loadBlob(input.db, u.id);
+      for (const c of b.credentials) {
+        allCreds.push({ id: c.credentialID, transports: c.transports });
+      }
+    }
+    if (!allCreds.length) {
+      return { ok: false, notes: [tl('notes.auto.n0712')] };
+    }
+  }
+
+  const { generateAuthenticationOptions } = await loadWebAuthnServer();
+  const options = await generateAuthenticationOptions({
+    rpID: getRpID(input.origin),
+    ...(allowCredentials ? { allowCredentials: allowCredentials as never } : {}),
+    userVerification: 'preferred',
+  });
+  const challengeId = randomBytes(16).toString('hex');
+  pendingLoginChallenges.set(challengeId, {
+    challenge: options.challenge,
+    userId: targetUserId,
+    expiresAt: Date.now() + 5 * 60_000,
+  });
+  return { ok: true, challengeId, options, notes: [] };
+}
+
+export async function finishWebAuthnLogin(input: {
+  db: JsonStore;
+  challengeId: string;
+  response: AuthenticationResponseJSON;
+  origin?: string;
+}): Promise<{ ok: boolean; userId?: string; notes: string[] }> {
+  pruneLoginChallenges();
+  const pending = pendingLoginChallenges.get(input.challengeId);
+  pendingLoginChallenges.delete(input.challengeId);
+  if (!pending) {
+    return { ok: false, notes: [tl('notes.auto.n1072')] };
+  }
+
+  let matchedUserId: string | undefined;
+  let matchedBlob: WebAuthnUserBlob | undefined;
+  let matchedCred: WebAuthnCredentialRow | undefined;
+
+  const candidates = pending.userId
+    ? input.db.snapshot.users.filter((u) => u.id === pending.userId)
+    : input.db.snapshot.users;
+
+  for (const u of candidates) {
+    const b = loadBlob(input.db, u.id);
+    const hit = b.credentials.find((c) => c.credentialID === input.response?.id);
+    if (hit) {
+      matchedUserId = u.id;
+      matchedBlob = b;
+      matchedCred = hit;
+      break;
+    }
+  }
+
+  if (!matchedUserId || !matchedBlob || !matchedCred) {
+    return { ok: false, notes: [tl('notes.auto.n0964')] };
+  }
+
+  try {
+    const { verifyAuthenticationResponse } = await loadWebAuthnServer();
+    const verification = await verifyAuthenticationResponse({
+      response: input.response,
+      expectedChallenge: pending.challenge,
+      expectedOrigin: getOrigin(input.origin),
+      expectedRPID: getRpID(input.origin),
+      requireUserVerification: false,
+      credential: {
+        id: matchedCred.credentialID,
+        publicKey: Buffer.from(matchedCred.credentialPublicKey, 'base64url'),
+        counter: matchedCred.counter,
+        transports: matchedCred.transports as never,
+      },
+    });
+    if (!verification.verified) {
+      return { ok: false, notes: [tl('notes.auto.n0368')] };
+    }
+    matchedCred.counter = verification.authenticationInfo.newCounter;
+    saveBlob(input.db, matchedUserId, matchedBlob);
+    return { ok: true, userId: matchedUserId, notes: [tl('notes.auto.n0369')] };
+  } catch (e) {
+    return {
+      ok: false,
+      notes: [e instanceof Error ? e.message : 'passkey verify error'],
+    };
+  }
+}

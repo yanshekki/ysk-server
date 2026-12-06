@@ -80,6 +80,28 @@ export function Tabs({ tabs, active, onChange, children, variant = 'scroll' }: T
     el.scrollBy({ left: dir * amount, behavior: 'smooth' });
   }
 
+  function onTabListKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (!tabs.length) return;
+    const idx = tabs.findIndex((x) => x.id === active);
+    let nextIdx = -1;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    if (nextIdx >= 0) {
+      e.preventDefault();
+      const target = tabs[nextIdx];
+      if (target) {
+        onChange(target.id);
+        requestAnimationFrame(() => {
+          listRef.current
+            ?.querySelector<HTMLElement>(`[data-tab-id="${target.id}"]`)
+            ?.focus();
+        });
+      }
+    }
+  }
+
   return (
     <div className={`tabs tabs--${variant}`}>
       <div
@@ -96,7 +118,7 @@ export function Tabs({ tabs, active, onChange, children, variant = 'scroll' }: T
           </button>
         ) : null}
         <div className="tabs__scroll-wrap">
-          <div className="tabs__list" role="tablist" ref={listRef}>
+          <div className="tabs__list" role="tablist" ref={listRef} onKeyDown={onTabListKeyDown}>
             {tabs.map((tab) => (
               <button
                 key={tab.id}
@@ -104,6 +126,7 @@ export function Tabs({ tabs, active, onChange, children, variant = 'scroll' }: T
                 role="tab"
                 data-tab-id={tab.id}
                 id={`tab-${tab.id}`}
+                tabIndex={active === tab.id ? 0 : -1}
                 aria-selected={active === tab.id}
                 aria-controls={`panel-${tab.id}`}
                 className={`tabs__tab${active === tab.id ? ' tabs__tab--on' : ''}`}

@@ -129,5 +129,49 @@
   "notifSearch": "搜索通知",
   "notifAll": "全部",
   "notifDismiss": "隐藏",
-  "goFix": "前往处理"
+  "goFix": "前往处理",
+  "auditEmpty": "暂无审计记录",
+  "cpuLoad": "CPU 负载",
+  "diskUsage": "磁盘用量",
+  "memUsage": "内存用量",
+  "liveTrend": "实时指标趋势",
+  "onboardingTitle": "主机安全上线清单",
+  "onboardingProgress": "已完成 {{done}}／{{total}} 项",
+  "step2fa": "启用管理员双重验证（2FA／Passkey）",
+  "stepPanelTls": "为面板绑定受信任 HTTPS 证书",
+  "stepExecute": "系统变更执行权限已启用",
+  "stepProject": "创建首个网站或应用项目",
+  "applyKind": {
+    "dns_zone": "DNS 区域",
+    "nginx_site": "Nginx 站点",
+    "certificate": "SSL 证书",
+    "mysql_db": "MySQL 数据库",
+    "mysql_user": "MySQL 用户",
+    "postgres_db": "PostgreSQL 数据库",
+    "postgres_user": "PostgreSQL 用户",
+    "redis": "Redis 实例",
+    "ftp": "FTPS 账户",
+    "email_domain": "邮件域名",
+    "project": "网站项目",
+    "firewall_rule": "防火墙规则",
+    "cron_job": "定时任务"
+  },
+  "applyIssue": {
+    "failed": "应用失败",
+    "blocked": "受阻（待系统权限）",
+    "written": "已写入配置（尚未应用）",
+    "pending_execute": "待执行系统应用",
+    "draft": "仅草稿",
+    "issued": "已签发（待绑定）"
+  },
+  "notifSource": {
+    "apply-audit": "应用审计",
+    "host": "主机监控",
+    "ssl": "SSL 证书",
+    "security": "账户与防护",
+    "backup": "备份服务",
+    "updates": "系统更新",
+    "email": "邮件服务",
+    "validators": "验证者节点"
+  }
 }

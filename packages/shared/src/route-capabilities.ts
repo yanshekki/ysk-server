@@ -23,12 +23,12 @@ export type RouteCapRule = {
  */
 export const MUTATING_ROUTE_CAP_RULES: readonly RouteCapRule[] = [
   // —— Privilege (also enforced in handlers) ——
-  { methods: ['POST', 'PATCH', 'DELETE'], pattern: /^\/api\/v1\/users(\/|$)/, cap: 'users.manage' },
   {
     methods: ['POST'],
     pattern: /^\/api\/v1\/users\/[^/]+\/impersonate$/,
     cap: 'users.impersonate',
   },
+  { methods: ['POST', 'PATCH', 'DELETE'], pattern: /^\/api\/v1\/users(\/|$)/, cap: 'users.manage' },
   {
     methods: ['POST', 'PUT', 'PATCH', 'DELETE'],
     pattern: /^\/api\/v1\/packages(\/|$)/,

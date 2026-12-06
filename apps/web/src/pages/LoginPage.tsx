@@ -2,11 +2,14 @@ import { FormEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../shared/hooks/useAuth';
+import { authStore, type AuthUser } from '../shared/stores/auth-store';
+import { useTheme } from '../shared/stores/theme-store';
 import { api, ApiError } from '../shared/services/api';
 import { toast } from '../shared/stores/toast-store';
 import { bindInput } from './bind-handlers';
 import {
   Alert,
+  FeatureIcon,
   Field,
   FormActions,
   FormLayout,
@@ -23,6 +26,7 @@ import {
 export function LoginPage() {
   const { t, i18n } = useTranslation();
   const { login } = useAuth();
+  const { resolved: themeResolved, toggle: toggleTheme } = useTheme();
   const nav = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -41,6 +45,75 @@ export function LoginPage() {
   const [mustChange, setMustChange] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [newPassword2, setNewPassword2] = useState('');
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+
+  async function onPasskeySignIn() {
+    setError(null);
+    if (
+      typeof window === 'undefined' ||
+      typeof window.PublicKeyCredential === 'undefined' ||
+      !window.isSecureContext
+    ) {
+      setError(t('login.passkeyUnsupported'));
+      return;
+    }
+    setPasskeyBusy(true);
+    try {
+      const begin = await api.requestRaw<{
+        ok: boolean;
+        challengeId?: string;
+        options?: unknown;
+        notes?: string[];
+      }>('/api/v1/auth/webauthn/login/begin', {
+        method: 'POST',
+        body: JSON.stringify({ username: username.trim() || undefined }),
+      });
+      if (!begin.ok || !begin.challengeId || !begin.options) {
+        setError(begin.notes?.[0] || t('login.passkeyFailed'));
+        return;
+      }
+      const { startAuthentication } = await import('@simplewebauthn/browser');
+      const assertion = await startAuthentication({ optionsJSON: begin.options as never });
+      const finish = await api.requestRaw<{
+        ok: boolean;
+        token?: string;
+        user?: AuthUser & { mustChangePassword?: boolean };
+        mustEnrollTotp?: boolean;
+        mustChangePassword?: boolean;
+        notes?: string[];
+      }>('/api/v1/auth/webauthn/login/finish', {
+        method: 'POST',
+        body: JSON.stringify({
+          challengeId: begin.challengeId,
+          response: assertion,
+        }),
+      });
+      if (!finish.ok || !finish.token || !finish.user) {
+        setError(finish.notes?.[0] || t('login.passkeyFailed'));
+        return;
+      }
+      authStore.setSession(finish.token, finish.user);
+      try {
+        const me = await api.requestRaw<{ capabilities?: string[] }>('/api/v1/auth/me');
+        if (Array.isArray(me.capabilities)) authStore.setCapabilities(me.capabilities);
+      } catch {
+        /* ignore */
+      }
+      if (finish.mustEnrollTotp) {
+        nav('/security', { replace: true });
+        return;
+      }
+      if (finish.mustChangePassword || finish.user.mustChangePassword) {
+        setMustChange(true);
+        return;
+      }
+      nav(from === '/login' ? '/' : from, { replace: true });
+    } catch (err) {
+      setError(err instanceof Error && err.name !== 'NotAllowedError' ? err.message : t('login.passkeyFailed'));
+    } finally {
+      setPasskeyBusy(false);
+    }
+  }
 
   const sessionBanner = useMemo(
     () =>
@@ -137,22 +210,33 @@ export function LoginPage() {
             <span className="gradient-text">{t('login.title')}</span>
           </h1>
           <p>{t('login.subtitle')}</p>
-          <label className="login-card__lang">
-            <span className="sr-only">{t('common.language')}</span>
-            <select
-              className="shell__lang-select"
-              value={normalizeLocale(i18n.language)}
-              onChange={(e) => setAppLocale(e.target.value as LocaleCode, { syncServer: false })}
-              title={t('common.switchLanguage')}
-              aria-label={t('common.language')}
+          <div className="u-flex-gap">
+            <label className="login-card__lang">
+              <span className="sr-only">{t('common.language')}</span>
+              <select
+                className="shell__lang-select"
+                value={normalizeLocale(i18n.language)}
+                onChange={(e) => setAppLocale(e.target.value as LocaleCode, { syncServer: false })}
+                title={t('common.switchLanguage')}
+                aria-label={t('common.language')}
+              >
+                {LOCALES.map((code) => (
+                  <option key={code} value={code}>
+                    {LOCALE_LABELS[code]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="theme-btn"
+              onClick={toggleTheme}
+              title={t('nav.themeToggle')}
+              aria-label={t('nav.themeToggle')}
             >
-              {LOCALES.map((code) => (
-                <option key={code} value={code}>
-                  {LOCALE_LABELS[code]}
-                </option>
-              ))}
-            </select>
-          </label>
+              <FeatureIcon name={themeResolved === 'dark' ? 'sun' : 'moon'} size={16} />
+            </button>
+          </div>
         </div>
 
         {sessionBanner ? <Alert variant="info">{sessionBanner}</Alert> : null}
@@ -242,13 +326,24 @@ export function LoginPage() {
           <FormActions>
             <button
               type="submit"
-              className={buttonClassName({ variant: 'primary', fullWidth: true })}
-              disabled={loading}
+              className={buttonClassName({ variant: 'primary', size: 'lg', fullWidth: true })}
+              disabled={loading || passkeyBusy}
               title={loading ? t('login.submitting') : t('login.submit')}
             >
               {loading ? t('login.submitting') : t('login.submit')}
             </button>
           </FormActions>
+          <div className="login-divider">{t('login.passkeyDivider')}</div>
+          <button
+            type="button"
+            className={buttonClassName({ variant: 'secondary', size: 'lg', fullWidth: true })}
+            disabled={loading || passkeyBusy}
+            title={t('login.passkeySubmit')}
+            onClick={() => void onPasskeySignIn()}
+          >
+            <FeatureIcon name="passkey" size={17} />
+            <span>{passkeyBusy ? t('login.submitting') : t('login.passkeySubmit')}</span>
+          </button>
         </form>
         )}
 

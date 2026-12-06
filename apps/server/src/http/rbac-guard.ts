@@ -8,7 +8,7 @@ import {
   type UserDto,
 } from 'ysk-server-shared';
 import type { AppContext } from '../app-context.js';
-import { getBearer } from './util.js';
+import { authenticateReq } from './util.js';
 import type { IncomingMessage } from 'node:http';
 
 /** Resolve store fields + require capability (throws YskError 403). */
@@ -120,7 +120,7 @@ export function enforceMutatingRouteCaps(
   }
   const caps = matchMutatingRouteAnyOf(m, pathname);
   if (!caps?.length) return;
-  const user = ctx.auth.authenticate(getBearer(req));
+  const user = authenticateReq(ctx, req);
   requireAnyCap(ctx, user, caps);
 }
 
@@ -165,6 +165,6 @@ export function enforceGetRouteCaps(
   if (skipGetRouteCaps(pathname)) return;
   const caps = matchGetRouteCaps(pathname);
   if (!caps?.length) return;
-  const user = ctx.auth.authenticate(getBearer(req));
+  const user = authenticateReq(ctx, req);
   requireAnyCap(ctx, user, caps);
 }

@@ -59,7 +59,7 @@
     "statusFlow": "仅注册→在线→陈旧（>60s）→离线（断开连接）。过滤器“离线”已断开。",
     "colSession": "会话UUID",
     "copySession": "复制集群/CLI --session 的会话 UUID",
-    "staleFor": "看不见的{{年龄}}",
+    "staleFor": "超时 {{age}}",
     "commandTitle": "为此会话排队命令",
     "historyTitleShort": "打开命令历史记录（只读）",
     "fleetTitle": "机群（{{count}}）",
@@ -506,7 +506,7 @@
     "stop": "停止 Tracker",
     "stopTitle": "停止跟踪器 - 播种和下载将中断",
     "stopDesc": "正在运行的种子停止通知。对等点会断开连接，直到您再次启动跟踪器。",
-    "fillPublicHost": "使用{{主机}}",
+    "fillPublicHost": "使用 {{host}}",
     "fillPublicHostTitle": "填写当前面板主机名作为公告主机",
     "refresh": "重新整理",
     "settings": "设定",
@@ -1065,7 +1065,7 @@
           "--data-dir": {
             "path": {
               "--json": {
-                "0349e6": "用法： ysk-server cron <sub> [--data-dir PATH] [--json]\n  list [--project-id ID] [--q TEXT]\n  create --schedule \"0 3 * * *\" --command CMD [--project-id ID] [--user USER]\n  update --id JOB_ID [--schedule S] [--command CMD] [--user USER] [--project-id ID] [--enable|--disable]\n  delete --id JOB_ID\n  enable|disable --id JOB_ID\n  run --id JOB_ID              # run-now (needs YSK_EXECUTE=1)\n  install                     # load managed crontab (needs EXECUTE)\n  status                      # probe managed file vs host crontab\n  host [list] [--user USER] [--jobs-only]\n  host edit --user USER --old-schedule S --old-command C --schedule S --command C --execute\n  host disable|enable|delete|adopt --user USER --old-schedule S --old-command C --execute\n  host run --user USER --command C --execute\n诚实：未设置 YSK_EXECUTE=1 时，install 与 host 写入会封锁。\n"
+                "0349e6": "用法： ysk-server cron <sub> [--data-dir PATH] [--json]\n  list [--project-id ID] [--q TEXT]\n  create --schedule \"0 3 * * *\" --command CMD [--project-id ID] [--user USER]\n  update --id JOB_ID [--schedule S] [--command CMD] [--user USER] [--project-id ID] [--enable|--disable]\n  delete --id JOB_ID\n  enable|disable --id JOB_ID\n  run --id JOB_ID              # run-now (needs YSK_EXECUTE=1)\n  install                     # load managed crontab (needs EXECUTE)\n  status                      # probe managed file vs host crontab\n  host [list] [--user USER] [--jobs-only]\n  host edit --user USER --old-schedule S --old-command C --schedule S --command C --execute\n  host disable|enable|delete|adopt --user USER --old-schedule S --old-command C --execute\n  host run --user USER --command C --execute\nHonesty: install / host write blocked without YSK_EXECUTE=1.\n"
               }
             }
           }
@@ -1552,7 +1552,7 @@
           "--name": {
             "name": {
               "--domain": {
-                "66e857": "用法： ysk-server projects create --name <name> [--domain d] [--runtime node|php|static|python|go|rust] [--template id] [--create-dns] [--create-mail] [--server-ip A.B.C.D] [--server-ipv6 ADDR]\n"
+                "66e857": "用法： ysk-server projects create --name <name> [--domain d] [--runtime node|php|static|python|go|rust] [--template id] [--git-url URL] [--branch B] [--create-dns] [--create-mail] [--server-ip A.B.C.D] [--server-ipv6 ADDR]\n"
               }
             }
           }
@@ -1570,7 +1570,7 @@
           "--id": {
             "id": {
               "--git-url": {
-                "a513f5": "用法： ysk-server projects git-deploy --id ID [--git-url URL] [--branch main] [--no-redeploy] [--depth 1] [--entry f]\n"
+                "a513f5": "用法： ysk-server projects git-deploy --id ID [--git-url URL] [--branch|--ref main] [--no-redeploy] [--depth 1] [--entry f]\n"
               }
             }
           }
@@ -1588,7 +1588,7 @@
           "get": {
             "create": {
               "deploy": {
-                "253b48": "用法： ysk-server projects list|get|create|deploy|git-deploy|stop|backup|template|ftp|health [options]\n  deploy --id UUID [--entry f] [--port N] [--fpm|--builtin] [--reload]\n  git-deploy --id UUID [--git-url URL] [--branch B] [--no-redeploy]\n  ftp --id UUID --password P [--user NAME] [--home app|root]\n"
+                "253b48": "用法： ysk-server projects list|get|create|deploy|git-deploy|git|stop|backup|template|ftp|health [options]\n  deploy --id UUID [--entry f] [--port N] [--fpm|--builtin] [--reload]\n  git-deploy --id UUID [--git-url URL] [--branch|--ref B] [--no-redeploy]\n  git status|log|fetch|checkout|reset|auth|hook|deploy --id UUID [--ref R] [--unshallow] [--yes]\n  git auth --id UUID --token T|--deploy-key|--pin-host\n  git hook --id UUID --enable|--rotate|--disable\n  ftp --id UUID --password P [--user NAME] [--home app|root]\n"
               }
             }
           }
@@ -1854,7 +1854,7 @@
           "--username": {
             "u": {
               "--password": {
-                "7145c7": "用法： ysk-server users create --username <u> --password <p> [--role operator|viewer|admin] [--package-id id]\n"
+                "7145c7": "用法： ysk-server users create --username <u> --password <p> [--role operator|viewer|admin] [--package-id id] [--locale zh-HK]\n"
               }
             }
           }
@@ -1998,10 +1998,10 @@
         }
       },
       "x": {
-        "972912": "用法：\n  ysk-server migrate inventory [--data-dir PATH] --json\n  ysk-server migrate host --target root@IP [--identity-file PATH|--identity-id ID|--password PW] --execute [--maintenance] [--force-wipe-target]\n  ysk-server migrate post --job ID --data-dir PATH --execute   # 在目标机\n  ysk-server migrate status [--job ID]\n  ysk-server migrate resume --job ID --execute\n  ysk-server migrate orphan-homes [--data-dir PATH] --json\n  ysk-server migrate orphan-homes --path /home/ysk-server-UUID --confirm PATH --execute\n"
+        "972912": "用法： ysk-server migrate inventory [--data-dir PATH] --json\n  ysk-server migrate host --target root@IP [--identity-file PATH|--identity-id ID|--password PW] --execute [--maintenance] [--force-wipe-target]\n  ysk-server migrate post --job ID --data-dir PATH --execute   # on target\n  ysk-server migrate status [--job ID]\n  ysk-server migrate resume --job ID --execute\n  ysk-server migrate orphan-homes [--data-dir PATH] --json\n  ysk-server migrate orphan-homes --path /home/ysk-server-UUID --confirm PATH --execute\n"
       },
-      "hostingHelp": "用法：ysk-server hosting <sub>\n  危险操作默认 dry-run；加 --execute（+ YSK_EXECUTE=1）才真正应用\n  nginx | nginx-sync [--execute]\n  redis-provision | postgres-provision | mysql-provision [--execute]\n  dns-zone --zone X --ip A.B.C.D [--ipv6 X:X::X] [--validate] [--reload]\n  dns-zones | powerdns-status | powerdns-install [--install|--execute]\n  powerdns-load --zone X --ip A.B.C.D [--load|--execute]\n  email-apply --domain X [--install|--execute]\n  email-mailbox --domain X --local user [--password P] [--ip A.B.C.D] [--system]\n  ftps-apply --domain X [--install|--execute]\n  runtimes | runtime-install --kind node|php|python|go|rust --version V [--install|--execute]\n  dovecot-passdb --domain X | --all\n  webmail-apply --domain webmail.example.com [--download]\n  public-files --domain files.example.com [--reload]\n  email-bootstrap --domain example.com --ip A.B.C.D [--install|--execute]\n  email-deliverability --domain example.com   # PTR/DNSBL/warmup 诚实报告\n  firewall-apply [--smtp] [--execute]\n",
-      "logsQuery": "用法：{{CLI_NAME}} logs query --source <id> [--lines N] [--grep G] [--since 1h] [--priority err]\n  source 例：journal:  journal:nginx.service  file:syslog  project:<uuid>\n  {{CLI_NAME}} logs sources --json\n  {{CLI_NAME}} logs journal [--unit nginx.service] --json\n"
+      "hostingHelp": "用法： ysk-server hosting <sub>\n  Dangerous ops default dry-run; add --execute (+ YSK_EXECUTE=1) to apply\n  nginx | nginx-sync [--execute]\n  redis-provision | postgres-provision | mysql-provision [--execute]\n  dns-zone --zone X --ip A.B.C.D [--ipv6 X:X::X] [--validate] [--reload]\n  dns-zones | powerdns-status | powerdns-install [--install|--execute]\n  powerdns-load --zone X --ip A.B.C.D [--load|--execute]\n  email-apply --domain X [--install|--execute]\n  email-mailbox --domain X --local user [--password P] [--ip A.B.C.D] [--system]\n  ftps-apply --domain X [--install|--execute]\n  runtimes | runtime-install --kind node|php|python|go|rust --version V [--install|--execute]\n  dovecot-passdb --domain X | --all\n  webmail-apply --domain webmail.example.com [--download]\n  public-files --domain files.example.com [--reload]\n  email-bootstrap --domain example.com --ip A.B.C.D [--install|--execute]\n  email-deliverability --domain example.com   # PTR/DNSBL/warmup pack (honest)\n  firewall-apply [--smtp] [--execute]\n",
+      "logsQuery": "用法： {{CLI_NAME}} logs query --source <id> [--lines N] [--grep G] [--since 1h] [--priority err]\n  source examples: journal:  journal:nginx.service  file:syslog  project:<uuid>\n  {{CLI_NAME}} logs sources --json\n  {{CLI_NAME}} logs journal [--unit nginx.service] --json\n"
     },
     "msg": {
       "domain": {
@@ -2265,7 +2265,16 @@
     "done": "完成",
     "next": "下一步",
     "previous": "上一步",
-    "redirectedTo": "已转到 {{to}}（原为 {{from}}）"
+    "redirectedTo": "已转到 {{to}}（原为 {{from}}）",
+    "saveAndApply": "保存并应用",
+    "createAndApply": "创建并应用",
+    "issueSslNow": "签发 Let's Encrypt 证书",
+    "publishNginxNow": "保存并发布至 Nginx",
+    "daysRemaining": "剩余 {{days}} 天",
+    "expiredAgo": "已过期",
+    "termZoomOut": "缩小字号",
+    "termZoomIn": "放大字号",
+    "drawerClose": "关闭面板"
   },
   "cron": {
     "presetCdTrue": "cd app + true（测试）",
@@ -2597,7 +2606,51 @@
     "notifSearch": "搜索通知",
     "notifAll": "全部",
     "notifDismiss": "隐藏",
-    "goFix": "前往处理"
+    "goFix": "前往处理",
+    "auditEmpty": "暂无审计记录",
+    "cpuLoad": "CPU 负载",
+    "diskUsage": "磁盘用量",
+    "memUsage": "内存用量",
+    "liveTrend": "实时指标趋势",
+    "onboardingTitle": "主机安全上线清单",
+    "onboardingProgress": "已完成 {{done}}／{{total}} 项",
+    "step2fa": "启用管理员双重验证（2FA／Passkey）",
+    "stepPanelTls": "为面板绑定受信任 HTTPS 证书",
+    "stepExecute": "系统变更执行权限已启用",
+    "stepProject": "创建首个网站或应用项目",
+    "applyKind": {
+      "dns_zone": "DNS 区域",
+      "nginx_site": "Nginx 站点",
+      "certificate": "SSL 证书",
+      "mysql_db": "MySQL 数据库",
+      "mysql_user": "MySQL 用户",
+      "postgres_db": "PostgreSQL 数据库",
+      "postgres_user": "PostgreSQL 用户",
+      "redis": "Redis 实例",
+      "ftp": "FTPS 账户",
+      "email_domain": "邮件域名",
+      "project": "网站项目",
+      "firewall_rule": "防火墙规则",
+      "cron_job": "定时任务"
+    },
+    "applyIssue": {
+      "failed": "应用失败",
+      "blocked": "受阻（待系统权限）",
+      "written": "已写入配置（尚未应用）",
+      "pending_execute": "待执行系统应用",
+      "draft": "仅草稿",
+      "issued": "已签发（待绑定）"
+    },
+    "notifSource": {
+      "apply-audit": "应用审计",
+      "host": "主机监控",
+      "ssl": "SSL 证书",
+      "security": "账户与防护",
+      "backup": "备份服务",
+      "updates": "系统更新",
+      "email": "邮件服务",
+      "validators": "验证者节点"
+    }
   },
   "dataTable": {
     "empty": "没有数据",
@@ -5294,7 +5347,11 @@
     "newPasswordAgain": "再次输入新密码",
     "changePassword": "更改密码",
     "passwordMismatch": "两次输入的密码不一致",
-    "passwordChanged": "密码已更新"
+    "passwordChanged": "密码已更新",
+    "passkeySubmit": "使用通行密钥 (Passkey) 登录",
+    "passkeyDivider": "或使用无密码验证",
+    "passkeyFailed": "Passkey 验证失败或已取消",
+    "passkeyUnsupported": "当前浏览器或连接不支持 Passkey（需使用 HTTPS）"
   },
   "logs": {
     "catSystem": "系统文件",
@@ -5847,7 +5904,26 @@
     "noAccessDesc": "你的角色不能开启此页。如需使用，请向管理员申请。",
     "backToDashboard": "返回仪表板",
     "validators": "验证者节点 (Beta)",
-    "docker": "Docker"
+    "docker": "Docker",
+    "themeLight": "浅色",
+    "themeDark": "深色",
+    "themeSystem": "跟随系统",
+    "themeToggle": "切换外观主题",
+    "filterInstalled": "核心与已装",
+    "filterAll": "全部 ({{count}})",
+    "extensionsGroup": "扩展与未装模块 ({{count}})",
+    "serviceSettings": "服务设置",
+    "mainAria": "主导航菜单",
+    "cmdPaletteTitle": "命令与全局搜索",
+    "cmdQuickActions": "快捷操作",
+    "cmdRecent": "最近浏览",
+    "cmdPinned": "已固定资源",
+    "cmdActNewProject": "创建新网站／项目",
+    "cmdActTerminal": "打开网页终端",
+    "cmdActReadiness": "运行生产就绪检查",
+    "cmdActProtection": "前往防护与防火墙中心",
+    "cmdActTheme": "切换深色／浅色外观",
+    "cmdNavHint": "↑↓ 选择 · ↵ 打开 · Esc 关闭"
   },
   "network": {
     "title": "网络接口",
@@ -6083,7 +6159,7 @@
     "pageOf": "第 {{page}} / {{total}} 页 · 共 {{count}}",
     "projectConfEmpty": "（配置文件为空）",
     "projectConfReadFail": "读取项目 conf 失败",
-    "projectPreviewPath": "{{小路}}",
+    "projectPreviewPath": "{{path}}",
     "pageDesc": "Nginx 站点",
     "filterSource": "来源",
     "sourceAll": "全部",
@@ -10153,8 +10229,8 @@
     "gitHookExecuteHint": "需要 YSK_EXECUTE=1 才能克隆或部署。",
     "gitShowKey": "显示密钥",
     "gitHideKey": "隐藏",
-    "gitBehindShort": "↓{{计数}}",
-    "gitAheadShort": "↑{{计数}}",
+    "gitBehindShort": "↓{{count}}",
+    "gitAheadShort": "↑{{count}}",
     "gitDirtyShort": "肮脏 · {{count}}",
     "gitFilesLink": "文件",
     "nameInvalid": "请用小写名称：以英文字母开头，其后可为字母、数字或连字号（最长 31 字）。",
@@ -12272,7 +12348,7 @@
       "partial": "部分成功",
       "partialTitle": "部分更新失败",
       "failedTitle": "{{label}} 更新失败",
-      "progressDetail": "{{从}} → {{到}}",
+      "progressDetail": "{{from}} → {{to}}",
       "confirmBodyMulti": "将更新 {{label}}：{{list}}"
     },
     "version": {
@@ -12337,7 +12413,7 @@
   "softwareLifecycle": {
     "kindInstall": "安装",
     "kindUninstall": "卸载",
-    "dockBusy": "{{种类}} · {{标题}}",
+    "dockBusy": "{{kind}} · {{title}}",
     "dockFail": "失败 · {{title}}",
     "dockDone": "完成 · {{title}}",
     "minimize": "最小化",
@@ -14450,7 +14526,7 @@
     "result": "VNC 操作结果",
     "installed": "已安装",
     "notInstalled": "未安装",
-    "stackBins": "{{垃圾箱}}",
+    "stackBins": "{{bins}}",
     "stackMissing": "未装",
     "executeOn": "YSK_EXECUTE 已开",
     "executeOff": "YSK_EXECUTE 未开",

@@ -133,5 +133,14 @@
   "done": "منتهي",
   "next": "التالي",
   "previous": "سابق",
-  "redirectedTo": "فُتح {{to}} (كان {{from}})"
+  "redirectedTo": "فُتح {{to}} (كان {{from}})",
+  "saveAndApply": "Save & Apply",
+  "createAndApply": "Create & Apply",
+  "issueSslNow": "Issue Let's Encrypt SSL",
+  "publishNginxNow": "Save & Publish to Nginx",
+  "daysRemaining": "{{days}}d left",
+  "expiredAgo": "Expired",
+  "termZoomOut": "Smaller font",
+  "termZoomIn": "Larger font",
+  "drawerClose": "Close panel"
 }

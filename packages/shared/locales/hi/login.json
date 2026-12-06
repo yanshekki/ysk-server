@@ -15,5 +15,9 @@
   "newPasswordAgain": "नया पासवर्ड पुष्टि करें",
   "changePassword": "पासवर्ड बदलें",
   "passwordMismatch": "पासवर्ड मेल नहीं खाते",
-  "passwordChanged": "पासवर्ड अपडेट हो गया"
+  "passwordChanged": "पासवर्ड अपडेट हो गया",
+  "passkeySubmit": "Sign in with Passkey",
+  "passkeyDivider": "or sign in without password",
+  "passkeyFailed": "Passkey verification failed or was cancelled",
+  "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
 }

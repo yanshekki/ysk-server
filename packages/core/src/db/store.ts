@@ -599,6 +599,10 @@ export class JsonStore {
     return this.data;
   }
 
+  get storePath(): string {
+    return this.path;
+  }
+
   /** Pull in rows another process wrote. Safe to call before mutating. */
   reloadIfStale(): void {
     if (!existsSync(this.path)) return;

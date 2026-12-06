@@ -192,10 +192,24 @@ export function looksLikeOpsResult(body: unknown): boolean {
   return false;
 }
 
+const reqAuthUserCache = new WeakMap<IncomingMessage, import('ysk-server-shared').UserDto>();
+
 export function getBearer(req: IncomingMessage): string | undefined {
   const h = req.headers.authorization;
   if (!h?.startsWith('Bearer ')) return undefined;
   return h.slice('Bearer '.length).trim();
+}
+
+/** Per-request cached session/API-key authentication to avoid repeated hashing across HTTP guards. */
+export function authenticateReq(
+  ctx: { auth: { authenticate: (token?: string) => import('ysk-server-shared').UserDto } },
+  req: IncomingMessage,
+): import('ysk-server-shared').UserDto {
+  const hit = reqAuthUserCache.get(req);
+  if (hit) return hit;
+  const user = ctx.auth.authenticate(getBearer(req));
+  reqAuthUserCache.set(req, user);
+  return user;
 }
 
 export function parseUrl(req: IncomingMessage): URL {

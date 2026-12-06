@@ -952,16 +952,16 @@
     "unknownCommand": "未知命令：{{command}}\n執行 `{{cli}} help`",
     "usagePrefix": "用法：",
     "security": {
-      "help": "用法：ysk-伺服器安全狀態\n       ysk-server 安全會話清單|撤銷|撤銷-其他 [--user U]\n       ysk-server 安全性 api 金鑰清單|建立|刪除 …",
-      "sessionsHelp": "用法：ysk-server 安全會話清單 [--user U]\n       ysk-server 安全會話撤銷 --id PREFIX [--user U]\n       ysk-伺服器安全會話撤銷其他 [--user U] [--keep-token T]",
-      "apiKeysHelp": "用法：ysk-server 安全 api 金鑰列表\n       ysk-server security api-keys create --name N [--user U] [--scope full|read]\n       ysk-伺服器安全 API 金鑰刪除 --id KEY_ID",
+      "help": "用法：ysk-server security status\n       ysk-server security sessions list|revoke|revoke-others [--user U]\n       ysk-server security api-keys list|create|delete …",
+      "sessionsHelp": "用法：ysk-server security sessions list [--user U]\n       ysk-server security sessions revoke --id PREFIX [--user U]\n       ysk-server security sessions revoke-others [--user U] [--keep-token T]",
+      "apiKeysHelp": "用法：ysk-server security api-keys list\n       ysk-server security api-keys create --name N [--user U] [--scope full|read]\n       ysk-server security api-keys delete --id KEY_ID",
       "noUser": "找不到用戶。請先建立管理員，或傳入 --user <名稱或識別碼>。",
       "tokenOnce": "權杖 只顯示一次 — 請妥善保存",
-      "sessionRevokeUsage": "用法：ysk-server 安全會話撤銷 --id <sessionIdPrefix> [--user U]",
+      "sessionRevokeUsage": "用法：ysk-server security sessions revoke --id <sessionIdPrefix> [--user U]",
       "apiKeyDeleteUsage": "用法：ysk-server security api-keys delete --id KEY_ID"
     },
     "help": {
-      "blurb": "控制平面 命令列 — 人工智能 代理 請優先用 --json。\n文件：docs/代理/README.md · docs/cli/reference.md · docs/代理/commands.json",
+      "blurb": "控制平面 命令列 — 人工智能 代理 請優先用 --json。\n文件：docs/agent/README.md · docs/cli/reference.md · docs/agent/commands.json",
       "main": "YSK Server 命令列。指令與旗標一律為英文；--locale 只翻譯說明文字。\n\n{{product}} ({{cli}}) v{{version}}\n\nControl plane CLI — prefer --json for AI agents.\nDocs: docs/agent/README.md · docs/cli/reference.md · docs/agent/commands.json\n\nUsage:\n  {{cli}} <command> [options]\n\nCommands:\n  setup                 Init dataDir + admin\n  update                Self-update check/apply\n  serve                 HTTP API + Web UI\n  system unit-install   Install ysk-server.service [--enable]\n  stack                 plans|bundles|status|install|uninstall\n  tools                 List tools; tools run --tool <name> [--dry-run]\n  ask                   NL → AI plan [--execute]\n  projects              list|get|create|deploy|stop|health|backup|template\n  users                 list|create|totp\n  packages              list\n  rbac                  list|show\n  audit                 list\n  backup                all|list|status|restore|delete|schedule|control-plane|settings|restic\n  templates             App templates\n  hosting               nginx|dns|db|firewall helpers\n  dns                   zone|zones|lookup|ddns\n  logs                  sources|query|journal|overview\n  host                  overview|metrics (read-only)\n  nginx                 status|list|test|sync\n  ssl                   list|get (certificates)\n  db-cluster            list|get|create|plan (HA plan-first)\n  ssh-key               list|create|import|public|export|install|delete (SSH identity vault)\n  ssh-2fa               list|enroll|confirm|install|pam|retire (SSH login TOTP ≠ panel 2FA)\n  services              Host service matrix (systemctl probe)\n  defense | protection  status|ban|unban|whitelist\n  security              status|sessions|api-keys (2FA flags · session revoke · API keys)\n  cdn                   nodes|sites|render|apply|purge|probe|dashboard|health-loop|from-project\n  agents                runtimes|fleet list|commands|register (panel + edge)\n  agent run             Outbound fleet poller (experimental)\n  store                 status|export|import|migrate (json|sqlite|postgres document backends)\n  files                 list|read|write|mkdir|rm|stat|rename|copy|move|chmod|trash|shares (sandbox)\n  cron                  list|create|update|delete|enable|disable|run|install|status|host\n  email                 domains|mailboxes|deliverability|bootstrap|dns (panel parity)\n  health                Local mode snapshot or --url http://host:port/health\n  notifications         list\n  readiness | doctor    Production readiness (honest)\n  migrate               inventory|host|post|status|resume|orphan-homes (full host migrate)\n  vpn                   WireGuard / OpenVPN\n  vnc                   accounts|clients|share\n  apache                sites|settings\n  network               ifaces|exposure|real-ip\n  real-ip               CDN Real IP\n  updates               inventory|apply\n  software              list|install|uninstall\n  db                    MySQL / MariaDB / PostgreSQL\n  redis                 status|keys|get|set\n  ftp                   accounts|status\n  runtimes              list|install\n  bt-tracker            status|settings\n  validators            list|chains|disk|get|checklist (Beta)\n  docker                status|ps|images|compose|prune (engine)\n  version | help\n\nGlobal:\n  --json                JSON stdout (AI)\n  --data-dir PATH       also --data-dir=PATH or YSK_DATA_DIR\n  --config PATH\n  --locale CODE         CLI language (default en). Also YSK_LOCALE.\n                        Codes: en zh-HK zh-CN ja ko hi es ar fr bn pt id ur\n  --limit N --offset N  Slice large JSON lists (software / updates / host metrics / rbac)\n  --help | --version\n\nExit: 0 ok · 1 error · 2 validation · 3 blocked · 4 not found · 5 host error\n\nSafety:\n  Dangerous ops default to dry-run (plan only).\n  Pass --execute (alias --apply) + env YSK_EXECUTE=1 to mutate host.\n  Command names and flags are always English. --locale only translates messages.\n\nExamples:\n  {{cli}} readiness --json\n  {{cli}} host --json\n  {{cli}} nginx status --json\n  {{cli}} ssl list --json\n  {{cli}} projects get --id UUID --json\n  {{cli}} defense ban --ip 1.2.3.4 --json          # dry-run plan\n  {{cli}} projects list --json\n  {{cli}} --locale=zh-HK help\n  {{cli}} logs query --source journal: --lines 100 --json\n  {{cli}} tools --json"
     },
     "usage": {
@@ -970,7 +970,7 @@
           "--tool": {
             "name": {
               "--arg": {
-                "cd327c": "用法： ysk-server tools run --tool <名稱> [--arg 金鑰=val] [--預覽試行]"
+                "cd327c": "用法： ysk-server tools run --tool <name> [--arg key=val] [--dry-run]\n"
               }
             }
           }
@@ -981,14 +981,14 @@
           "list": {
             "create": {
               "get": {
-                "b94a62": "用法： ysk-server 電郵 domains 列表|建立|get …"
+                "b94a62": "用法： ysk-server email domains list|create|get …\n"
               }
             }
           },
           "create": {
             "--domain": {
               "example": {
-                "bd4036": "用法： ysk-server 電郵 domains 建立 --網域 example.com --ip A.B.C.D"
+                "bd4036": "用法： ysk-server email domains create --domain example.com --ip A.B.C.D\n"
               }
             }
           }
@@ -996,13 +996,13 @@
         "mailboxes": {
           "list": {
             "create": {
-              "42b26c": "用法： ysk-server 電郵 mailboxes 列表|建立 …"
+              "42b26c": "用法： ysk-server email mailboxes list|create …\n"
             }
           },
           "create": {
             "--domain": {
               "example": {
-                "7227f3": "用法： ysk-server 電郵 mailboxes 建立 --網域 example.com --local 用戶 [--密碼 P]"
+                "7227f3": "用法： ysk-server email mailboxes create --domain example.com --local user [--password P]\n"
               }
             }
           }
@@ -1011,7 +1011,7 @@
           "--domain": {
             "example": {
               "com": {
-                "26b806": "用法： ysk-server 電郵 dns --網域 example.com"
+                "26b806": "用法： ysk-server email dns --domain example.com\n"
               }
             }
           }
@@ -1020,7 +1020,7 @@
           "--data-dir": {
             "path": {
               "--json": {
-                "73dad0": "用法： ysk-server 電郵 <sub> [--data-dir 路徑] [--json]\n domains 列表|建立|get [--q TEXT]\n 建立 --網域 example.com --ip A.B.C.D\n get --網域 example.com | --識別碼 UUID\n mailboxes 列表|建立 [--網域 D | --識別碼 domainId]\n 建立 --網域 D --local 用戶 [--密碼 P]\n deliverability --網域 D | --識別碼 UUID\n deliverability-overview\n 初始化 --網域 D --ip A.B.C.D [--安裝]\n dns --網域 D | --識別碼 UUID # DNS bundle for 面板\nAlso: hosting 電郵-套用|電郵-mailbox|電郵-deliverability (aliases)"
+                "73dad0": "用法： ysk-server email <sub> [--data-dir PATH] [--json]\n  domains list|create|get [--q TEXT]\n    create --domain example.com --ip A.B.C.D\n    get --domain example.com | --id UUID\n  mailboxes list|create [--domain D | --id domainId]\n    create --domain D --local user [--password P]\n  deliverability --domain D | --id UUID\n  deliverability-overview\n  bootstrap --domain D --ip A.B.C.D [--install]\n  dns --domain D | --id UUID     # DNS bundle for panel\nAlso: hosting email-apply|email-mailbox|email-deliverability (aliases)\n"
               }
             }
           }
@@ -1029,7 +1029,7 @@
           "--domain": {
             "example": {
               "com": {
-                "b0dff0": "用法： ysk-server 電郵 deliverability --網域 example.com"
+                "b0dff0": "用法： ysk-server email deliverability --domain example.com\n"
               }
             }
           }
@@ -1038,7 +1038,7 @@
           "--domain": {
             "example": {
               "com": {
-                "affc8d": "用法： ysk-server 電郵 初始化 --網域 example.com --ip 1.2.3.4 [--安裝]"
+                "affc8d": "用法： ysk-server email bootstrap --domain example.com --ip 1.2.3.4 [--install]\n"
               }
             }
           }
@@ -1049,7 +1049,7 @@
           "--id": {
             "job": {
               "id": {
-                "f6aafe": "用法： ysk-server 定時工作 delete --識別碼 JOB_ID"
+                "f6aafe": "用法： ysk-server cron delete --id JOB_ID\n"
               }
             }
           }
@@ -1058,14 +1058,14 @@
           "--id": {
             "job": {
               "id": {
-                "99cfdf": "用法： ysk-server 定時工作 {{sub}} --識別碼 JOB_ID"
+                "99cfdf": "用法： ysk-server cron {{sub}} --id JOB_ID\n"
               }
             }
           },
           "--data-dir": {
             "path": {
               "--json": {
-                "0349e6": "用法： ysk-server cron <sub> [--data-dir PATH] [--json]\n  list [--project-id ID] [--q TEXT]\n  create --schedule \"0 3 * * *\" --command CMD [--project-id ID] [--user USER]\n  update --id JOB_ID [--schedule S] [--command CMD] [--user USER] [--project-id ID] [--enable|--disable]\n  delete --id JOB_ID\n  enable|disable --id JOB_ID\n  run --id JOB_ID              # run-now (needs YSK_EXECUTE=1)\n  install                     # load managed crontab (needs EXECUTE)\n  status                      # probe managed file vs host crontab\n  host [list] [--user USER] [--jobs-only]\n  host edit --user USER --old-schedule S --old-command C --schedule S --command C --execute\n  host disable|enable|delete|adopt --user USER --old-schedule S --old-command C --execute\n  host run --user USER --command C --execute\n誠實：未設定 YSK_EXECUTE=1 時，install 與 host 寫入會封鎖。\n"
+                "0349e6": "用法： ysk-server cron <sub> [--data-dir PATH] [--json]\n  list [--project-id ID] [--q TEXT]\n  create --schedule \"0 3 * * *\" --command CMD [--project-id ID] [--user USER]\n  update --id JOB_ID [--schedule S] [--command CMD] [--user USER] [--project-id ID] [--enable|--disable]\n  delete --id JOB_ID\n  enable|disable --id JOB_ID\n  run --id JOB_ID              # run-now (needs YSK_EXECUTE=1)\n  install                     # load managed crontab (needs EXECUTE)\n  status                      # probe managed file vs host crontab\n  host [list] [--user USER] [--jobs-only]\n  host edit --user USER --old-schedule S --old-command C --schedule S --command C --execute\n  host disable|enable|delete|adopt --user USER --old-schedule S --old-command C --execute\n  host run --user USER --command C --execute\nHonesty: install / host write blocked without YSK_EXECUTE=1.\n"
               }
             }
           }
@@ -1074,7 +1074,7 @@
           "--id": {
             "job": {
               "id": {
-                "a0a97f": "用法： ysk-server 定時工作 run --識別碼 JOB_ID"
+                "a0a97f": "用法： ysk-server cron run --id JOB_ID\n"
               }
             }
           }
@@ -1083,7 +1083,7 @@
           "--schedule": {
             "0": {
               "3": {
-                "9a8328": "用法： ysk-server 定時工作 建立 --schedule \"0 3 * * *\" --command CMD [--project-識別碼 識別碼] [--用戶 用戶]"
+                "9a8328": "用法： ysk-server cron create --schedule \"0 3 * * *\" --command CMD [--project-id ID] [--user USER]\n"
               }
             }
           }
@@ -1093,21 +1093,21 @@
         "stat": {
           "--path": {
             "rel": {
-              "17c8f2": "用法： ysk-server 檔案 stat --路徑 REL"
+              "17c8f2": "用法： ysk-server files stat --path REL\n"
             }
           }
         },
         "read": {
           "--path": {
             "rel": {
-              "e35f8d": "用法： ysk-server 檔案 read --路徑 REL"
+              "e35f8d": "用法： ysk-server files read --path REL\n"
             }
           }
         },
         "mkdir": {
           "--path": {
             "rel": {
-              "ae0438": "用法： ysk-server 檔案 mkdir --路徑 REL"
+              "ae0438": "用法： ysk-server files mkdir --path REL\n"
             }
           }
         },
@@ -1115,7 +1115,7 @@
           "--path": {
             "rel": {
               "--permanent": {
-                "fe2051": "用法： ysk-server 檔案 rm --路徑 REL [--permanent]"
+                "fe2051": "用法： ysk-server files rm --path REL [--permanent]\n"
               }
             }
           }
@@ -1124,7 +1124,7 @@
           "--from": {
             "rel": {
               "--to": {
-                "35a260": "用法： ysk-server 檔案 rename --from REL --to REL"
+                "35a260": "用法： ysk-server files rename --from REL --to REL\n"
               }
             }
           }
@@ -1133,7 +1133,7 @@
           "--from": {
             "rel": {
               "--to": {
-                "5337f4": "用法： ysk-server 檔案 copy --from REL --to REL"
+                "5337f4": "用法： ysk-server files copy --from REL --to REL\n"
               }
             }
           }
@@ -1142,7 +1142,7 @@
           "--from": {
             "rel": {
               "--to": {
-                "75cf5d": "用法： ysk-server 檔案 move --from REL --to REL"
+                "75cf5d": "用法： ysk-server files move --from REL --to REL\n"
               }
             }
           }
@@ -1151,7 +1151,7 @@
           "--path": {
             "rel": {
               "--mode": {
-                "39f983": "用法： ysk-server 檔案 chmod --路徑 REL --模式 644"
+                "39f983": "用法： ysk-server files chmod --path REL --mode 644\n"
               }
             }
           }
@@ -1160,28 +1160,28 @@
           "restore": {
             "--id": {
               "trash": {
-                "c89ce9": "用法： ysk-server 檔案 trash 還原 --識別碼 TRASH_ID"
+                "c89ce9": "用法： ysk-server files trash restore --id TRASH_ID\n"
               }
             }
           },
           "list": {
             "restore": {
               "purge": {
-                "ef063d": "用法： ysk-server 檔案 trash 列表|還原|清除"
+                "ef063d": "用法： ysk-server files trash list|restore|purge\n"
               }
             }
           }
         },
         "shares": {
           "list": {
-            "ac342c": "用法： ysk-server 檔案 shares 列表"
+            "ac342c": "用法： ysk-server files shares list\n"
           }
         },
         "webdav": {
           "status": {
             "token": {
               "disable": {
-                "f8e94b": "用法： ysk-server 檔案 webdav 狀態|權杖|停用"
+                "f8e94b": "用法： ysk-server files webdav status|token|disable\n"
               }
             }
           }
@@ -1190,7 +1190,7 @@
           "--root": {
             "public": {
               "project": {
-                "42ebd4": "用法： ysk-server 檔案 <sub> [--管理員 public|project:識別碼] [--data-dir 路徑] [--json]\n 列表 [--路徑 DIR] [--q TEXT] [--sort 名稱|size|mtime] [--order asc|desc]\n stat --路徑 REL\n read --路徑 REL\n write --路徑 REL --content TEXT | --檔案 LOCAL\n mkdir --路徑 REL\n rm --路徑 REL [--permanent]\n rename --from REL --to REL\n copy --from REL --to REL\n move --from REL --to REL\n chmod --路徑 REL --模式 644\n trash 列表|還原|清除 [--識別碼 TRASH_ID]\n shares 列表\n favorites 列表\n 上載 --dir REL --檔案 LOCAL [--檔案 LOCAL2…]\n webdav 狀態|權杖|停用\nSandbox: only public 檔案 管理員 or project 主目錄 (路徑-constrained)."
+                "42ebd4": "用法： ysk-server files <sub> [--root public|project:ID] [--data-dir PATH] [--json]\n  list   [--path DIR] [--q TEXT] [--sort name|size|mtime] [--order asc|desc]\n  stat   --path REL\n  read   --path REL\n  write  --path REL --content TEXT | --file LOCAL\n  mkdir  --path REL\n  rm     --path REL [--permanent]\n  rename --from REL --to REL\n  copy   --from REL --to REL\n  move   --from REL --to REL\n  chmod  --path REL --mode 644\n  trash  list|restore|purge [--id TRASH_ID]\n  shares list\n  favorites list\n  upload --dir REL --file LOCAL [--file LOCAL2…]\n  webdav status|token|disable\nSandbox: only public files root or project home (path-constrained).\n"
               }
             }
           }
@@ -1199,7 +1199,7 @@
           "--path": {
             "rel": {
               "--content": {
-                "0addb1": "用法： ysk-server 檔案 write --路徑 REL --content TEXT | --檔案 LOCAL"
+                "0addb1": "用法： ysk-server files write --path REL --content TEXT | --file LOCAL\n"
               }
             }
           }
@@ -1208,7 +1208,7 @@
           "--dir": {
             "rel": {
               "--file": {
-                "f8c3bf": "用法： ysk-server 檔案 上載 --dir REL --檔案 LOCAL [--檔案 LOCAL2…]"
+                "f8c3bf": "用法： ysk-server files upload --dir REL --file LOCAL [--file LOCAL2…]\n"
               }
             }
           }
@@ -1219,7 +1219,7 @@
           "--in": {
             "file": {
               "json": {
-                "5b6fdd": "用法： ysk-server store import --in FILE.json"
+                "5b6fdd": "用法： ysk-server store import --in FILE.json\n"
               }
             }
           }
@@ -1228,7 +1228,7 @@
           "--data-dir": {
             "path": {
               "--json": {
-                "d580e4": "用法： ysk-server store <sub> [--data-dir PATH] [--json]\n status Show backend kind + counts\n export --out FILE.json Dump document snapshot\n import --in FILE.json Overwrite snapshot from file\n migrate --to sqlite|json [--out PATH]\n Copy current store into another backend file\nEnv: YSK_STORE=json|sqlite|postgres YSK_DATABASE_URL=postgres://…\nHonesty: document-blob backends (not full relational schema yet)."
+                "d580e4": "用法： ysk-server store <sub> [--data-dir PATH] [--json]\n  status                         Show backend kind + counts\n  export --out FILE.json         Dump document snapshot\n  import --in FILE.json          Overwrite snapshot from file\n  migrate --to sqlite|json [--out PATH]\n    Copy current store into another backend file\nEnv: YSK_STORE=json|sqlite|postgres  YSK_DATABASE_URL=postgres://…\nHonesty: document-blob backends (not full relational schema yet).\n"
               }
             }
           }
@@ -1237,7 +1237,7 @@
           "--to": {
             "json": {
               "sqlite": {
-                "1c52a3": "用法： ysk-server store migrate --to json|sqlite [--out PATH]\n (postgres: export JSON then import under YSK_DATABASE_URL)"
+                "1c52a3": "用法： ysk-server store migrate --to json|sqlite [--out PATH]\n  (postgres: export JSON then import under YSK_DATABASE_URL)\n"
               }
             }
           }
@@ -1248,28 +1248,28 @@
           "delete": {
             "--id": {
               "node": {
-                "0c6a1e": "用法： ysk-server cdn nodes delete --識別碼 NODE_ID"
+                "0c6a1e": "用法： ysk-server cdn nodes delete --id NODE_ID\n"
               }
             }
           },
           "drain": {
             "--id": {
               "node": {
-                "a8aa81": "用法： ysk-server cdn nodes drain --識別碼 NODE_ID [--off]"
+                "a8aa81": "用法： ysk-server cdn nodes drain --id NODE_ID [--off]\n"
               }
             }
           },
           "list": {
             "upsert": {
               "delete": {
-                "52549e": "用法： ysk-server cdn nodes 列表|upsert|delete|探測|drain …"
+                "52549e": "用法： ysk-server cdn nodes list|upsert|delete|probe|drain …\n"
               }
             }
           },
           "upsert": {
             "--name": {
               "name": {
-                "8f6f39": "用法： ysk-server cdn nodes upsert --名稱 名稱 [--識別碼 識別碼] [--base-url U] [--機群-代理-識別碼 S] [--ssh-主機 H] [--region R]"
+                "8f6f39": "用法： ysk-server cdn nodes upsert --name NAME [--id ID] [--base-url U] [--fleet-agent-id S] [--ssh-host H] [--region R]\n"
               }
             }
           }
@@ -1278,28 +1278,28 @@
           "get": {
             "--id": {
               "site": {
-                "3c3c35": "用法： ysk-server cdn sites get --識別碼 SITE_ID"
+                "3c3c35": "用法： ysk-server cdn sites get --id SITE_ID\n"
               }
             }
           },
           "delete": {
             "--id": {
               "site": {
-                "51ef8f": "用法： ysk-server cdn sites delete --識別碼 SITE_ID"
+                "51ef8f": "用法： ysk-server cdn sites delete --id SITE_ID\n"
               }
             }
           },
           "list": {
             "get": {
               "upsert": {
-                "609da6": "用法： ysk-server cdn sites 列表|get|upsert|delete …"
+                "609da6": "用法： ysk-server cdn sites list|get|upsert|delete …\n"
               }
             }
           },
           "upsert": {
             "--name": {
               "n": {
-                "6ebb75": "用法： ysk-server cdn sites upsert --名稱 N --domains a.com,b.com [--邊緣-識別碼 識別碼]… [--origin-url U] [--origin-project 識別碼]"
+                "6ebb75": "用法： ysk-server cdn sites upsert --name N --domains a.com,b.com [--edge-id ID]… [--origin-url U] [--origin-project ID]\n"
               }
             }
           }
@@ -1308,7 +1308,7 @@
           "--site-id": {
             "id": {
               "--dry-run": {
-                "2149eb": "用法： ysk-server cdn render --site-識別碼 識別碼 [--預覽試行]"
+                "2149eb": "用法： ysk-server cdn render --site-id ID [--dry-run]\n"
               }
             }
           }
@@ -1317,7 +1317,7 @@
           "--site-id": {
             "id": {
               "--edge-id": {
-                "a527b3": "用法： ysk-server cdn 套用 --site-識別碼 識別碼 [--邊緣-識別碼 邊緣]"
+                "a527b3": "用法： ysk-server cdn apply --site-id ID [--edge-id EDGE]\n"
               }
             }
           }
@@ -1326,7 +1326,7 @@
           "--site-id": {
             "id": {
               "--edge-id": {
-                "bc08ec": "用法： ysk-server cdn 清除 --site-識別碼 識別碼 [--邊緣-識別碼 邊緣]"
+                "bc08ec": "用法： ysk-server cdn purge --site-id ID [--edge-id EDGE]\n"
               }
             }
           }
@@ -1335,7 +1335,7 @@
           "--site-id": {
             "id": {
               "--apply-zone": {
-                "343068": "用法： ysk-server cdn dns-同步 --site-識別碼 識別碼 [--套用-zone]"
+                "343068": "用法： ysk-server cdn dns-sync --site-id ID [--apply-zone]\n"
               }
             }
           }
@@ -1344,7 +1344,7 @@
           "--data-dir": {
             "path": {
               "--json": {
-                "092842": "用法： ysk-server cdn <sub> [--data-dir 路徑] [--json]\n nodes 列表|upsert|delete|探測|drain\n sites 列表|upsert|delete|get\n render --site-識別碼 識別碼 [--預覽試行]\n 套用 --site-識別碼 識別碼 [--邊緣-識別碼 識別碼] # fan-out (機群 queue 成功 without 執行)\n 清除 --site-識別碼 識別碼 [--邊緣-識別碼 識別碼]\n dns-同步 --site-識別碼 識別碼 [--套用-zone]\n 探測 | dashboard | health-loop [--套用-zone]\n from-project --project-識別碼 識別碼 [--邊緣-識別碼 識別碼…]\nHonesty: apply_status 已寫入/已排隊 ≠ 邊緣 nginx 已套用 until 代理 回報 / 執行 重新載入."
+                "092842": "用法： ysk-server cdn <sub> [--data-dir PATH] [--json]\n  nodes list|upsert|delete|probe|drain\n  sites list|upsert|delete|get\n  render --site-id ID [--dry-run]\n  apply  --site-id ID [--edge-id ID]   # fan-out (fleet queue ok without EXECUTE)\n  purge  --site-id ID [--edge-id ID]\n  dns-sync --site-id ID [--apply-zone]\n  probe | dashboard | health-loop [--apply-zone]\n  from-project --project-id ID [--edge-id ID…]\nHonesty: apply_status written/queued ≠ edge nginx applied until agent ack / EXECUTE reload.\n"
               }
             }
           }
@@ -1353,7 +1353,7 @@
           "--project-id": {
             "id": {
               "--edge-id": {
-                "a96f42": "用法： ysk-server cdn from-project --project-識別碼 識別碼 [--邊緣-識別碼 識別碼]…"
+                "a96f42": "用法： ysk-server cdn from-project --project-id ID [--edge-id ID]…\n"
               }
             }
           }
@@ -1364,21 +1364,21 @@
           "remove": {
             "--session": {
               "session": {
-                "1827fe": "用法： ysk-server agents 機群 remove --工作階段 SESSION_ID"
+                "1827fe": "用法： ysk-server agents fleet remove --session SESSION_ID\n"
               }
             }
           },
           "register": {
             "--id": {
               "agent": {
-                "209b2d": "用法： ysk-server agents 機群 登記 --識別碼 AGENT_ID [--group g] [--邊緣]"
+                "209b2d": "用法： ysk-server agents fleet register --id AGENT_ID [--group g] [--edge]\n"
               }
             }
           },
           "commands": {
             "--session": {
               "session": {
-                "f8067c": "用法： ysk-server agents 機群 commands --工作階段 SESSION_ID"
+                "f8067c": "用法： ysk-server agents fleet commands --session SESSION_ID\n"
               }
             }
           }
@@ -1387,7 +1387,7 @@
           "--id": {
             "agent": {
               "id": {
-                "3c4477": "用法： ysk-server agents 登記 --識別碼 AGENT_ID [--group g]"
+                "3c4477": "用法： ysk-server agents register --id AGENT_ID [--group g]\n"
               }
             }
           }
@@ -1396,7 +1396,7 @@
           "--session": {
             "session": {
               "id": {
-                "e620d2": "用法： ysk-server agents commands --工作階段 SESSION_ID"
+                "e620d2": "用法： ysk-server agents commands --session SESSION_ID\n"
               }
             }
           }
@@ -1405,7 +1405,7 @@
           "probe": {
             "fleet": {
               "list": {
-                "261fa4": "用法： ysk-server agents [運行時s|探測|機群 列表|機群 登記|機群 commands|登記|commands]"
+                "261fa4": "用法： ysk-server agents [runtimes|probe|fleet list|fleet register|fleet commands|register|commands]\n"
               }
             }
           }
@@ -1416,7 +1416,7 @@
           "--control-plane": {
             "url": {
               "--id": {
-                "cfefbe": "用法： ysk-server 代理 run --control-plane URL --識別碼 AGENT_ID [--group g]"
+                "cfefbe": "用法： ysk-server agent run --control-plane URL --id AGENT_ID [--group g]\n"
               }
             }
           }
@@ -1426,7 +1426,7 @@
         "check": {
           "system": {
             "info": {
-              "b0c781": "用法： ysk-server ask \"check system info\""
+              "b0c781": "用法： ysk-server ask \"check system info\"\n"
             }
           }
         }
@@ -1436,7 +1436,7 @@
           "--project-id": {
             "id": {
               "--name": {
-                "d66c29": "用法： ysk-server backup delete --project-識別碼 識別碼 --名稱 ARCHIVE"
+                "d66c29": "用法： ysk-server backup delete --project-id ID --name ARCHIVE\n"
               }
             }
           }
@@ -1445,14 +1445,14 @@
           "list": {
             "run": {
               "restore": {
-                "10402b": "用法： ysk-server backup Restic 列表|run|還原 …"
+                "10402b": "用法： ysk-server backup restic list|run|restore …\n"
               }
             }
           },
           "restore": {
             "--project-id": {
               "id": {
-                "a8f133": "用法： ysk-server backup Restic 還原 --project-識別碼 識別碼 --快照 SNAP [--預覽試行] [--overwrite-主目錄 --confirm PHRASE]"
+                "a8f133": "用法： ysk-server backup restic restore --project-id ID --snapshot SNAP [--dry-run] [--overwrite-home --confirm PHRASE]\n"
               }
             }
           }
@@ -1461,7 +1461,7 @@
           "--data-dir": {
             "path": {
               "--json": {
-                "777243": "用法： ysk-server backup <sub> [--data-dir 路徑] [--json]\n all 備份 all project homes (+ remote/Restic side when configured)\n 列表 [--project-識別碼 識別碼] [--q TEXT]\n 狀態 Last run + schedule 探測\n 還原 --project-識別碼 識別碼 --名稱 ARCHIVE [--模式 full|網站|預覽試行]\n delete --project-識別碼 識別碼 --名稱 ARCHIVE\n schedule [--定時工作 \"0 3 * * *\"] [--安裝]\n control-plane 快照 ysk.json + config.json\n control-plane-還原 --名稱 ARCHIVE [--模式 預覽試行|full] [--confirm 還原-CONTROL-PLANE]\n settings [get|set] Remote / exclusions / Restic\n set --remote-kind local|sftp|s3 --remote-路徑 P [--remote-主機 H] …\n set --exclude a,b,c | --exclusions-檔案 檔案\n set --Restic-啟用 --Restic-密碼 P [--Restic-儲存庫 路徑]\n set --from-json 檔案 # full patch {remote?,exclusions?,Restic?}\n Restic 列表|run|還原 Incremental Restic helpers"
+                "777243": "用法： ysk-server backup <sub> [--data-dir PATH] [--json]\n  all                         Backup all project homes (+ remote/restic side when configured)\n  list [--project-id ID] [--q TEXT]\n  status                      Last run + schedule probe\n  restore --project-id ID --name ARCHIVE [--mode full|web|dry-run]\n  delete  --project-id ID --name ARCHIVE\n  schedule [--cron \"0 3 * * *\"] [--install]\n  control-plane               Snapshot ysk.json + config.json\n  control-plane-restore --name ARCHIVE [--mode dry-run|full] [--confirm RESTORE-CONTROL-PLANE]\n  settings [get|set]          Remote / exclusions / restic\n    set --remote-kind local|sftp|s3 --remote-path P [--remote-host H] …\n    set --exclude a,b,c | --exclusions-file FILE\n    set --restic-enable --restic-password P [--restic-repo PATH]\n    set --from-json FILE      # full patch {remote?,exclusions?,restic?}\n  restic list|run|restore     Incremental restic helpers\n"
               }
             }
           }
@@ -1470,7 +1470,7 @@
           "--name": {
             "archive": {
               "--mode": {
-                "316a76": "用法： ysk-server backup control-plane-還原 --名稱 ARCHIVE [--模式 預覽試行|full] [--confirm 還原-CONTROL-PLANE]"
+                "316a76": "用法： ysk-server backup control-plane-restore --name ARCHIVE [--mode dry-run|full] [--confirm RESTORE-CONTROL-PLANE]\n"
               }
             }
           }
@@ -1479,7 +1479,7 @@
           "--project-id": {
             "id": {
               "--name": {
-                "bc7041": "用法： ysk-server backup 還原 --project-識別碼 識別碼 --名稱 ARCHIVE [--模式 full|網站|預覽試行]"
+                "bc7041": "用法： ysk-server backup restore --project-id ID --name ARCHIVE [--mode full|web|dry-run]\n"
               }
             }
           }
@@ -1489,7 +1489,7 @@
         "list": {
           "--q": {
             "text": {
-              "b8e16b": "用法： ysk-server 套件 列表 [--q text]"
+              "b8e16b": "用法： ysk-server packages list [--q text]\n"
             }
           }
         }
@@ -1498,21 +1498,21 @@
         "stop": {
           "--id": {
             "projectid": {
-              "b15409": "用法： ysk-server 專案 stop --識別碼 <projectId>"
+              "b15409": "用法： ysk-server projects stop --id <projectId>\n"
             }
           }
         },
         "backup": {
           "--id": {
             "projectid": {
-              "e62846": "用法： ysk-server 專案 備份 --識別碼 <projectId>"
+              "e62846": "用法： ysk-server projects backup --id <projectId>\n"
             }
           }
         },
         "health": {
           "--id": {
             "projectid": {
-              "e816ec": "用法： ysk-server 專案 health --識別碼 <projectId>"
+              "e816ec": "用法： ysk-server projects health --id <projectId>\n"
             }
           }
         },
@@ -1520,21 +1520,21 @@
           "provision": {
             "--id": {
               "projectid": {
-                "5aff44": "用法： ysk-server 專案 isolation provision --識別碼 <projectId>\n ysk-server 專案 isolation provision-all [--limit 20]"
+                "5aff44": "用法： ysk-server projects isolation provision --id <projectId>\n       ysk-server projects isolation provision-all [--limit 20]\n"
               }
             }
           },
           "backfill-owners": {
             "--owner-user-id": {
               "id": {
-                "8691da": "用法： ysk-server 專案 isolation backfill-owners --owner-用戶-識別碼 <識別碼>"
+                "8691da": "用法： ysk-server projects isolation backfill-owners --owner-user-id <id>\n"
               }
             }
           },
           "list": {
             "provision": {
               "provision-all": {
-                "8e9da3": "用法： ysk-server 專案 isolation 列表|provision|provision-all|backfill-owners"
+                "8e9da3": "用法： ysk-server projects isolation list|provision|provision-all|backfill-owners\n"
               }
             }
           }
@@ -1543,7 +1543,7 @@
           "--id": {
             "projectid": {
               "name": {
-                "b0d532": "用法： ysk-server 專案 get --識別碼 <projectId|名稱> [--json]"
+                "b0d532": "用法： ysk-server projects get --id <projectId|name> [--json]\n"
               }
             }
           }
@@ -1552,7 +1552,7 @@
           "--name": {
             "name": {
               "--domain": {
-                "66e857": "用法： ysk-server projects create --name <name> [--domain d] [--runtime node|php|static|python|go|rust] [--template id] [--git-url URL] [--branch B] [--create-dns] [--create-mail] [--server-ip A.B.C.D] [--server-ipv6 ADDR]"
+                "66e857": "用法： ysk-server projects create --name <name> [--domain d] [--runtime node|php|static|python|go|rust] [--template id] [--git-url URL] [--branch B] [--create-dns] [--create-mail] [--server-ip A.B.C.D] [--server-ipv6 ADDR]\n"
               }
             }
           }
@@ -1561,7 +1561,7 @@
           "--id": {
             "projectid": {
               "--entry": {
-                "339111": "用法： ysk-server 專案 deploy --識別碼 <projectId> [--entry f] [--埠 N] [--fpm|--builtin] [--重新載入]"
+                "339111": "用法： ysk-server projects deploy --id <projectId> [--entry f] [--port N] [--fpm|--builtin] [--reload]\n"
               }
             }
           }
@@ -1570,7 +1570,7 @@
           "--id": {
             "id": {
               "--git-url": {
-                "a513f5": "用法： ysk-server 專案 git-deploy --識別碼 識別碼 [--git-url URL] [--branch|--ref main] [--no-redeploy] [--depth 1] [--entry f]"
+                "a513f5": "用法： ysk-server projects git-deploy --id ID [--git-url URL] [--branch|--ref main] [--no-redeploy] [--depth 1] [--entry f]\n"
               }
             }
           }
@@ -1579,7 +1579,7 @@
           "--id": {
             "projectid": {
               "--template": {
-                "591ce4": "用法： ysk-server 專案 template --識別碼 <projectId> --template <識別碼> [--force]"
+                "591ce4": "用法： ysk-server projects template --id <projectId> --template <id> [--force]\n"
               }
             }
           }
@@ -1599,240 +1599,240 @@
           "db-cluster": {
             "get": {
               "--id": {
-                "00f803": "用法： {{CLI_NAME}} db-叢集 get --識別碼 UUID [--json]"
+                "00f803": "用法： {{CLI_NAME}} db-cluster get --id UUID [--json]\n"
               }
             },
             "plan": {
               "--id": {
-                "483f52": "用法： {{CLI_NAME}} db-叢集 計劃 --識別碼 UUID [--json]"
+                "483f52": "用法： {{CLI_NAME}} db-cluster plan --id UUID [--json]\n"
               }
             },
             "artifacts": {
               "--id": {
-                "6b33c4": "用法： {{CLI_NAME}} db-叢集 artifacts --識別碼 UUID [--json]"
+                "6b33c4": "用法： {{CLI_NAME}} db-cluster artifacts --id UUID [--json]\n"
               }
             },
             "bundle": {
               "--id": {
-                "94ed27": "用法： {{CLI_NAME}} db-叢集 bundle --識別碼 UUID [--json]"
+                "94ed27": "用法： {{CLI_NAME}} db-cluster bundle --id UUID [--json]\n"
               }
             },
             "delete": {
               "--id": {
-                "3de0e4": "用法： {{CLI_NAME}} db-叢集 delete --識別碼 UUID [--json]"
+                "3de0e4": "用法： {{CLI_NAME}} db-cluster delete --id UUID [--json]\n"
               }
             },
             "create": {
               "--name": {
-                "e3b733": "用法： {{CLI_NAME}} db-叢集 建立 --名稱 N --engine mariadb --kind mariadb-galera --member 主機=role[:access] ..."
+                "e3b733": "用法： {{CLI_NAME}} db-cluster create --name N --engine mariadb --kind mariadb-galera --member HOST=role[:access] ...\n"
               }
             },
             "apply": {
               "--id": {
-                "4cddb8": "用法： {{CLI_NAME}} db-叢集 套用 --識別碼 UUID [--執行] [--初始化] [--json]"
+                "4cddb8": "用法： {{CLI_NAME}} db-cluster apply --id UUID [--execute] [--bootstrap] [--json]\n"
               }
             },
             "probe": {
               "--id": {
-                "22870c": "用法： {{CLI_NAME}} db-叢集 探測 --識別碼 UUID [--peers] [--json]"
+                "22870c": "用法： {{CLI_NAME}} db-cluster probe --id UUID [--peers] [--json]\n"
               }
             },
             "install-peers": {
               "--id": {
-                "600b02": "用法： {{CLI_NAME}} db-叢集 安裝-peers --識別碼 UUID [--執行] [--no-重新啟動] [--identity 識別碼] [--json]"
+                "600b02": "用法： {{CLI_NAME}} db-cluster install-peers --id UUID [--execute] [--no-restart] [--identity ID] [--json]\n"
               }
             },
             "push": {
               "--id": {
-                "697080": "用法： {{CLI_NAME}} db-叢集 推送 --識別碼 UUID [--member 識別碼] [--identity 識別碼] [--執行] [--json]"
+                "697080": "用法： {{CLI_NAME}} db-cluster push --id UUID [--member ID] [--identity ID] [--execute] [--json]\n"
               }
             },
             "fleet": {
               "--id": {
-                "239462": "用法： {{CLI_NAME}} db-叢集 機群 --識別碼 UUID [--op 套用|探測|計劃] [--執行] [--邊緣-執行] [--json]"
+                "239462": "用法： {{CLI_NAME}} db-cluster fleet --id UUID [--op apply|probe|plan] [--execute] [--edge-execute] [--json]\n"
               }
             },
             "list": {
               "get": {
-                "3b9cfa": "用法： {{CLI_NAME}} db-叢集 列表|get|建立|計劃|套用|探測|安裝-peers|artifacts|bundle|推送|機群|overview|delete [--peers] [--執行] [--json]"
+                "3b9cfa": "用法： {{CLI_NAME}} db-cluster list|get|create|plan|apply|probe|install-peers|artifacts|bundle|push|fleet|overview|delete [--peers] [--execute] [--json]\n"
               }
             }
           },
           "ssh-key": {
             "get": {
               "--id": {
-                "292716": "用法： {{CLI_NAME}} ssh-金鑰 get --識別碼 UUID [--json]"
+                "292716": "用法： {{CLI_NAME}} ssh-key get --id UUID [--json]\n"
               }
             },
             "public": {
               "--id": {
-                "525d7d": "用法： {{CLI_NAME}} ssh-金鑰 public --識別碼 UUID"
+                "525d7d": "用法： {{CLI_NAME}} ssh-key public --id UUID\n"
               }
             },
             "export": {
               "--id": {
-                "0a6d81": "用法： {{CLI_NAME}} ssh-金鑰 export --識別碼 UUID [--out 路徑] [--json]"
+                "0a6d81": "用法： {{CLI_NAME}} ssh-key export --id UUID [--out PATH] [--json]\n"
               }
             },
             "delete": {
               "--id": {
-                "a6e2f2": "用法： {{CLI_NAME}} ssh-金鑰 delete --識別碼 UUID [--json]"
+                "a6e2f2": "用法： {{CLI_NAME}} ssh-key delete --id UUID [--json]\n"
               }
             },
             "create": {
               "--name": {
-                "8b1d79": "用法： {{CLI_NAME}} ssh-金鑰 建立 --名稱 N [--algo ed25519|rsa-4096] [--purpose 用戶|面板|unbound] [--project 識別碼] [--用戶 U] [--主目錄 路徑] [--reveal] [--json]"
+                "8b1d79": "用法： {{CLI_NAME}} ssh-key create --name N [--algo ed25519|rsa-4096] [--purpose user|panel|unbound] [--project ID] [--user U] [--home PATH] [--reveal] [--json]\n"
               }
             },
             "import": {
               "--name": {
-                "6eb800": "用法： {{CLI_NAME}} ssh-金鑰 匯入 --名稱 N --檔案 路徑 [--purpose 面板|用戶] [--json]"
+                "6eb800": "用法： {{CLI_NAME}} ssh-key import --name N --file PATH [--purpose panel|user] [--json]\n"
               }
             },
             "install": {
               "--id": {
-                "b99c56": "用法： {{CLI_NAME}} ssh-金鑰 安裝 --識別碼 UUID [--執行] [--json]"
+                "b99c56": "用法： {{CLI_NAME}} ssh-key install --id UUID [--execute] [--json]\n"
               }
             },
             "test": {
               "--id": {
-                "e1aed3": "用法： {{CLI_NAME}} ssh-金鑰 test --識別碼 UUID --目標 用戶@主機[:埠] [--執行] [--json]"
+                "e1aed3": "用法： {{CLI_NAME}} ssh-key test --id UUID --target user@host[:port] [--execute] [--json]\n"
               }
             },
             "rotate": {
               "--id": {
-                "9c3224": "用法： {{CLI_NAME}} ssh-金鑰 rotate --識別碼 UUID [--reveal] [--json]"
+                "9c3224": "用法： {{CLI_NAME}} ssh-key rotate --id UUID [--reveal] [--json]\n"
               }
             },
             "authorize-self": {
               "--id": {
-                "b7ea2e": "用法： {{CLI_NAME}} ssh-金鑰 authorize-self --識別碼 UUID [--json]"
+                "b7ea2e": "用法： {{CLI_NAME}} ssh-key authorize-self --id UUID [--json]\n"
               }
             },
             "uninstall": {
               "--id": {
-                "afcba0": "用法： {{CLI_NAME}} ssh-金鑰 卸載 --識別碼 UUID [--執行] [--json]"
+                "afcba0": "用法： {{CLI_NAME}} ssh-key uninstall --id UUID [--execute] [--json]\n"
               }
             },
             "list": {
               "get": {
-                "2c92c6": "用法： {{CLI_NAME}} ssh-金鑰 列表|get|建立|匯入|public|export|安裝|test|rotate|authorize-self|卸載|delete [--json]"
+                "2c92c6": "用法： {{CLI_NAME}} ssh-key list|get|create|import|public|export|install|test|rotate|authorize-self|uninstall|delete [--json]\n"
               }
             }
           },
           "ssh-2fa": {
             "reveal": {
               "--id": {
-                "a6c27f": "用法： {{CLI_NAME}} ssh-2fa reveal --識別碼 UUID [--json]"
+                "a6c27f": "用法： {{CLI_NAME}} ssh-2fa reveal --id UUID [--json]\n"
               }
             },
             "retire": {
               "--id": {
-                "6e1fa3": "用法： {{CLI_NAME}} ssh-2fa retire --識別碼 UUID [--json]"
+                "6e1fa3": "用法： {{CLI_NAME}} ssh-2fa retire --id UUID [--json]\n"
               }
             },
             "enroll": {
               "--user": {
-                "081432": "用法： {{CLI_NAME}} ssh-2fa enroll --用戶 LINUX|--project 識別碼 [--主目錄 路徑] [--from-面板] [--json]"
+                "081432": "用法： {{CLI_NAME}} ssh-2fa enroll --user LINUX|--project ID [--home PATH] [--from-panel] [--json]\n"
               }
             },
             "confirm": {
               "--id": {
-                "9ee8a2": "用法： {{CLI_NAME}} ssh-2fa confirm --識別碼 UUID --code 123456 [--json]"
+                "9ee8a2": "用法： {{CLI_NAME}} ssh-2fa confirm --id UUID --code 123456 [--json]\n"
               }
             },
             "install": {
               "--id": {
-                "dace06": "用法： {{CLI_NAME}} ssh-2fa 安裝 --識別碼 UUID [--執行] [--json]"
+                "dace06": "用法： {{CLI_NAME}} ssh-2fa install --id UUID [--execute] [--json]\n"
               }
             },
             "uninstall": {
               "--id": {
-                "0bb464": "用法： {{CLI_NAME}} ssh-2fa 卸載 --識別碼 UUID [--執行] [--json]"
+                "0bb464": "用法： {{CLI_NAME}} ssh-2fa uninstall --id UUID [--execute] [--json]\n"
               }
             },
             "list": {
               "enroll": {
-                "802ed0": "用法： {{CLI_NAME}} ssh-2fa 列表|enroll|confirm|安裝|卸載|pam|reveal|retire [--json]"
+                "802ed0": "用法： {{CLI_NAME}} ssh-2fa list|enroll|confirm|install|uninstall|pam|reveal|retire [--json]\n"
               }
             }
           },
           "ssl": {
             "list": {
               "get": {
-                "79c232": "用法： {{CLI_NAME}} ssl 列表|get --網域 X [--json]"
+                "79c232": "用法： {{CLI_NAME}} ssl list|get --domain X [--json]\n"
               }
             },
             "get": {
               "--domain": {
-                "91c444": "用法： {{CLI_NAME}} ssl get --網域 example.com [--json]"
+                "91c444": "用法： {{CLI_NAME}} ssl get --domain example.com [--json]\n"
               }
             }
           },
           "dns": {
             "zone": {
               "--zone": {
-                "ad30fa": "用法： {{CLI_NAME}} dns zone --zone example.com --ip A.B.C.D [--ipv6 X:X::X] [--validate] [--重新載入]"
+                "ad30fa": "用法： {{CLI_NAME}} dns zone --zone example.com --ip A.B.C.D [--ipv6 X:X::X] [--validate] [--reload]\n"
               }
             },
             "zones": {
               "zone": {
-                "5b8bda": "用法： {{CLI_NAME}} dns zones|zone --zone X --ip A.B.C.D [--ipv6 …] [--json]"
+                "5b8bda": "用法： {{CLI_NAME}} dns zones|zone --zone X --ip A.B.C.D [--ipv6 …] [--json]\n"
               }
             }
           },
           "nginx": {
             "status": {
               "list": {
-                "d67a16": "用法： {{CLI_NAME}} nginx 狀態|列表|test|同步 [--執行] [--json]"
+                "d67a16": "用法： {{CLI_NAME}} nginx status|list|test|sync [--execute] [--json]\n"
               }
             }
           },
           "host": {
             "overview": {
               "metrics": {
-                "93c828": "用法： {{CLI_NAME}} 主機 overview|metrics|network [--路徑 /] [--json]"
+                "93c828": "用法： {{CLI_NAME}} host overview|metrics|network [--path /] [--json]\n"
               }
             }
           },
           "logs": {
             "sources": {
               "overview": {
-                "79058c": "用法： {{CLI_NAME}} 日誌 sources|overview|units|系統日誌|query [--source 識別碼] [--json]"
+                "79058c": "用法： {{CLI_NAME}} logs sources|overview|units|journal|query [--source id] [--json]\n"
               }
             }
           },
           "services": {
             "sub": {
               "--unit": {
-                "4fe3fa": "用法： {{CLI_NAME}} services {{sub}} --unit <系統服務-服務單元> [--執行] [--json]"
+                "4fe3fa": "用法： {{CLI_NAME}} services {{sub}} --unit <systemd-unit> [--execute] [--json]\n"
               }
             },
             "matrix": {
               "start": {
-                "4f3a35": "用法： {{CLI_NAME}} services matrix|start|stop|重新啟動|重新載入 --unit 名稱 [--執行] [--json]"
+                "4f3a35": "用法： {{CLI_NAME}} services matrix|start|stop|restart|reload --unit NAME [--execute] [--json]\n"
               }
             }
           },
           "defense": {
             "ban": {
               "--ip": {
-                "cc22de": "用法： {{CLI_NAME}} defense 封鎖 --ip <ip> [--method fail2ban|ufw|both] [--reason t] [--執行]"
+                "cc22de": "用法： {{CLI_NAME}} defense ban --ip <ip> [--method fail2ban|ufw|both] [--reason t] [--execute]\n"
               }
             },
             "unban": {
               "--ip": {
-                "46aa23": "用法： {{CLI_NAME}} defense unban --ip <ip> [--method fail2ban|ufw|both] [--執行]"
+                "46aa23": "用法： {{CLI_NAME}} defense unban --ip <ip> [--method fail2ban|ufw|both] [--execute]\n"
               }
             },
             "whitelist": {
               "--action": {
-                "c1cbdf": "用法： {{CLI_NAME}} defense whitelist --action 列表|add|remove [--ip IP]"
+                "c1cbdf": "用法： {{CLI_NAME}} defense whitelist --action list|add|remove [--ip IP]\n"
               }
             },
             "status": {
               "bans": {
-                "a8d96b": "用法： {{CLI_NAME}} defense 狀態|bans|suspects|封鎖|unban|whitelist|stack-套用|fail2ban|firewall|timeline|預設方案s [--json]\n bans [--q text] [--source fail2ban|面板|ufw|auto]\n suspects [--q text]\n stack-套用 [--執行] # UFW + fail2ban + current 預設方案\n fail2ban | firewall # deep probes (honest)\n timeline [--limit N] [--q text]\n 預設方案s # 列表 + active預設方案"
+                "a8d96b": "用法： {{CLI_NAME}} defense status|bans|suspects|ban|unban|whitelist|stack-apply|fail2ban|firewall|timeline|presets [--json]\n  bans [--q text] [--source fail2ban|panel|ufw|auto]\n  suspects [--q text]\n  stack-apply [--execute]   # UFW + fail2ban + current preset\n  fail2ban | firewall       # deep probes (honest)\n  timeline [--limit N] [--q text]\n  presets                   # list + activePreset\n"
               }
             }
           }
@@ -1843,7 +1843,7 @@
           "--enable": {
             "--data-dir": {
               "path": {
-                "33daa1": "用法： ysk-server system 服務單元-安裝 [--啟用] [--data-dir 路徑]"
+                "33daa1": "用法： ysk-server system unit-install [--enable] [--data-dir PATH]\n"
               }
             }
           }
@@ -1854,7 +1854,7 @@
           "--username": {
             "u": {
               "--password": {
-                "7145c7": "用法： ysk-server users 建立 --username <u> --密碼 <p> [--role operator|viewer|管理員] [--套件-識別碼 識別碼] [--locale zh-HK]"
+                "7145c7": "用法： ysk-server users create --username <u> --password <p> [--role operator|viewer|admin] [--package-id id] [--locale zh-HK]\n"
               }
             }
           }
@@ -1863,7 +1863,7 @@
           "--q": {
             "text": {
               "--role": {
-                "544685": "用法： ysk-server users 列表 [--q text] [--role 管理員|operator|viewer]\n ysk-server users 建立 --username u --密碼 p [--role operator]"
+                "544685": "用法： ysk-server users list [--q text] [--role admin|operator|viewer]\n       ysk-server users create --username u --password p [--role operator]\n"
               }
             }
           }
@@ -1872,7 +1872,7 @@
       "rbac": {
         "list": {
           "policies": {
-            "330ade": "用法： ysk-server rbac 列表|policies\n ysk-server rbac show --role operator\n ysk-server rbac audit # route→cap sample matrix"
+            "330ade": "用法： ysk-server rbac list|policies\n       ysk-server rbac show --role operator\n       ysk-server rbac audit   # route→cap sample matrix\n"
           }
         }
       },
@@ -1881,7 +1881,7 @@
           "--db": {
             "name": {
               "--user": {
-                "2c8889": "用法： ysk-server hosting postgres-provision --db 名稱 --用戶 U --密碼 P(min8) [--執行]\n 預設 預覽試行 (no 主機 change). Pass --執行 + 系統變更權限已開啟 to 套用."
+                "2c8889": "用法： ysk-server hosting postgres-provision --db NAME --user U --password P(min8) [--execute]\n  Default dry-run (no host change). Pass --execute + YSK_EXECUTE=1 to apply.\n"
               }
             }
           }
@@ -1890,7 +1890,7 @@
           "--db": {
             "name": {
               "--user": {
-                "fc25aa": "用法： ysk-server hosting mysql-provision --db 名稱 --用戶 U --密碼 P(min8) [--執行]\n 預設 預覽試行 (no 主機 change). Pass --執行 + 系統變更權限已開啟 to 套用."
+                "fc25aa": "用法： ysk-server hosting mysql-provision --db NAME --user U --password P(min8) [--execute]\n  Default dry-run (no host change). Pass --execute + YSK_EXECUTE=1 to apply.\n"
               }
             }
           }
@@ -1899,7 +1899,7 @@
           "--zone": {
             "example": {
               "com": {
-                "bdaa0d": "用法： ysk-server hosting dns-zone --zone example.com --ip A.B.C.D [--ipv6 X:X::X] [--validate] [--重新載入]"
+                "bdaa0d": "用法： ysk-server hosting dns-zone --zone example.com --ip A.B.C.D [--ipv6 X:X::X] [--validate] [--reload]\n"
               }
             }
           }
@@ -1908,7 +1908,7 @@
           "--zone": {
             "example": {
               "com": {
-                "dba49c": "用法： ysk-server hosting powerdns-load --zone example.com --ip A.B.C.D [--ipv6 X:X::X] [--load|--執行]"
+                "dba49c": "用法： ysk-server hosting powerdns-load --zone example.com --ip A.B.C.D [--ipv6 X:X::X] [--load|--execute]\n"
               }
             }
           }
@@ -1917,7 +1917,7 @@
           "--domain": {
             "example": {
               "com": {
-                "37d350": "用法： ysk-server hosting 電郵-套用 --網域 example.com [--安裝|--執行]"
+                "37d350": "用法： ysk-server hosting email-apply --domain example.com [--install|--execute]\n"
               }
             }
           }
@@ -1926,7 +1926,7 @@
           "--domain": {
             "x": {
               "--local": {
-                "3d9be3": "用法： ysk-server hosting 電郵-mailbox --網域 X --local 用戶 [--密碼 P] [--ip A.B.C.D]"
+                "3d9be3": "用法： ysk-server hosting email-mailbox --domain X --local user [--password P] [--ip A.B.C.D]\n"
               }
             }
           }
@@ -1935,7 +1935,7 @@
           "--domain": {
             "files": {
               "example": {
-                "284a7c": "用法： ysk-server hosting ftps-套用 --網域 檔案.example.com [--安裝|--執行]"
+                "284a7c": "用法： ysk-server hosting ftps-apply --domain files.example.com [--install|--execute]\n"
               }
             }
           }
@@ -1944,7 +1944,7 @@
           "--domain": {
             "webmail": {
               "example": {
-                "2ad5b5": "用法： ysk-server hosting webmail-套用 --網域 webmail.example.com [--下載]"
+                "2ad5b5": "用法： ysk-server hosting webmail-apply --domain webmail.example.com [--download]\n"
               }
             }
           }
@@ -1953,7 +1953,7 @@
           "--domain": {
             "files": {
               "example": {
-                "0e9013": "用法： ysk-server hosting public-檔案 --網域 檔案.example.com [--重新載入]"
+                "0e9013": "用法： ysk-server hosting public-files --domain files.example.com [--reload]\n"
               }
             }
           }
@@ -1962,7 +1962,7 @@
           "--domain": {
             "example": {
               "com": {
-                "8774a4": "用法： ysk-server hosting 電郵-deliverability --網域 example.com\n ysk-server hosting 電郵-deliverability --識別碼 <domainId>"
+                "8774a4": "用法： ysk-server hosting email-deliverability --domain example.com\n       ysk-server hosting email-deliverability --id <domainId>\n"
               }
             }
           }
@@ -1971,7 +1971,7 @@
           "--domain": {
             "example": {
               "com": {
-                "796da5": "用法： ysk-server hosting 電郵-初始化 --網域 example.com --ip 1.2.3.4 [--管理員 postmaster] [--密碼 P] [--安裝]"
+                "796da5": "用法： ysk-server hosting email-bootstrap --domain example.com --ip 1.2.3.4 [--admin postmaster] [--password P] [--install]\n"
               }
             }
           }
@@ -1982,7 +1982,7 @@
           "--job": {
             "id": {
               "--data-dir": {
-                "6a73cd": "用法： ysk-server migrate post --job <識別碼> --data-dir 路徑 --執行"
+                "6a73cd": "用法： ysk-server migrate post --job <id> --data-dir PATH --execute\n"
               }
             }
           }
@@ -1991,17 +1991,17 @@
           "--target": {
             "root": {
               "new": {
-                "3e94a2": "用法： ysk-server migrate 主機 --目標 管理員@NEW_IP [--identity-檔案 路徑|--identity-識別碼 識別碼] [--密碼] --執行 --data-dir 路徑"
+                "3e94a2": "用法： ysk-server migrate host --target root@NEW_IP [--identity-file PATH|--identity-id ID] [--password] --execute --data-dir PATH\n"
               }
             }
           }
         }
       },
       "x": {
-        "972912": "用法：\n  ysk-server migrate inventory [--data-dir PATH] --json\n  ysk-server migrate host --target root@IP [--identity-file PATH|--identity-id ID|--password PW] --execute [--maintenance] [--force-wipe-target]\n  ysk-server migrate post --job ID --data-dir PATH --execute   # 在目標機\n  ysk-server migrate status [--job ID]\n  ysk-server migrate resume --job ID --execute\n  ysk-server migrate orphan-homes [--data-dir PATH] --json\n  ysk-server migrate orphan-homes --path /home/ysk-server-UUID --confirm PATH --execute\n"
+        "972912": "用法： ysk-server migrate inventory [--data-dir PATH] --json\n  ysk-server migrate host --target root@IP [--identity-file PATH|--identity-id ID|--password PW] --execute [--maintenance] [--force-wipe-target]\n  ysk-server migrate post --job ID --data-dir PATH --execute   # on target\n  ysk-server migrate status [--job ID]\n  ysk-server migrate resume --job ID --execute\n  ysk-server migrate orphan-homes [--data-dir PATH] --json\n  ysk-server migrate orphan-homes --path /home/ysk-server-UUID --confirm PATH --execute\n"
       },
-      "hostingHelp": "用法：ysk-server hosting <sub>\n 危險操作預設 預覽試行；加 --執行（+ 系統變更權限已開啟）才真正套用\n nginx | nginx-同步 [--執行]\n redis-provision | postgres-provision | mysql-provision [--執行]\n dns-zone --zone X --ip A.B.C.D [--ipv6 X:X::X] [--validate] [--重新載入]\n dns-zones | powerdns-狀態 | powerdns-安裝 [--安裝|--執行]\n powerdns-load --zone X --ip A.B.C.D [--load|--執行]\n 電郵-套用 --網域 X [--安裝|--執行]\n 電郵-mailbox --網域 X --local 用戶 [--密碼 P] [--ip A.B.C.D] [--system]\n ftps-套用 --網域 X [--安裝|--執行]\n 運行時s | 運行時-安裝 --kind node|php|python|go|rust --version V [--安裝|--執行]\n dovecot-passdb --網域 X | --all\n webmail-套用 --網域 webmail.example.com [--下載]\n public-檔案 --網域 檔案.example.com [--重新載入]\n 電郵-初始化 --網域 example.com --ip A.B.C.D [--安裝|--執行]\n 電郵-deliverability --網域 example.com # PTR/DNSBL/warmup 誠實報告\n firewall-套用 [--smtp] [--執行]",
-      "logsQuery": "用法：{{CLI_NAME}} 日誌 query --source <識別碼> [--lines N] [--grep G] [--since 1h] [--priority err]\n source 例：系統日誌: 系統日誌:nginx.service 檔案:syslog project:<uuid>\n {{CLI_NAME}} 日誌 sources --json\n {{CLI_NAME}} 日誌 系統日誌 [--unit nginx.service] --json"
+      "hostingHelp": "用法： ysk-server hosting <sub>\n  Dangerous ops default dry-run; add --execute (+ YSK_EXECUTE=1) to apply\n  nginx | nginx-sync [--execute]\n  redis-provision | postgres-provision | mysql-provision [--execute]\n  dns-zone --zone X --ip A.B.C.D [--ipv6 X:X::X] [--validate] [--reload]\n  dns-zones | powerdns-status | powerdns-install [--install|--execute]\n  powerdns-load --zone X --ip A.B.C.D [--load|--execute]\n  email-apply --domain X [--install|--execute]\n  email-mailbox --domain X --local user [--password P] [--ip A.B.C.D] [--system]\n  ftps-apply --domain X [--install|--execute]\n  runtimes | runtime-install --kind node|php|python|go|rust --version V [--install|--execute]\n  dovecot-passdb --domain X | --all\n  webmail-apply --domain webmail.example.com [--download]\n  public-files --domain files.example.com [--reload]\n  email-bootstrap --domain example.com --ip A.B.C.D [--install|--execute]\n  email-deliverability --domain example.com   # PTR/DNSBL/warmup pack (honest)\n  firewall-apply [--smtp] [--execute]\n",
+      "logsQuery": "用法： {{CLI_NAME}} logs query --source <id> [--lines N] [--grep G] [--since 1h] [--priority err]\n  source examples: journal:  journal:nginx.service  file:syslog  project:<uuid>\n  {{CLI_NAME}} logs sources --json\n  {{CLI_NAME}} logs journal [--unit nginx.service] --json\n"
     },
     "msg": {
       "domain": {
@@ -2265,7 +2265,16 @@
     "done": "完成",
     "next": "下一步",
     "previous": "上一步",
-    "redirectedTo": "已轉到 {{to}}（原為 {{from}}）"
+    "redirectedTo": "已轉到 {{to}}（原為 {{from}}）",
+    "saveAndApply": "儲存並套用",
+    "createAndApply": "建立並套用",
+    "issueSslNow": "簽發 Let's Encrypt 憑證",
+    "publishNginxNow": "儲存並發布至 Nginx",
+    "daysRemaining": "剩餘 {{days}} 日",
+    "expiredAgo": "已過期",
+    "termZoomOut": "縮小字型",
+    "termZoomIn": "放大字型",
+    "drawerClose": "關閉面板"
   },
   "cron": {
     "presetCdTrue": "cd app + 是（測試）",
@@ -2507,7 +2516,7 @@
       "features": "功能入口"
     },
     "serviceHealth": "服務健康",
-    "serviceHealthDesc": "系統控制 實時探測",
+    "serviceHealthDesc": "系統控制實時探測",
     "fullServiceMatrix": "完整服務矩陣",
     "readinessCheck": "就緒檢查：",
     "prodOk": "可作生產",
@@ -2516,7 +2525,7 @@
     "modeScore": "模式 {{mode}} · 分數 {{ready}}/{{total}}",
     "mode": {
       "degraded": "降級",
-      "production_capable": "EXECUTE＋root",
+      "production_capable": "可執行系統變更",
       "blocked": "有阻擋",
       "normal": "正常"
     },
@@ -2525,7 +2534,7 @@
     "certExpired": "已過期",
     "certDays": "{{days}} 日",
     "securityStrip": "安全與套用狀態",
-    "securityStripDesc": "真實通知 + 套用 誠實審計（已寫入 ≠ 已套用）",
+    "securityStripDesc": "真實通知與套用誠實審計（已寫入 ≠ 已套用）",
     "notifCount": "通知 {{count}}",
     "criticalCount": "· 嚴重 {{count}}",
     "warnCount": "· 警告 {{count}}",
@@ -2561,7 +2570,7 @@
     "domainOptional": "域名（可留空）",
     "domainHint": "填寫後才可勾選 DNS 與郵件",
     "runtime": "執行環境",
-    "runtimeHint": "決定預設 運行時 版本與部署方式",
+    "runtimeHint": "決定預設執行環境版本與部署方式",
     "runtimeVersion": "執行環境版本",
     "versionHint": "會寫入專案的執行環境版本設定",
     "serverIpv4": "伺服器 IPv4",
@@ -2597,7 +2606,51 @@
     "notifSearch": "搜尋通知",
     "notifAll": "全部",
     "notifDismiss": "隱藏",
-    "goFix": "前往處理"
+    "goFix": "前往處理",
+    "auditEmpty": "暫無審計紀錄",
+    "cpuLoad": "CPU 負載",
+    "diskUsage": "磁碟用量",
+    "memUsage": "記憶體用量",
+    "liveTrend": "即時指標趨勢",
+    "onboardingTitle": "主機安全上線清單",
+    "onboardingProgress": "已完成 {{done}}／{{total}} 項",
+    "step2fa": "啟用管理員雙重驗證（2FA／Passkey）",
+    "stepPanelTls": "為面板綁定受信任 HTTPS 憑證",
+    "stepExecute": "系統變更執行權限已啟用",
+    "stepProject": "建立首個網站或應用程式專案",
+    "applyKind": {
+      "dns_zone": "DNS 區域",
+      "nginx_site": "Nginx 站點",
+      "certificate": "SSL 憑證",
+      "mysql_db": "MySQL 資料庫",
+      "mysql_user": "MySQL 用戶",
+      "postgres_db": "PostgreSQL 資料庫",
+      "postgres_user": "PostgreSQL 用戶",
+      "redis": "Redis 實例",
+      "ftp": "FTPS 帳戶",
+      "email_domain": "郵件域名",
+      "project": "網站專案",
+      "firewall_rule": "防火牆規則",
+      "cron_job": "排程工作"
+    },
+    "applyIssue": {
+      "failed": "套用失敗",
+      "blocked": "受阻（待系統權限）",
+      "written": "已寫入管理檔（尚未套用）",
+      "pending_execute": "待執行系統套用",
+      "draft": "僅草稿",
+      "issued": "已簽發（待綁定）"
+    },
+    "notifSource": {
+      "apply-audit": "套用審計",
+      "host": "主機監控",
+      "ssl": "SSL 憑證",
+      "security": "帳號與防護",
+      "backup": "備份服務",
+      "updates": "系統更新",
+      "email": "郵件服務",
+      "validators": "驗證者節點"
+    }
   },
   "dataTable": {
     "empty": "沒有資料",
@@ -5285,7 +5338,7 @@
     "submit": "登入控制台",
     "failed": "登入失敗，請檢查帳號或密碼",
     "footer": "產品由 YSK Limited 提供",
-    "totpRequired": "此帳戶已開啟 雙重驗證，請輸入 6 位驗證碼",
+    "totpRequired": "此帳戶已開啟雙重驗證，請輸入 6 位驗證碼",
     "totpLabel": "雙重驗證碼",
     "totpHint": "Authenticator 應用程式中的 6 位數字",
     "submitting": "登入中…",
@@ -5294,7 +5347,11 @@
     "newPasswordAgain": "再次輸入新密碼",
     "changePassword": "更改密碼",
     "passwordMismatch": "兩次輸入的密碼不一致",
-    "passwordChanged": "密碼已更新"
+    "passwordChanged": "密碼已更新",
+    "passkeySubmit": "使用 Passkey 登入",
+    "passkeyDivider": "或使用無密碼驗證",
+    "passkeyFailed": "Passkey 驗證失敗或已取消",
+    "passkeyUnsupported": "目前瀏覽器或連線不支援 Passkey（須使用 HTTPS）"
   },
   "logs": {
     "catSystem": "系統檔",
@@ -5820,7 +5877,7 @@
       "runtimes": "執行環境",
       "security": "安全",
       "system": "系統",
-      "ai": "人工智慧",
+      "ai": "人工智能",
       "validators": "驗證者節點",
       "containers": "容器"
     },
@@ -5842,12 +5899,31 @@
     "bookmarkAdded": "已釘到側欄",
     "bookmarkRemoved": "已從側欄移除",
     "btTracker": "BT Tracker",
-    "support": "支持",
+    "support": "支援",
     "noAccessTitle": "沒有權限",
     "noAccessDesc": "你的角色不能開啟此頁。如需使用，請向管理員申請。",
     "backToDashboard": "返回儀表板",
     "validators": "驗證者節點 (Beta)",
-    "docker": "Docker"
+    "docker": "Docker",
+    "themeLight": "淺色",
+    "themeDark": "深色",
+    "themeSystem": "跟隨系統",
+    "themeToggle": "切換外觀主題",
+    "filterInstalled": "核心與已裝",
+    "filterAll": "全部 ({{count}})",
+    "extensionsGroup": "擴充與未裝模組 ({{count}})",
+    "serviceSettings": "服務設定",
+    "mainAria": "主導覽選單",
+    "cmdPaletteTitle": "指令與全域搜尋",
+    "cmdQuickActions": "快捷操作",
+    "cmdRecent": "最近瀏覽",
+    "cmdPinned": "已釘選資源",
+    "cmdActNewProject": "建立新網站／專案",
+    "cmdActTerminal": "開啟網頁終端機",
+    "cmdActReadiness": "執行生產就緒探測",
+    "cmdActProtection": "前往防護與防火牆中心",
+    "cmdActTheme": "切換深色／淺色外觀",
+    "cmdNavHint": "↑↓ 選擇 · ↵ 開啟 · Esc 關閉"
   },
   "network": {
     "title": "網絡介面",
@@ -6083,7 +6159,7 @@
     "pageOf": "第 {{page}} / {{total}} 頁 · 共 {{count}}",
     "projectConfEmpty": "（設定檔空白）",
     "projectConfReadFail": "讀取專案 conf 失敗",
-    "projectPreviewPath": "{{小路}}",
+    "projectPreviewPath": "{{path}}",
     "pageDesc": "Nginx 站點",
     "filterSource": "來源",
     "sourceAll": "全部",
@@ -7485,8 +7561,8 @@
       "n1033": "此 planner 僅支援 mariadb + mariadb-galera",
       "n1034": "此 planner 僅支援 mysql + mysql-從節點",
       "n1035": "此主機無 系統服務 服務管理",
-      "n1036": "此專案是 節點 運行時，請使用 節點 部署",
-      "n1037": "此專案是 節點 運行時，請使用 節點 部署（或改 運行時 為 static）",
+      "n1036": "此專案是 Node.js 運行時，請使用 Node.js 部署",
+      "n1037": "此專案是 Node.js 運行時，請使用 Node.js 部署（或改 運行時 為 static）",
       "n1038": "此更新需人工確認（高風險／需審批）。請勾選確認後再套用。",
       "n1039": "此清單為站外待辦（DNS 供應商／IP 擁有者）；控制面無法代勞 PTR／解封 25",
       "n1040": "此資源不支援套用到系統",
@@ -10144,8 +10220,8 @@
     "gitHookExecuteHint": "真正 clone／部署需 YSK_EXECUTE=1。",
     "gitShowKey": "顯示金鑰",
     "gitHideKey": "隱藏",
-    "gitBehindShort": "↓{{計數}}",
-    "gitAheadShort": "↑{{計數}}",
+    "gitBehindShort": "↓{{count}}",
+    "gitAheadShort": "↑{{count}}",
     "gitDirtyShort": "有改動 · {{count}}",
     "gitFilesLink": "文件",
     "netForceHttpsOn": "發佈邊緣後，HTTP 會跳轉到 HTTPS。",
@@ -12272,7 +12348,7 @@
       "partial": "部分成功",
       "partialTitle": "部分更新失敗",
       "failedTitle": "{{label}} 更新失敗",
-      "progressDetail": "{{從}} → {{到}}",
+      "progressDetail": "{{from}} → {{to}}",
       "confirmBodyMulti": "將更新 {{label}}：{{list}}"
     },
     "version": {
@@ -12337,7 +12413,7 @@
   "softwareLifecycle": {
     "kindInstall": "安裝",
     "kindUninstall": "解除安裝",
-    "dockBusy": "{{種類}} · {{標題}}",
+    "dockBusy": "{{kind}} · {{title}}",
     "dockFail": "失敗 · {{title}}",
     "dockDone": "完成 · {{title}}",
     "minimize": "縮小",
@@ -14450,7 +14526,7 @@
     "result": "VNC 操作結果",
     "installed": "已安裝",
     "notInstalled": "未安裝",
-    "stackBins": "{{垃圾箱}}",
+    "stackBins": "{{bins}}",
     "stackMissing": "未安裝",
     "executeOn": "YSK_EXECUTE 已啟用",
     "executeOff": "YSK_EXECUTE 未啟用",

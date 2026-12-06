@@ -83,7 +83,15 @@ function runNodeScript(script: string, timeoutMs = 60_000): string {
   }
 }
 
-/** JsonStore dual-write to SQLite file via sql.js (child process). */
+function loadNativeSqlite(): typeof import('node:sqlite') | null {
+  try {
+    return require('node:sqlite') as typeof import('node:sqlite');
+  } catch {
+    return null;
+  }
+}
+
+/** JsonStore dual-write to SQLite file via native node:sqlite (WAL) with sql.js fallback. */
 export class ShellSqliteJsonStore extends JsonStore {
   readonly backendKind: StoreBackendKind = 'sqlite';
   /**
@@ -91,6 +99,7 @@ export class ShellSqliteJsonStore extends JsonStore {
    * Guard dual-write until ready, then persist again from openSqliteDocumentStore.
    */
   private _sqlitePath: string | undefined;
+  private _nativeDb: import('node:sqlite').DatabaseSync | undefined;
 
   get sqlitePath(): string {
     return this._sqlitePath ?? '';
@@ -101,6 +110,22 @@ export class ShellSqliteJsonStore extends JsonStore {
     this._sqlitePath = sqlitePath;
   }
 
+  private getOrOpenNativeDb(sqlitePath: string): import('node:sqlite').DatabaseSync | null {
+    if (this._nativeDb) return this._nativeDb;
+    const mod = loadNativeSqlite();
+    if (!mod?.DatabaseSync) return null;
+    ensureParent(sqlitePath);
+    const db = new mod.DatabaseSync(sqlitePath);
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000;');
+    db.exec(`CREATE TABLE IF NOT EXISTS ysk_document (
+      id TEXT PRIMARY KEY CHECK (id = 'main'),
+      body TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`);
+    this._nativeDb = db;
+    return db;
+  }
+
   override persist(opts?: { replace?: boolean }): void {
     super.persist(opts);
     const sqlitePath = this._sqlitePath;
@@ -109,6 +134,17 @@ export class ShellSqliteJsonStore extends JsonStore {
 
     const body = JSON.stringify(this.snapshot, null, 2);
     const at = new Date().toISOString();
+
+    const nativeDb = this.getOrOpenNativeDb(sqlitePath);
+    if (nativeDb) {
+      const stmt = nativeDb.prepare(
+        `INSERT INTO ysk_document (id, body, updated_at) VALUES ('main', ?, ?)
+         ON CONFLICT(id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`,
+      );
+      stmt.run(body, at);
+      return;
+    }
+
     let sqlAsmPath: string;
     try {
       sqlAsmPath = require.resolve('sql.js/dist/sql-asm.js');
@@ -121,7 +157,7 @@ export class ShellSqliteJsonStore extends JsonStore {
     }
     // Spool body to avoid huge -e argv / escape issues
     const spoolPath = `${sqlitePath}.spool.${process.pid}.json`;
-    writeFileSync(spoolPath, body, 'utf8');
+    writeFileSync(spoolPath, body, { encoding: 'utf8', mode: 0o600 });
     const script = `
       const fs = require('fs');
       const path = require('path');
@@ -167,6 +203,21 @@ export class ShellSqliteJsonStore extends JsonStore {
       }
     }
   }
+
+  override close(): void {
+    try {
+      super.close();
+    } finally {
+      if (this._nativeDb) {
+        try {
+          this._nativeDb.close();
+        } catch {
+          /* ignore */
+        }
+        this._nativeDb = undefined;
+      }
+    }
+  }
 }
 
 /** JsonStore dual-write to Postgres (experimental). */
@@ -188,8 +239,8 @@ export class PostgresJsonStore extends JsonStore {
     if (!this._connectionUrl) return;
     const body = JSON.stringify(this.snapshot, null, 2);
     const at = new Date().toISOString();
-    const spoolPath = `/tmp/ysk-pg-spool-${process.pid}.json`;
-    writeFileSync(spoolPath, body, 'utf8');
+    const spoolPath = `${this.storePath}.pg-spool.${process.pid}.json`;
+    writeFileSync(spoolPath, body, { encoding: 'utf8', mode: 0o600 });
     const script = `
       const { readFileSync } = require('fs');
       let Client;
@@ -225,6 +276,12 @@ export class PostgresJsonStore extends JsonStore {
           details: { cause: e instanceof Error ? e.message : String(e) },
         },
       );
+    } finally {
+      try {
+        if (existsSync(spoolPath)) unlinkSync(spoolPath);
+      } catch {
+        /* ignore */
+      }
     }
   }
 }
@@ -234,44 +291,63 @@ export function openSqliteDocumentStore(sqlitePath: string): ShellSqliteJsonStor
   const mirrorPath = `${sqlitePath}.mirror.json`;
 
   if (existsSync(sqlitePath)) {
-    try {
-      let sqlAsmPath: string;
+    const nativeMod = loadNativeSqlite();
+    if (nativeMod?.DatabaseSync) {
       try {
-        sqlAsmPath = require.resolve('sql.js/dist/sql-asm.js');
-      } catch {
-        throw new YskError(
-          ErrorCodes.CONFIG_INVALID,
-          'sql.js not installed — cannot use SQLite store',
-          { httpStatus: 500 },
-        );
-      }
-      const script = `
-        const fs = require('fs');
-        const sqlitePath = ${JSON.stringify(sqlitePath)};
-        (async () => {
-          const initSqlJs = require(${JSON.stringify(sqlAsmPath)});
-          const SQL = await initSqlJs();
-          const db = new SQL.Database(fs.readFileSync(sqlitePath));
-          let body = '';
-          try {
-            const r = db.exec("SELECT body FROM ysk_document WHERE id = 'main'");
-            if (r[0] && r[0].values[0]) body = r[0].values[0][0] || '';
-          } catch {}
+        const db = new nativeMod.DatabaseSync(sqlitePath);
+        try {
+          const row = db
+            .prepare("SELECT body FROM ysk_document WHERE id = 'main'")
+            .get() as { body?: string } | undefined;
+          if (row?.body?.trim()) {
+            writeFileSync(mirrorPath, row.body, { encoding: 'utf8', mode: 0o600 });
+          }
+        } finally {
           db.close();
-          process.stdout.write(typeof body === 'string' ? body : '');
-        })().catch((e) => { console.error(e); process.exit(1); });
-      `;
-      const body = runNodeScript(script);
-      if (body?.trim()) writeFileSync(mirrorPath, body, 'utf8');
-    } catch {
-      /* empty */
+        }
+      } catch {
+        /* empty or uninitialized sqlite file */
+      }
+    } else {
+      try {
+        let sqlAsmPath: string;
+        try {
+          sqlAsmPath = require.resolve('sql.js/dist/sql-asm.js');
+        } catch {
+          throw new YskError(
+            ErrorCodes.CONFIG_INVALID,
+            'sql.js not installed — cannot use SQLite store',
+            { httpStatus: 500 },
+          );
+        }
+        const script = `
+          const fs = require('fs');
+          const sqlitePath = ${JSON.stringify(sqlitePath)};
+          (async () => {
+            const initSqlJs = require(${JSON.stringify(sqlAsmPath)});
+            const SQL = await initSqlJs();
+            const db = new SQL.Database(fs.readFileSync(sqlitePath));
+            let body = '';
+            try {
+              const r = db.exec("SELECT body FROM ysk_document WHERE id = 'main'");
+              if (r[0] && r[0].values[0]) body = r[0].values[0][0] || '';
+            } catch {}
+            db.close();
+            process.stdout.write(typeof body === 'string' ? body : '');
+          })().catch((e) => { console.error(e); process.exit(1); });
+        `;
+        const body = runNodeScript(script);
+        if (body?.trim()) writeFileSync(mirrorPath, body, { encoding: 'utf8', mode: 0o600 });
+      } catch {
+        /* empty */
+      }
     }
   }
 
   if (!existsSync(mirrorPath)) {
     const siblingJson = sqlitePath.replace(/\.sqlite$/, '.json').replace(/\.db$/, '.json');
     if (existsSync(siblingJson)) {
-      writeFileSync(mirrorPath, readFileSync(siblingJson, 'utf8'), 'utf8');
+      writeFileSync(mirrorPath, readFileSync(siblingJson, 'utf8'), { encoding: 'utf8', mode: 0o600 });
     }
   }
 
@@ -296,7 +372,9 @@ export function openPostgresDocumentStore(url: string): PostgresJsonStore {
       { httpStatus: 500 },
     );
   }
-  const mirrorPath = `/tmp/ysk-pg-mirror-${Buffer.from(url).toString('hex').slice(0, 16)}.json`;
+  const safeTmpDir = `/tmp/ysk-pg-${process.getuid?.() ?? process.pid}`;
+  mkdirSync(safeTmpDir, { recursive: true, mode: 0o700 });
+  const mirrorPath = `${safeTmpDir}/mirror-${Buffer.from(url).toString('hex').slice(0, 16)}.json`;
   try {
     const script = `
       const { Client } = require('pg');
@@ -314,7 +392,7 @@ export function openPostgresDocumentStore(url: string): PostgresJsonStore {
       })().catch((e) => { console.error(e); process.exit(1); });
     `;
     const body = runNodeScript(script, 30_000);
-    if (body?.trim()) writeFileSync(mirrorPath, body, 'utf8');
+    if (body?.trim()) writeFileSync(mirrorPath, body, { encoding: 'utf8', mode: 0o600 });
   } catch {
     /* empty start */
   }

@@ -6,12 +6,15 @@ import { useAuth } from '../../shared/hooks/useAuth';
 import { useCapabilities } from '../../shared/hooks/useCapabilities';
 import { useUpdatesNavBadge } from '../../shared/hooks/useUpdatesNavBadge';
 import { useNavBookmarks } from '../../shared/hooks/useNavBookmarks';
-import { FEATURE_SECTIONS } from '../../shared/nav/features';
-import { buttonClassName } from '../../shared/components/ui';
+import { FEATURE_SECTIONS, type FeatureItem } from '../../shared/nav/features';
+import { FeatureIcon, buttonClassName } from '../../shared/components/ui';
 import { GlobalSearch } from '../../shared/components/GlobalSearch';
 import { api } from '../../shared/services/api';
+import { fetchWithCache } from '../../shared/lib/query-cache';
 import { setHostTimeZone } from '../../shared/lib/host-timezone';
+import { useTheme } from '../../shared/stores/theme-store';
 import { systemApi } from '../../features/system';
+import { softwareApi } from '../../features/software';
 import {
   LOCALES,
   LOCALE_LABELS,
@@ -26,6 +29,62 @@ import {
 const NAV_PATHS = FEATURE_SECTIONS.flatMap((s) => s.items.map((i) => i.to));
 
 const NAV_COLLAPSE_KEY = 'ysk.nav.collapsed';
+const NAV_MODE_KEY = 'ysk.nav.mode';
+
+/** Map DB main item key -> companion service route & key */
+const DB_SERVICE_PAIR: Record<string, { to: string; key: string }> = {
+  mysql: { to: '/databases/mysql/service', key: 'mysqlService' },
+  mariadb: { to: '/databases/mariadb/service', key: 'mariadbService' },
+  postgres: { to: '/databases/postgres/service', key: 'postgresService' },
+  redis: { to: '/databases/redis/service', key: 'redisService' },
+};
+
+const SERVICE_CHILD_KEYS = new Set([
+  'mysqlService',
+  'mariadbService',
+  'postgresService',
+  'redisService',
+]);
+
+/** Core ~16 everyday items always surfaced in Streamlined mode */
+const CORE_PRIMARY_KEYS = new Set([
+  'dashboard',
+  'projects',
+  'email',
+  'files',
+  'mysql',
+  'postgres',
+  'redis',
+  'dns',
+  'ssl',
+  'nginx',
+  'docker',
+  'protection',
+  'security',
+  'metrics',
+  'logs',
+  'terminal',
+  'backups',
+  'updates',
+  'systemIndex',
+]);
+
+/** Map nav key -> software catalog probe id(s) to surface installed optional engines automatically */
+const NAV_SOFTWARE_IDS: Record<string, string[]> = {
+  mariadb: ['mariadb'],
+  apache: ['apache2', 'apache'],
+  vpn: ['wireguard', 'openvpn'],
+  vnc: ['tigervnc', 'vnc'],
+  ftp: ['vsftpd'],
+  node: ['node'],
+  php: ['php'],
+  python: ['python'],
+  go: ['go'],
+  rust: ['rust'],
+  java: ['java'],
+  kotlin: ['kotlin'],
+  bun: ['bun'],
+};
 
 function loadNavCollapsed(): Set<string> {
   try {
@@ -35,6 +94,16 @@ function loadNavCollapsed(): Set<string> {
     /* ignore */
   }
   return new Set(['runtimes']);
+}
+
+function loadNavMode(): 'streamlined' | 'all' {
+  try {
+    const raw = localStorage.getItem(NAV_MODE_KEY);
+    if (raw === 'all' || raw === 'streamlined') return raw;
+  } catch {
+    /* ignore */
+  }
+  return 'streamlined';
 }
 
 /**
@@ -58,10 +127,16 @@ export function AppShell() {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
   const { capabilities } = useCapabilities();
+  const { resolved: themeResolved, toggle: toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [collapsedNav, setCollapsedNav] = useState<Set<string>>(loadNavCollapsed);
+  const [navMode, setNavMode] = useState<'streamlined' | 'all'>(loadNavMode);
+  const [extOpen, setExtOpen] = useState(false);
+  const [installedIds, setInstalledIds] = useState<Set<string>>(new Set());
+  const [hostLabel, setHostLabel] = useState<string>('');
+  const [hostHealthy, setHostHealthy] = useState<boolean>(true);
   const [compactChrome, setCompactChrome] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(max-width: 900px)').matches
@@ -96,15 +171,98 @@ export function AppShell() {
   const isAdmin = Boolean(user?.roles?.includes('admin'));
   const updatesBadge = useUpdatesNavBadge();
   const { bookmarks } = useNavBookmarks();
-  const navSections = useMemo(
+
+  const [panelVersion, setPanelVersion] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    void fetchWithCache('shell:health', () => api.health(), { staleMs: 30_000 })
+      .then((h) => {
+        if (cancelled) return;
+        if (h.version) setPanelVersion(String(h.version));
+        setHostHealthy(h.status === 'ok');
+      })
+      .catch(() => undefined);
+    void fetchWithCache('shell:hostIdentity', () => systemApi.hostIdentity(), { staleMs: 60_000 })
+      .then((id) => {
+        if (cancelled) return;
+        setHostTimeZone(id.timezone);
+        setHostLabel(id.prettyHostname || id.hostname || '');
+      })
+      .catch(() => undefined);
+    void fetchWithCache('shell:softwareList', () => softwareApi.list(), { staleMs: 60_000 })
+      .then((res) => {
+        if (cancelled) return;
+        const set = new Set<string>();
+        for (const item of res.items ?? []) {
+          if (item.installed) set.add(String(item.id).toLowerCase());
+        }
+        setInstalledIds(set);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const allAllowedSections = useMemo(
     () =>
       FEATURE_SECTIONS.map((section) => ({
         ...section,
         items: section.items.filter(
-          (item) => isAdmin || canSeeFeature(item.key, capabilities),
-        ) })).filter((section) => section.items.length > 0),
+          (item) =>
+            !SERVICE_CHILD_KEYS.has(item.key) &&
+            (isAdmin || canSeeFeature(item.key, capabilities)),
+        ),
+      })).filter((section) => section.items.length > 0),
     [capabilities, isAdmin],
   );
+
+  const totalVisibleCount = useMemo(
+    () => allAllowedSections.reduce((sum, s) => sum + s.items.length, 0),
+    [allAllowedSections],
+  );
+
+  const { primarySections, extensionItems } = useMemo(() => {
+    if (navMode === 'all') {
+      return { primarySections: allAllowedSections, extensionItems: [] as FeatureItem[] };
+    }
+    const ext: FeatureItem[] = [];
+    const primary = allAllowedSections
+      .map((section) => {
+        const kept: FeatureItem[] = [];
+        for (const item of section.items) {
+          const swIds = NAV_SOFTWARE_IDS[item.key];
+          const isInstalledOptional =
+            swIds != null && swIds.some((id) => installedIds.has(id));
+          const pair = DB_SERVICE_PAIR[item.key];
+          const activeNow =
+            isNavActive(item.to, location.pathname) ||
+            (pair != null && isNavActive(pair.to, location.pathname));
+
+          if (
+            CORE_PRIMARY_KEYS.has(item.key) ||
+            (section.sectionKey !== 'runtimes' && isInstalledOptional) ||
+            activeNow
+          ) {
+            kept.push(item);
+          } else {
+            ext.push(item);
+          }
+        }
+        return { ...section, items: kept };
+      })
+      .filter((s) => s.items.length > 0);
+    return { primarySections: primary, extensionItems: ext };
+  }, [allAllowedSections, installedIds, location.pathname, navMode]);
+
+  function switchNavMode(mode: 'streamlined' | 'all') {
+    setNavMode(mode);
+    try {
+      localStorage.setItem(NAV_MODE_KEY, mode);
+    } catch {
+      /* ignore */
+    }
+  }
 
   function navBadgeFor(to: string): number | undefined {
     if (to === '/updates' && updatesBadge.count > 0) return updatesBadge.count;
@@ -121,28 +279,31 @@ export function AppShell() {
     ? t(`roles.${primaryRole}`, { defaultValue: primaryRole })
     : null;
   const locale = normalizeLocale(i18n.language);
-  const [panelVersion, setPanelVersion] = useState('');
-  useEffect(() => {
-    let cancelled = false;
-    void api
-      .health()
-      .then((h) => {
-        if (!cancelled && h.version) setPanelVersion(String(h.version));
-      })
-      .catch(() => undefined);
-    void systemApi
-      .hostIdentity()
-      .then((id) => {
-        if (!cancelled) setHostTimeZone(id.timezone);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+
+  const themeButton = (
+    <button
+      type="button"
+      className="theme-btn"
+      onClick={toggleTheme}
+      title={t('nav.themeToggle')}
+      aria-label={t('nav.themeToggle')}
+    >
+      <FeatureIcon name={themeResolved === 'dark' ? 'sun' : 'moon'} size={16} />
+    </button>
+  );
 
   const accountControls = (
     <>
+      {hostLabel ? (
+        <NavLink to="/system" className="shell__host-pill" title={hostLabel}>
+          <span
+            className={`shell__host-dot${hostHealthy ? '' : ' shell__host-dot--warn'}`}
+            aria-hidden
+          />
+          <span className="shell__host-name">{hostLabel}</span>
+        </NavLink>
+      ) : null}
+      {themeButton}
       <label className="shell__lang">
         <select
           className="shell__lang-select"
@@ -164,22 +325,134 @@ export function AppShell() {
           <span className="badge badge--beside">{roleLabel}</span>
         ) : null}
       </span>
-      <button type="button" className={buttonClassName({ variant: 'secondary', size: 'sm' })} onClick={onLogout}>
+      <button
+        type="button"
+        className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+        onClick={onLogout}
+      >
         {t('nav.logout')}
       </button>
     </>
   );
+
+  function renderNavItem(item: FeatureItem) {
+    const badgeN = navBadgeFor(item.to);
+    const servicePair = DB_SERVICE_PAIR[item.key];
+    const canSeeService =
+      servicePair != null && (isAdmin || canSeeFeature(servicePair.key, capabilities));
+    const showProjectPins = item.to === '/projects' && bookmarks.projects.length > 0;
+    const showEmailPins = item.to === '/email' && bookmarks.emailDomains.length > 0;
+
+    return (
+      <div key={item.to} className="shell__nav-item">
+        <div className="shell__nav-row">
+          <NavLink
+            to={item.to}
+            end={item.to === '/'}
+            className={() =>
+              `shell__link${isNavActive(item.to, location.pathname) ? ' active' : ''}`
+            }
+            onClick={() => setOpen(false)}
+          >
+            <span className="shell__link-icon" aria-hidden>
+              <FeatureIcon name={item.key} size={17} />
+            </span>
+            <span className="shell__link-label">
+              {t(`nav.${item.key}`, { defaultValue: item.key })}
+            </span>
+            {badgeN != null ? (
+              <span
+                className="shell__link-badge"
+                title={t('updates.navBadgeTitle', { n: badgeN })}
+              >
+                {badgeN > 99 ? '99+' : badgeN}
+              </span>
+            ) : null}
+          </NavLink>
+          {canSeeService && servicePair ? (
+            <NavLink
+              to={servicePair.to}
+              className={() =>
+                `shell__service-gear${isNavActive(servicePair.to, location.pathname) ? ' active' : ''}`
+              }
+              title={t(`nav.${servicePair.key}`, { defaultValue: t('nav.serviceSettings') })}
+              aria-label={t(`nav.${servicePair.key}`, { defaultValue: t('nav.serviceSettings') })}
+              onClick={() => setOpen(false)}
+            >
+              <FeatureIcon name="gear" size={14} />
+            </NavLink>
+          ) : null}
+        </div>
+        {showProjectPins ? (
+          <div className="shell__nav-sub" aria-label={t('nav.bookmarkedProjects')}>
+            {bookmarks.projects.map((p) => (
+              <NavLink
+                key={p.id}
+                to={`/projects/${p.id}`}
+                className={({ isActive }) =>
+                  `shell__link shell__link--sub${isActive ? ' active' : ''}`
+                }
+                onClick={() => setOpen(false)}
+                title={p.domain || p.label}
+              >
+                <span className="shell__link-icon" aria-hidden>
+                  <FeatureIcon name="star" size={12} />
+                </span>
+                <span className="shell__link-label">{p.domain || p.label}</span>
+              </NavLink>
+            ))}
+          </div>
+        ) : null}
+        {showEmailPins ? (
+          <div className="shell__nav-sub" aria-label={t('nav.bookmarkedEmailDomains')}>
+            {bookmarks.emailDomains.map((e) => (
+              <NavLink
+                key={e.id}
+                to={`/email/domains/${encodeURIComponent(e.id)}`}
+                className={({ isActive }) =>
+                  `shell__link shell__link--sub${isActive ? ' active' : ''}`
+                }
+                onClick={() => setOpen(false)}
+                title={e.domain}
+              >
+                <span className="shell__link-icon" aria-hidden>
+                  <FeatureIcon name="star" size={12} />
+                </span>
+                <span className="shell__link-label">{e.domain}</span>
+              </NavLink>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  }
 
   return (
     <div className="shell">
       {open && <div className="shell__backdrop" onClick={() => setOpen(false)} aria-hidden />}
       <aside className={`shell__sidebar${open ? ' is-open' : ''}`}>
         <div className="shell__brand">
-          <img src="/logo.svg" alt="YSK Limited" width={32} height={32} />
+          <img src="/logo.svg" alt="YSK Limited" width={30} height={30} />
           <span className="gradient-text">YSK Server</span>
         </div>
-        <nav className="shell__nav" aria-label="Main">
-          {navSections.map((section) => (
+        <div className="shell__filter-bar" role="group" aria-label={t('nav.mainAria')}>
+          <button
+            type="button"
+            className={`shell__filter-btn${navMode === 'streamlined' ? ' is-active' : ''}`}
+            onClick={() => switchNavMode('streamlined')}
+          >
+            {t('nav.filterInstalled')}
+          </button>
+          <button
+            type="button"
+            className={`shell__filter-btn${navMode === 'all' ? ' is-active' : ''}`}
+            onClick={() => switchNavMode('all')}
+          >
+            {t('nav.filterAll', { count: totalVisibleCount })}
+          </button>
+        </div>
+        <nav className="shell__nav" aria-label={t('nav.mainAria')}>
+          {primarySections.map((section) => (
             <div key={section.sectionKey} className="shell__nav-section">
               {section.sectionKey !== 'overview' ? (
                 <button
@@ -202,102 +475,34 @@ export function AppShell() {
                 >
                   <span className="shell__nav-section-label">
                     {t(`nav.sections.${section.sectionKey}`, {
-                      defaultValue: section.sectionKey })}
+                      defaultValue: section.sectionKey,
+                    })}
                   </span>
-                  <span
-                    className="shell__nav-section-caret"
-                    aria-hidden
-                  >
+                  <span className="shell__nav-section-caret" aria-hidden>
                     {collapsedNav.has(section.sectionKey) ? '▸' : '▾'}
                   </span>
                 </button>
               ) : null}
               {(!collapsedNav.has(section.sectionKey) ||
                 section.items.some((it) => isNavActive(it.to, location.pathname))) &&
-                section.items.map((item) => {
-                const badgeN = navBadgeFor(item.to);
-                const showProjectPins =
-                  item.to === '/projects' && bookmarks.projects.length > 0;
-                const showEmailPins =
-                  item.to === '/email' && bookmarks.emailDomains.length > 0;
-                return (
-                  <div key={item.to} className="shell__nav-item">
-                    <NavLink
-                      to={item.to}
-                      end={item.to === '/'}
-                      className={() =>
-                        `shell__link${isNavActive(item.to, location.pathname) ? ' active' : ''}`
-                      }
-                      onClick={() => setOpen(false)}
-                    >
-                      <span className="shell__link-icon" aria-hidden>
-                        {item.icon}
-                      </span>
-                      <span className="shell__link-label">
-                        {t(`nav.${item.key}`, { defaultValue: item.key })}
-                      </span>
-                      {badgeN != null ? (
-                        <span
-                          className="shell__link-badge"
-                          title={t('updates.navBadgeTitle', { n: badgeN })}
-                        >
-                          {badgeN > 99 ? '99+' : badgeN}
-                        </span>
-                      ) : null}
-                    </NavLink>
-                    {showProjectPins ? (
-                      <div
-                        className="shell__nav-sub"
-                        aria-label={t('nav.bookmarkedProjects')}
-                      >
-                        {bookmarks.projects.map((p) => (
-                          <NavLink
-                            key={p.id}
-                            to={`/projects/${p.id}`}
-                            className={({ isActive }) =>
-                              `shell__link shell__link--sub${isActive ? ' active' : ''}`
-                            }
-                            onClick={() => setOpen(false)}
-                            title={p.domain || p.label}
-                          >
-                            <span className="shell__link-icon" aria-hidden>
-                              ★
-                            </span>
-                            <span className="shell__link-label">
-                              {p.domain || p.label}
-                            </span>
-                          </NavLink>
-                        ))}
-                      </div>
-                    ) : null}
-                    {showEmailPins ? (
-                      <div
-                        className="shell__nav-sub"
-                        aria-label={t('nav.bookmarkedEmailDomains')}
-                      >
-                        {bookmarks.emailDomains.map((e) => (
-                          <NavLink
-                            key={e.id}
-                            to={`/email/domains/${encodeURIComponent(e.id)}`}
-                            className={({ isActive }) =>
-                              `shell__link shell__link--sub${isActive ? ' active' : ''}`
-                            }
-                            onClick={() => setOpen(false)}
-                            title={e.domain}
-                          >
-                            <span className="shell__link-icon" aria-hidden>
-                              ★
-                            </span>
-                            <span className="shell__link-label">{e.domain}</span>
-                          </NavLink>
-                        ))}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+                section.items.map((item) => renderNavItem(item))}
             </div>
           ))}
+
+          {extensionItems.length > 0 ? (
+            <div className="shell__ext-box">
+              <button
+                type="button"
+                className="shell__ext-toggle"
+                aria-expanded={extOpen}
+                onClick={() => setExtOpen((v) => !v)}
+              >
+                <span>{t('nav.extensionsGroup', { count: extensionItems.length })}</span>
+                <span aria-hidden>{extOpen ? '▾' : '▸'}</span>
+              </button>
+              {extOpen ? extensionItems.map((item) => renderNavItem(item)) : null}
+            </div>
+          ) : null}
         </nav>
         {compactChrome ? (
           <div className="shell__account-drawer">
@@ -308,6 +513,7 @@ export function AppShell() {
               ) : null}
             </div>
             <div className="shell__account-tools">
+              {themeButton}
               <label className="shell__lang">
                 <select
                   className="shell__lang-select"
@@ -367,7 +573,7 @@ export function AppShell() {
           <div className="shell__search">
             <GlobalSearch />
           </div>
-          {!compactChrome ? <div className="shell__account-bar">{accountControls}</div> : null}
+          {compactChrome ? themeButton : <div className="shell__account-bar">{accountControls}</div>}
         </header>
         <main className="shell__content">
           {catalogReady ? (

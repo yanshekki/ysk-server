@@ -3,7 +3,7 @@
  * Extracted from auth.ts (Wave L3). Behaviour preserved.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { YskError } from 'ysk-server-shared';
+import { YskError, tl } from 'ysk-server-shared';
 import type { AppContext } from '../app-context.js';
 import {
   getBearer,
@@ -118,6 +118,50 @@ export async function handleAuthMfaRoutes(
           ok: r.ok,
         });
         sendOpsResult(res, r);
+        return true;
+      }
+      if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/login/begin') {
+        const raw = await readBody(req).catch(() => '{}');
+        let data: { username?: string } = {};
+        try {
+          data = JSON.parse(raw || '{}') as { username?: string };
+        } catch {
+          /* ignore */
+        }
+        const { beginWebAuthnLogin } = await import('ysk-server-core');
+        const r = await beginWebAuthnLogin({
+          db: ctx.db,
+          username: data.username,
+          origin: String(req.headers.origin ?? ''),
+        });
+        sendOpsResult(res, r);
+        return true;
+      }
+      if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/login/finish') {
+        const raw = await readBody(req);
+        let data: { challengeId?: string; response?: unknown } = {};
+        try {
+          data = JSON.parse(raw || '{}') as { challengeId?: string; response?: unknown };
+        } catch {
+          sendJson(res, 400, { ok: false, message: tl('errors.http.jsonInvalid') });
+          return true;
+        }
+        const { finishWebAuthnLogin } = await import('ysk-server-core');
+        const r = await finishWebAuthnLogin({
+          db: ctx.db,
+          challengeId: String(data.challengeId ?? ''),
+          response: data.response as never,
+          origin: String(req.headers.origin ?? ''),
+        });
+        if (!r.ok || !r.userId) {
+          sendOpsResult(res, r);
+          return true;
+        }
+        const session = ctx.auth.loginWithPasskey(r.userId, {
+          ip: req.socket.remoteAddress || 'local',
+          userAgent: String(req.headers['user-agent'] ?? '').slice(0, 200),
+        });
+        sendJson(res, 200, { ok: true, ...session });
         return true;
       }
       if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/authenticate/begin') {

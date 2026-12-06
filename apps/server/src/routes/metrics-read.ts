@@ -21,6 +21,18 @@ export async function handleMetricsReadRoutes(
     return true;
   }
 
+  if (method === 'GET' && url.pathname === '/api/v1/metrics/history') {
+    ctx.auth.authenticate(getBearer(req));
+    const { getMetricsHistory, collectMetrics, recordMetricsSample } = await import('ysk-server-core');
+    let items = getMetricsHistory();
+    if (items.length === 0) {
+      recordMetricsSample(collectMetrics(), true);
+      items = getMetricsHistory();
+    }
+    sendJson(res, 200, { ok: true, items });
+    return true;
+  }
+
   /** Per-project disk usage (real du on home_dir) */
   if (method === 'GET' && url.pathname === '/api/v1/metrics/projects') {
     ctx.auth.authenticate(getBearer(req));

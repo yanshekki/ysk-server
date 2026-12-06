@@ -1,6 +1,7 @@
 /**
- * Global command-palette search (top bar).
- * Groups: Pages · Projects · Email · … with keyboard nav.
+ * Global Command Palette Modal (⌘K / Ctrl+K).
+ * Zero-query shows Quick Actions, Pinned Resources & Recent Pages;
+ * typing searches local pages + live control-plane resources.
  */
 import {
   useCallback,
@@ -11,10 +12,14 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { api } from '../services/api';
 import { FEATURE_SECTIONS } from '../nav/features';
+import { useNavBookmarks } from '../hooks/useNavBookmarks';
+import { toggleTheme } from '../stores/theme-store';
+import { FeatureIcon } from './ui/FeatureIcon';
 
 export type SearchHitDto = {
   kind: string;
@@ -22,9 +27,14 @@ export type SearchHitDto = {
   title: string;
   subtitle?: string;
   href: string;
+  icon?: string;
+  onSelect?: () => void;
 };
 
 const KIND_ORDER = [
+  'action',
+  'pinned',
+  'recent',
   'page',
   'project',
   'email',
@@ -41,11 +51,57 @@ const KIND_ORDER = [
   'user',
 ] as const;
 
+const RECENT_STORAGE_KEY = 'ysk.recent.pages';
+
+function loadRecentPaths(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_STORAGE_KEY) || '[]');
+    if (Array.isArray(raw)) return raw.filter((x) => typeof x === 'string').slice(0, 5);
+  } catch {
+    /* ignore */
+  }
+  return [];
+}
+
+function recordRecentPath(pathname: string): void {
+  if (!pathname || pathname === '/login') return;
+  try {
+    const prev = loadRecentPaths().filter((p) => p !== pathname);
+    localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify([pathname, ...prev].slice(0, 5)));
+  } catch {
+    /* ignore */
+  }
+}
+
+function isMacPlatform(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+}
+
 function kindLabel(kind: string, t: (k: string, o?: Record<string, unknown>) => string): string {
+  if (kind === 'action') return t('nav.cmdQuickActions');
+  if (kind === 'pinned') return t('nav.cmdPinned');
+  if (kind === 'recent') return t('nav.cmdRecent');
   return t(`search.kinds.${kind}`, { defaultValue: kind });
 }
 
-/** Match project rows locally when the search API returns no resource hits. */
+function iconForHit(h: SearchHitDto): string {
+  if (h.icon) return h.icon;
+  if (h.kind === 'page' && h.id) return h.id;
+  if (h.kind === 'project') return 'projects';
+  if (h.kind === 'email' || h.kind === 'mailbox') return 'email';
+  if (h.kind === 'ssl') return 'ssl';
+  if (h.kind === 'dns') return 'dns';
+  if (h.kind === 'nginx') return 'nginx';
+  if (h.kind === 'mysql' || h.kind === 'postgres') return 'database';
+  if (h.kind === 'redis') return 'redis';
+  if (h.kind === 'cron') return 'cron';
+  if (h.kind === 'user') return 'users';
+  if (h.kind === 'ftp') return 'ftp';
+  if (h.kind === 'share') return 'publicFiles';
+  return 'dashboard';
+}
+
 /** Short queries match token prefixes only so "ai" does not hit "email" / "mail". */
 export function searchTextMatches(hay: string, q: string): boolean {
   const query = q.trim().toLowerCase();
@@ -106,6 +162,7 @@ export function localPageHits(
           title,
           subtitle: sectionLabel,
           href: item.to,
+          icon: item.key,
         });
       }
     }
@@ -164,8 +221,9 @@ function groupHits(hits: SearchHitDto[]): Array<{ kind: string; items: SearchHit
 export function GlobalSearch() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { bookmarks } = useNavBookmarks();
   const inputId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState('');
   const [hits, setHits] = useState<SearchHitDto[]>([]);
@@ -173,11 +231,103 @@ export function GlobalSearch() {
   const [loading, setLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
+  const [recentPaths, setRecentPaths] = useState<string[]>(loadRecentPaths);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reqSeq = useRef(0);
   const lastCompletedQ = useRef('');
+  const shortcutLabel = useMemo(() => (isMacPlatform() ? '⌘K' : 'Ctrl+K'), []);
 
-  const groups = useMemo(() => groupHits(hits), [hits]);
+  useEffect(() => {
+    recordRecentPath(location.pathname);
+    setRecentPaths(loadRecentPaths());
+  }, [location.pathname]);
+
+  const defaultHits = useMemo<SearchHitDto[]>(() => {
+    const actions: SearchHitDto[] = [
+      {
+        kind: 'action',
+        id: 'act-new-project',
+        title: t('nav.cmdActNewProject'),
+        subtitle: '/projects',
+        href: '/projects',
+        icon: 'plus',
+      },
+      {
+        kind: 'action',
+        id: 'act-terminal',
+        title: t('nav.cmdActTerminal'),
+        subtitle: '/terminal',
+        href: '/terminal',
+        icon: 'terminal',
+      },
+      {
+        kind: 'action',
+        id: 'act-protection',
+        title: t('nav.cmdActProtection'),
+        subtitle: '/protection',
+        href: '/protection',
+        icon: 'protection',
+      },
+      {
+        kind: 'action',
+        id: 'act-readiness',
+        title: t('nav.cmdActReadiness'),
+        subtitle: '/system/readiness',
+        href: '/system/readiness',
+        icon: 'readiness',
+      },
+      {
+        kind: 'action',
+        id: 'act-theme',
+        title: t('nav.cmdActTheme'),
+        href: '#theme',
+        icon: 'sun',
+        onSelect: () => toggleTheme(),
+      },
+    ];
+
+    const pinned: SearchHitDto[] = [
+      ...bookmarks.projects.map((p) => ({
+        kind: 'pinned',
+        id: `pin-p-${p.id}`,
+        title: p.domain || p.label,
+        subtitle: t('nav.projects'),
+        href: `/projects/${encodeURIComponent(p.id)}`,
+        icon: 'star',
+      })),
+      ...bookmarks.emailDomains.map((e) => ({
+        kind: 'pinned',
+        id: `pin-e-${e.id}`,
+        title: e.domain,
+        subtitle: t('nav.email'),
+        href: `/email/domains/${encodeURIComponent(e.id)}`,
+        icon: 'star',
+      })),
+    ];
+
+    const allNav = FEATURE_SECTIONS.flatMap((s) =>
+      s.items.map((it) => ({ ...it, sectionKey: s.sectionKey })),
+    );
+    const recent: SearchHitDto[] = recentPaths
+      .map((path) => {
+        const found = allNav.find((n) => n.to === path);
+        if (!found) return null;
+        return {
+          kind: 'recent',
+          id: `rec-${found.key}`,
+          title: t(`nav.${found.key}`, { defaultValue: found.key }),
+          subtitle: path,
+          href: found.to,
+          icon: found.key,
+        } as SearchHitDto;
+      })
+      .filter((x): x is SearchHitDto => x !== null);
+
+    return [...actions, ...pinned, ...recent];
+  }, [bookmarks.emailDomains, bookmarks.projects, recentPaths, t]);
+
+  const displayedSource = q.trim() ? hits : defaultHits;
+  const groups = useMemo(() => groupHits(displayedSource), [displayedSource]);
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
   const runSearch = useCallback(
@@ -224,7 +374,9 @@ export function GlobalSearch() {
           /* local pages only */
         }
         setHits(fallback);
-        setSearchError(e instanceof Error ? e.message : t('search.failed', { defaultValue: 'Search failed' }));
+        setSearchError(
+          e instanceof Error ? e.message : t('search.failed', { defaultValue: 'Search failed' }),
+        );
       } finally {
         if (seq === reqSeq.current) setLoading(false);
       }
@@ -234,7 +386,7 @@ export function GlobalSearch() {
 
   const onChange = (value: string) => {
     setQ(value);
-    setOpen(true);
+    setActive(0);
     setSearchError(null);
     const local = localPageHits(value, t);
     setHits(local);
@@ -246,61 +398,54 @@ export function GlobalSearch() {
       return;
     }
     setLoading(true);
-    debounceRef.current = setTimeout(() => void runSearch(value), 280);
+    debounceRef.current = setTimeout(() => void runSearch(value), 220);
   };
 
   const close = useCallback(() => {
     setOpen(false);
+    setQ('');
+    setHits([]);
     setActive(0);
+  }, []);
+
+  const openModal = useCallback(() => {
+    setOpen(true);
+    setActive(0);
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
   }, []);
 
   const go = useCallback(
     (hit: SearchHitDto) => {
       close();
-      setQ('');
-      setHits([]);
+      if (hit.onSelect) {
+        hit.onSelect();
+        return;
+      }
       navigate(hit.href);
     },
     [close, navigate],
   );
 
-  // Click outside
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) close();
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [open, close]);
-
-  // ⌘K / Ctrl+K focus
+  // ⌘K / Ctrl+K toggle
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        inputRef.current?.focus();
-        setOpen(true);
+        if (open) close();
+        else openModal();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [open, close, openModal]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
-      setQ('');
-      setHits([]);
-      if (open) {
-        close();
-        return;
-      }
-      inputRef.current?.blur();
+      close();
       return;
-    }
-    if (!open && (e.key === 'ArrowDown' || e.key === 'Enter') && q.trim()) {
-      setOpen(true);
     }
     if (!flat.length) return;
     if (e.key === 'ArrowDown') {
@@ -316,46 +461,60 @@ export function GlobalSearch() {
     }
   };
 
-  const showMenu = open && q.trim().length > 0;
   const emptyKind = searchEmptyState({
     loading,
     searchError,
-    hitCount: hits.length,
+    hitCount: displayedSource.length,
     query: q,
     completedQuery: lastCompletedQ.current,
   });
   let flatIndex = -1;
 
-  return (
-    <div className="shell-search" ref={rootRef}>
-      <div className="shell-search__field">
-        <input
-          ref={inputRef}
-          id={inputId}
-          name="global-search"
-          type="search"
-          className="shell-search__input input"
-          placeholder={t('common.searchGlobal')}
-          value={q}
-          onChange={(e) => onChange(e.target.value)}
-          onFocus={() => setOpen(true)}
-          onKeyDown={onKeyDown}
-          aria-label={t('common.searchGlobal')}
-          aria-expanded={showMenu}
-          aria-controls={showMenu ? `${inputId}-menu` : undefined}
-          aria-autocomplete="list"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        <kbd className="shell-search__kbd" aria-hidden>
-          ⌘K
-        </kbd>
-      </div>
+  const modalTree = open ? (
+    <div
+      className="cmdk-backdrop"
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div
+        className="cmdk-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('nav.cmdPaletteTitle')}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="cmdk-input-row">
+          <FeatureIcon name="search" size={18} />
+          <input
+            ref={inputRef}
+            id={inputId}
+            name="global-search"
+            type="text"
+            className="cmdk-input"
+            placeholder={t('common.searchGlobal')}
+            value={q}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            aria-label={t('common.searchGlobal')}
+            aria-autocomplete="list"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={close}
+            aria-label={t('common.close')}
+          >
+            Esc
+          </button>
+        </div>
 
-      {showMenu ? (
         <div
           id={`${inputId}-menu`}
-          className="shell-search__menu"
+          className="cmdk-body"
           role="listbox"
           aria-label={t('search.results', { defaultValue: 'Search results' })}
         >
@@ -370,7 +529,7 @@ export function GlobalSearch() {
           ) : null}
           {groups.map((g) => (
             <div key={g.kind} className="shell-search__group">
-              <div className="shell-search__group-label">{kindLabel(g.kind, t)}</div>
+              <div className="cmdk-group-title">{kindLabel(g.kind, t)}</div>
               <ul className="shell-search__list">
                 {g.items.map((h) => {
                   flatIndex += 1;
@@ -382,14 +541,19 @@ export function GlobalSearch() {
                         type="button"
                         role="option"
                         aria-selected={isActive}
-                        className={`shell-search__item${isActive ? ' is-active' : ''}`}
+                        className={`cmdk-item${isActive ? ' is-active' : ''}`}
                         onMouseEnter={() => setActive(idx)}
                         onClick={() => go(h)}
                       >
-                        <span className="shell-search__item-title">{h.title}</span>
-                        {h.subtitle ? (
-                          <span className="shell-search__item-sub muted">{h.subtitle}</span>
-                        ) : null}
+                        <span className="cmdk-item__icon" aria-hidden>
+                          <FeatureIcon name={iconForHit(h)} size={16} />
+                        </span>
+                        <span className="cmdk-item__meta">
+                          <span className="cmdk-item__title">{h.title}</span>
+                          {h.subtitle ? (
+                            <span className="cmdk-item__sub">{h.subtitle}</span>
+                          ) : null}
+                        </span>
                       </button>
                     </li>
                   );
@@ -398,7 +562,34 @@ export function GlobalSearch() {
             </div>
           ))}
         </div>
-      ) : null}
+
+        <div className="cmdk-footer">
+          <span>{t('nav.cmdNavHint')}</span>
+          <span>YSK Server</span>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <div className="shell-search">
+      <button
+        type="button"
+        className="shell-search-trigger"
+        onClick={openModal}
+        aria-label={t('common.searchGlobal')}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      >
+        <FeatureIcon name="search" size={15} />
+        <span className="shell-search-trigger__text">{t('common.searchGlobal')}</span>
+        <kbd className="shell-search-trigger__kbd" aria-hidden>
+          {shortcutLabel}
+        </kbd>
+      </button>
+      {modalTree && typeof document !== 'undefined'
+        ? createPortal(modalTree, document.body)
+        : modalTree}
     </div>
   );
 }

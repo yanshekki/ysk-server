@@ -129,5 +129,49 @@
   "notifSearch": "検索アラート",
   "notifAll": "すべて",
   "notifDismiss": "隠れる",
-  "goFix": "修理"
+  "goFix": "修理",
+  "auditEmpty": "No audit events recorded yet",
+  "cpuLoad": "CPU Load",
+  "diskUsage": "Disk Usage",
+  "memUsage": "Memory Usage",
+  "liveTrend": "Live telemetry trend",
+  "onboardingTitle": "Host Go-Live Checklist",
+  "onboardingProgress": "{{done}} / {{total}} completed",
+  "step2fa": "Enable Admin 2FA or Passkey",
+  "stepPanelTls": "Bind trusted HTTPS certificate for panel",
+  "stepExecute": "Host execution permission active",
+  "stepProject": "Create your first site or project",
+  "applyKind": {
+    "dns_zone": "DNS Zone",
+    "nginx_site": "Nginx Site",
+    "certificate": "SSL Certificate",
+    "mysql_db": "MySQL Database",
+    "mysql_user": "MySQL User",
+    "postgres_db": "PostgreSQL Database",
+    "postgres_user": "PostgreSQL User",
+    "redis": "Redis Instance",
+    "ftp": "FTPS Account",
+    "email_domain": "Mail Domain",
+    "project": "Project",
+    "firewall_rule": "Firewall Rule",
+    "cron_job": "Cron Job"
+  },
+  "applyIssue": {
+    "failed": "Apply failed",
+    "blocked": "Blocked (awaiting permission)",
+    "written": "Written to config (not yet applied)",
+    "pending_execute": "Pending host execution",
+    "draft": "Draft only",
+    "issued": "Issued (awaiting bind)"
+  },
+  "notifSource": {
+    "apply-audit": "Apply Audit",
+    "host": "Host Monitor",
+    "ssl": "SSL Certificate",
+    "security": "Security",
+    "backup": "Backup",
+    "updates": "Updates",
+    "email": "Mail",
+    "validators": "Validators"
+  }
 }

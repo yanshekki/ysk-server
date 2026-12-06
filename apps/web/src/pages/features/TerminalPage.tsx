@@ -703,6 +703,64 @@ export function TerminalPage() {
               </span>
             </div>
             <div ref={hostRef} className="term-frame__xterm" />
+            {conn === 'connected' ? (
+              <div className="term-touchbar" role="toolbar" aria-label="Terminal shortcuts">
+                {[
+                  { label: 'Esc', seq: '\x1b' },
+                  { label: 'Tab', seq: '\t' },
+                  { label: 'Ctrl+C', seq: '\x03' },
+                  { label: 'Ctrl+D', seq: '\x04' },
+                  { label: 'Ctrl+L', seq: '\x0c' },
+                  { label: '↑', seq: '\x1b[A' },
+                  { label: '↓', seq: '\x1b[B' },
+                  { label: '←', seq: '\x1b[D' },
+                  { label: '→', seq: '\x1b[C' },
+                ].map((k) => (
+                  <button
+                    key={k.label}
+                    type="button"
+                    className="term-touchbar__key"
+                    onClick={() => {
+                      const ws = wsRef.current;
+                      if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(k.seq);
+                      }
+                      termRef.current?.focus();
+                    }}
+                  >
+                    {k.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="term-touchbar__key"
+                  title={t('common.termZoomOut')}
+                  aria-label={t('common.termZoomOut')}
+                  onClick={() => {
+                    const term = termRef.current;
+                    if (!term) return;
+                    term.options.fontSize = Math.max(10, (term.options.fontSize ?? 13) - 1);
+                    fitRef.current?.fit();
+                  }}
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  className="term-touchbar__key"
+                  title={t('common.termZoomIn')}
+                  aria-label={t('common.termZoomIn')}
+                  onClick={() => {
+                    const term = termRef.current;
+                    if (!term) return;
+                    term.options.fontSize = Math.min(22, (term.options.fontSize ?? 13) + 1);
+                    fitRef.current?.fit();
+                  }}
+                >
+                  A+
+                </button>
+              </div>
+            ) : null}
             {conn === 'idle' ? (
               <div className="term-frame__placeholder">{t('terminal.placeholder')}</div>
             ) : null}

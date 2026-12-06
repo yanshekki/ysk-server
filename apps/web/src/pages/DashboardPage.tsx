@@ -28,6 +28,8 @@ import {
   FormHint,
   CheckboxField,
   SegRadio,
+  Sparkline,
+  MetricRing,
   buttonClassName } from '../shared/components/ui';
 import { FEATURE_SECTIONS } from '../shared/nav/features';
 import {
@@ -188,6 +190,15 @@ export function DashboardPage() {
   >([]);
   const [redisInsecure, setRedisInsecure] = useState(false);
   const [publicNo2fa, setPublicNo2fa] = useState(false);
+  const [has2fa, setHas2fa] = useState(true);
+  const [hasPanelDomainTls, setHasPanelDomainTls] = useState(true);
+  const [hideOnboarding, setHideOnboarding] = useState(() => {
+    try {
+      return localStorage.getItem('ysk.onboarding.dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [wizName, setWizName] = useState('');
   const [wizDomain, setWizDomain] = useState('');
   const [wizRuntime, setWizRuntime] = useState<
@@ -220,10 +231,24 @@ export function DashboardPage() {
     void Promise.all([
       api.totpStatus().catch(() => ({ enabled: true })),
       systemApi.panelTlsStatus().catch(() => null),
-    ]).then(([totp, tls]) => {
-      const bind = String((tls as { listenHost?: string } | null)?.listenHost ?? '');
+      systemApi.hostOverview().catch(() => null),
+    ]).then(([totp, tls, hostOv]) => {
+      const twoFaOn = Boolean((totp as { enabled?: boolean }).enabled);
+      setHas2fa(twoFaOn);
+      const tlsObj = tls as { listenHost?: string; domain?: string; certPath?: string } | null;
+      const bind = String(tlsObj?.listenHost ?? '');
       const allIf = bind === '0.0.0.0' || bind === '::' || bind === '*' || bind === '[::]';
-      setPublicNo2fa(allIf && !(totp as { enabled?: boolean }).enabled);
+      setPublicNo2fa(allIf && !twoFaOn);
+      setHasPanelDomainTls(
+        Boolean(tlsObj?.domain || (tlsObj?.certPath && tlsObj.certPath.includes('letsencrypt'))),
+      );
+      const addrs = (hostOv as { network?: { ipv4?: string[]; ipv6?: string[] } } | null)?.network;
+      if (addrs?.ipv4?.[0]) {
+        setWizServerIp((prev) => prev || String(addrs.ipv4![0]));
+      }
+      if (addrs?.ipv6?.[0] && !String(addrs.ipv6[0]).startsWith('fe80:')) {
+        setWizServerIpv6((prev) => prev || String(addrs.ipv6![0]));
+      }
     });
     void api
       .requestRaw<{
@@ -532,6 +557,177 @@ export function DashboardPage() {
       >
         {tab === 'overview' ? (
           <div className="tab-panel">
+            {(() => {
+              const hist = Array.isArray((metrics as { history?: unknown[] } | null)?.history)
+                ? ((metrics as {
+                    history: Array<{ cpuLoadPct: number; memUsedPct: number; diskUsedPct?: number }>;
+                  }).history)
+                : [];
+              const cpuCount = Math.max(1, Number(metrics?.cpuCount ?? 1));
+              const load1 = Array.isArray(metrics?.loadavg) ? Number(metrics!.loadavg[0] ?? 0) : 0;
+              const cpuPct = Math.min(100, Math.round((load1 / cpuCount) * 100));
+              const memPctTop =
+                metrics?.memory && typeof metrics.memory === 'object'
+                  ? Math.round(((metrics.memory as { usedRatio: number }).usedRatio || 0) * 100)
+                  : 0;
+              const diskPctTop =
+                metrics?.disk && typeof metrics.disk === 'object'
+                  ? Math.round(((metrics.disk as { usedRatio: number }).usedRatio || 0) * 100)
+                  : 0;
+              const readyPct = readiness?.score?.total
+                ? Math.round((readiness.score.ready / readiness.score.total) * 100)
+                : 100;
+
+              const cpuSeries =
+                hist.length >= 2 ? hist.map((p) => p.cpuLoadPct) : [cpuPct, cpuPct];
+              const memSeries =
+                hist.length >= 2 ? hist.map((p) => p.memUsedPct) : [memPctTop, memPctTop];
+
+              const onboardingItems = [
+                { id: '2fa', done: has2fa, label: t('dashboard.step2fa'), to: '/security' },
+                {
+                  id: 'tls',
+                  done: hasPanelDomainTls,
+                  label: t('dashboard.stepPanelTls'),
+                  to: '/system',
+                },
+                {
+                  id: 'exec',
+                  done: executeEnabled === true,
+                  label: t('dashboard.stepExecute'),
+                  to: '/system/readiness',
+                },
+                {
+                  id: 'proj',
+                  done: projects.length > 0,
+                  label: t('dashboard.stepProject'),
+                  to: '/projects',
+                },
+              ];
+              const doneSteps = onboardingItems.filter((s) => s.done).length;
+
+              return (
+                <>
+                  {!hideOnboarding && !loading && doneSteps < onboardingItems.length ? (
+                    <section className="onboarding-card" aria-label={t('dashboard.onboardingTitle')}>
+                      <div className="onboarding-card__head">
+                        <div>
+                          <strong>{t('dashboard.onboardingTitle')}</strong>
+                          <span className="muted u-text-sm">
+                            {' · '}
+                            {t('dashboard.onboardingProgress', {
+                              done: doneSteps,
+                              total: onboardingItems.length,
+                            })}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className={buttonClassName({ variant: 'ghost', size: 'sm' })}
+                          onClick={() => {
+                            setHideOnboarding(true);
+                            try {
+                              localStorage.setItem('ysk.onboarding.dismissed', '1');
+                            } catch {
+                              /* ignore */
+                            }
+                          }}
+                        >
+                          {t('common.dismiss')}
+                        </button>
+                      </div>
+                      <div className="onboarding-steps">
+                        {onboardingItems.map((stItem) => (
+                          <Link
+                            key={stItem.id}
+                            to={stItem.to}
+                            className={`onboarding-step${stItem.done ? ' is-done' : ''}`}
+                          >
+                            <span className="onboarding-step__check" aria-hidden>
+                              {stItem.done ? '✓' : '○'}
+                            </span>
+                            <span>{stItem.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  <div className="telemetry-strip">
+                    <div className="telemetry-card">
+                      <div className="telemetry-card__top">
+                        <div>
+                          <div className="telemetry-card__label">{t('dashboard.cpuLoad')}</div>
+                          <div className="telemetry-card__value">{cpuPct}%</div>
+                        </div>
+                        <span className="telemetry-card__sub">{cpuCount} CPU</span>
+                      </div>
+                      <Sparkline
+                        values={cpuSeries}
+                        tone={cpuPct >= 85 ? 'danger' : cpuPct >= 65 ? 'warn' : 'blue'}
+                        ariaLabel={t('dashboard.cpuLoad')}
+                      />
+                    </div>
+
+                    <div className="telemetry-card">
+                      <div className="telemetry-card__top">
+                        <div>
+                          <div className="telemetry-card__label">{t('dashboard.memUsage')}</div>
+                          <div className="telemetry-card__value">{memPctTop}%</div>
+                        </div>
+                        <span className="telemetry-card__sub">{t('dashboard.liveTrend')}</span>
+                      </div>
+                      <Sparkline
+                        values={memSeries}
+                        tone={memPctTop >= 90 ? 'danger' : memPctTop >= 75 ? 'warn' : 'ok'}
+                        ariaLabel={t('dashboard.memUsage')}
+                      />
+                    </div>
+
+                    <div className="telemetry-card">
+                      <div className="telemetry-card__top">
+                        <div>
+                          <div className="telemetry-card__label">{t('dashboard.diskUsage')}</div>
+                          <div className="telemetry-card__value">
+                            {metrics?.disk ? `${diskPctTop}%` : '—'}
+                          </div>
+                        </div>
+                        <MetricRing
+                          percent={diskPctTop}
+                          tone={diskPctTop >= 90 ? 'danger' : diskPctTop >= 75 ? 'warn' : 'blue'}
+                        />
+                      </div>
+                      <span className="telemetry-card__sub">
+                        {String((metrics?.disk as { path?: string } | undefined)?.path ?? '/')}
+                      </span>
+                    </div>
+
+                    <div className="telemetry-card">
+                      <div className="telemetry-card__top">
+                        <div>
+                          <div className="telemetry-card__label">
+                            {t('nav.readiness')}
+                          </div>
+                          <div className="telemetry-card__value">
+                            {readiness?.score
+                              ? `${readiness.score.ready}/${readiness.score.total}`
+                              : '—'}
+                          </div>
+                        </div>
+                        <MetricRing
+                          percent={readyPct}
+                          tone={readyPct >= 95 ? 'ok' : readyPct >= 75 ? 'warn' : 'danger'}
+                        />
+                      </div>
+                      <Link to="/system/readiness" className="telemetry-card__sub">
+                        {t('dashboard.readinessLink')}
+                      </Link>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
+
             {svcMatrix.length > 0 ? (
               <Card>
                 <CardSection title={t('dashboard.serviceHealth')} description={t('dashboard.serviceHealthDesc')}>
@@ -709,14 +905,20 @@ export function DashboardPage() {
                           <Badge
                             tone={f.severity === 'bad' ? 'danger' : 'warn'}
                           >
-                            {t(`dashboard.sev.${f.severity}`) === `dashboard.sev.${f.severity}`
-                              ? f.severity
-                              : t(`dashboard.sev.${f.severity}`)}
+                            {t(`dashboard.sev.${f.severity}`, { defaultValue: f.severity })}
                           </Badge>{' '}
-                          <span className="muted u-text-sm">{f.kind}</span>{' '}
+                          <span className="muted u-text-sm">
+                            {t(`dashboard.applyKind.${f.kind}`, { defaultValue: f.kind })}
+                          </span>{' '}
                           <strong>{f.name}</strong>
                           {f.issue ? (
-                            <span className="muted"> — {f.issue}</span>
+                            <span className="muted">
+                              {' — '}
+                              {t(
+                                `dashboard.applyIssue.${f.issue.replace(/^apply_status=/, '')}`,
+                                { defaultValue: f.issue },
+                              )}
+                            </span>
                           ) : null}
                           {f.href ? (
                             <>
@@ -763,7 +965,11 @@ export function DashboardPage() {
                     <header className="dash-kpi__head">
                       <span className="dash-kpi__label">{t('dashboard.health')}</span>
                       <Badge tone={healthOk ? 'ok' : health ? 'warn' : 'neutral'}>
-                        {health?.status ?? '—'}
+                        {healthOk
+                          ? t('common.ok')
+                          : health?.status
+                            ? t(`common.${health.status}`, { defaultValue: String(health.status) })
+                            : '—'}
                       </Badge>
                     </header>
                     <div className="dash-kpi__body">
@@ -778,7 +984,15 @@ export function DashboardPage() {
                       <dl className="dash-kpi__facts">
                         <div>
                           <dt>{t('dashboard.protection')}</dt>
-                          <dd>{health?.protectionMode ?? '—'}</dd>
+                          <dd>
+                            {health?.protectionMode
+                              ? t(`dashboard.mode.${health.protectionMode}`, {
+                                  defaultValue: t(`common.${health.protectionMode}`, {
+                                    defaultValue: health.protectionMode,
+                                  }),
+                                })
+                              : '—'}
+                          </dd>
                         </div>
                         <div>
                           <dt>{t('dashboard.sysChange')}</dt>
@@ -922,7 +1136,7 @@ export function DashboardPage() {
                       ) : audit.length === 0 ? (
                         <div className="dash-kpi__empty">
                           <p className="dash-kpi__meta">
-                            {t('dashboard.needLogin')}
+                            {t('dashboard.auditEmpty')}
                           </p>
                         </div>
                       ) : (
@@ -1269,7 +1483,8 @@ export function DashboardPage() {
                   key: 'source',
                   header: t('dashboard.colSource'),
                   nowrap: true,
-                  render: (n) => n.source,
+                  render: (n) =>
+                    t(`dashboard.notifSource.${n.source}`, { defaultValue: n.source }),
                 },
               ]}
               rows={visibleNotifs}
@@ -1313,9 +1528,22 @@ export function DashboardPage() {
                   <ul className="list-plain list-spaced">
                     {applyAudit.findings.map((f, i) => (
                       <li key={`${f.kind}-${f.name}-${i}`}>
-                        <Badge tone={f.severity === 'bad' ? 'danger' : 'warn'}>{f.severity}</Badge>{' '}
-                        <span className="muted u-text-sm">{f.kind}</span> <strong>{f.name}</strong>
-                        {f.issue ? <span className="muted"> — {f.issue}</span> : null}
+                        <Badge tone={f.severity === 'bad' ? 'danger' : 'warn'}>
+                          {t(`dashboard.sev.${f.severity}`, { defaultValue: f.severity })}
+                        </Badge>{' '}
+                        <span className="muted u-text-sm">
+                          {t(`dashboard.applyKind.${f.kind}`, { defaultValue: f.kind })}
+                        </span>{' '}
+                        <strong>{f.name}</strong>
+                        {f.issue ? (
+                          <span className="muted">
+                            {' — '}
+                            {t(
+                              `dashboard.applyIssue.${f.issue.replace(/^apply_status=/, '')}`,
+                              { defaultValue: f.issue },
+                            )}
+                          </span>
+                        ) : null}
                         {f.href ? (
                           <>
                             {' '}

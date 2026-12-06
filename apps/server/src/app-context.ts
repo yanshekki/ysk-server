@@ -316,6 +316,19 @@ export function createAppContext(versionOrOpts: string | CreateAppContextOptions
   // P7: periodic protection probe (5 min) + daily inventory snapshot
   if (process.env.YSK_DISABLE_SCHEDULER !== '1') {
     scheduler.every(
+      'metrics-history',
+      30_000,
+      async () => {
+        try {
+          const { collectMetrics, recordMetricsSample } = await import('ysk-server-core');
+          recordMetricsSample(collectMetrics());
+        } catch {
+          /* ignore */
+        }
+      },
+      { runImmediately: true },
+    );
+    scheduler.every(
       'protection-probe',
       5 * 60_000,
       async () => {

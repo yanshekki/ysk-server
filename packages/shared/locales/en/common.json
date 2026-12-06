@@ -133,5 +133,14 @@
   "done": "Done",
   "next": "Next",
   "previous": "Previous",
-  "redirectedTo": "Opened {{to}} (was {{from}})"
+  "redirectedTo": "Opened {{to}} (was {{from}})",
+  "saveAndApply": "Save & Apply",
+  "createAndApply": "Create & Apply",
+  "issueSslNow": "Issue Let's Encrypt SSL",
+  "publishNginxNow": "Save & Publish to Nginx",
+  "daysRemaining": "{{days}}d left",
+  "expiredAgo": "Expired",
+  "termZoomOut": "Smaller font",
+  "termZoomIn": "Larger font",
+  "drawerClose": "Close panel"
 }

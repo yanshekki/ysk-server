@@ -12,12 +12,13 @@ import {
   copyFileSync,
   statSync,
   unlinkSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { userInfo } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { ErrorCodes, YskError, tl} from 'ysk-server-shared';
 import type { HostExecutor } from '../host/executor.js';
 import type { YskDatabase } from '../db/database.js';
+import { encryptPrivateKey, decryptPrivateKey, resolveMasterKey } from '../security/ssh-identity/crypto.js';
 import { planCronJob } from './extras.js';
 import { publicFilesRoot } from '../files/manager.js';
 import {
@@ -316,22 +317,35 @@ export async function backupProject(input: {
   } catch {
     /* ignore */
   }
-  // retention: keep last 10
+  // retention: keep last 10 (plus matching sidecars)
   const files = readdirSync(destDir)
     .filter((f) => f.endsWith('.tar.gz'))
     .sort()
     .reverse();
   for (const old of files.slice(10)) {
-    try {
-      unlinkSync(join(destDir, old));
-    } catch {
-      /* ignore */
+    const base = old.replace(/\.tar\.gz$/, '');
+    for (const ext of ['.tar.gz', '.sql', '.env.enc']) {
+      try {
+        const p = join(destDir, `${base}${ext}`);
+        if (existsSync(p)) unlinkSync(p);
+      } catch {
+        /* ignore */
+      }
     }
   }
   const notes = [
     tl('notes.auto.t0330', { v0: archivePath }),
     tl('notes.auto.n0556'),
   ];
+  const envSidecar = maybeSaveEncryptedEnvSidecar({
+    dataDir: input.dataDir,
+    projectId: input.projectId,
+    homeDir: input.homeDir,
+    destDir,
+    stamp,
+  });
+  notes.push(...envSidecar.notes);
+
   let includesDatabase = false;
   const sidecar = await maybeDumpSqlSidecar({
     host: input.host,
@@ -343,7 +357,7 @@ export async function backupProject(input: {
   notes.push(...sidecar.notes);
   includesDatabase = sidecar.ok;
   if (!includesDatabase) {
-    notes.push('Home tar only — no SQL dump. .env / .db.env excluded.');
+    notes.push('Home tar only — no SQL dump.');
   }
 
   return {
@@ -353,6 +367,110 @@ export async function backupProject(input: {
     includesDatabase,
     notes,
     commandResults: [{ argv: ['tar', '-czf', archivePath], exitCode: 0, stderr: '' }] };
+}
+
+const ENV_SIDECAR_CANDIDATES = ['.env', '.db.env', 'app/.env', 'app/.db.env'] as const;
+
+function maybeSaveEncryptedEnvSidecar(input: {
+  dataDir: string;
+  projectId: string;
+  homeDir: string;
+  destDir: string;
+  stamp: string;
+}): { saved: boolean; notes: string[] } {
+  const collected: Record<string, string> = {};
+  for (const rel of ENV_SIDECAR_CANDIDATES) {
+    const abs = join(input.homeDir, rel);
+    if (existsSync(abs)) {
+      try {
+        collected[rel] = readFileSync(abs, 'utf8');
+      } catch {
+        /* ignore unreadable */
+      }
+    }
+  }
+  if (Object.keys(collected).length === 0) return { saved: false, notes: [] };
+  try {
+    const { key } = resolveMasterKey(input.dataDir);
+    const payload = JSON.stringify(collected);
+    const blob = 'yskenc:v1:' + encryptPrivateKey(key, `backup-env:${input.projectId}`, payload);
+    const outPath = join(input.destDir, `backup-${input.stamp}.env.enc`);
+    writeFileSync(outPath, blob, { encoding: 'utf8', mode: 0o600 });
+    return { saved: true, notes: [`Encrypted env sidecar saved (${Object.keys(collected).length} file(s)).`] };
+  } catch {
+    return { saved: false, notes: [] };
+  }
+}
+
+function maybeRestoreEncryptedEnvSidecar(input: {
+  dataDir: string;
+  projectId: string;
+  archivePath: string;
+  homeDir: string;
+}): string[] {
+  const encPath = input.archivePath.replace(/\.tar\.gz$/, '.env.enc');
+  if (!existsSync(encPath)) return [];
+  try {
+    const stored = readFileSync(encPath, 'utf8').trim();
+    if (!stored.startsWith('yskenc:v1:')) return [];
+    const { key } = resolveMasterKey(input.dataDir);
+    const json = decryptPrivateKey(key, `backup-env:${input.projectId}`, stored.slice('yskenc:v1:'.length));
+    const files = JSON.parse(json) as Record<string, string>;
+    let count = 0;
+    for (const rel of ENV_SIDECAR_CANDIDATES) {
+      if (typeof files[rel] !== 'string') continue;
+      const abs = join(input.homeDir, rel);
+      mkdirSync(dirname(abs), { recursive: true });
+      writeFileSync(abs, files[rel], { encoding: 'utf8', mode: 0o600 });
+      count++;
+    }
+    return count > 0 ? [`Restored ${count} encrypted env file(s).`] : [];
+  } catch {
+    return ['Encrypted env sidecar could not be decrypted with current master key.'];
+  }
+}
+
+async function maybeRestoreSqlSidecar(input: {
+  host: HostExecutor;
+  archivePath: string;
+  homeDir: string;
+}): Promise<{ ok: boolean; attempted: boolean; notes: string[] }> {
+  const sqlPath = input.archivePath.replace(/\.tar\.gz$/, '.sql');
+  if (!existsSync(sqlPath)) return { ok: true, attempted: false, notes: [] };
+  const candidates = [join(input.homeDir, '.db.env'), join(input.homeDir, 'app', '.db.env')];
+  let envPath = '';
+  for (const p of candidates) {
+    if (existsSync(p)) {
+      envPath = p;
+      break;
+    }
+  }
+  if (!envPath) {
+    return {
+      ok: true,
+      attempted: false,
+      notes: [`SQL dump found (${sqlPath}) — skipped auto-import because .db.env is absent.`],
+    };
+  }
+  let parsed: ReturnType<typeof parseDbEnvFile>;
+  try {
+    parsed = parseDbEnvFile(readFileSync(envPath, 'utf8'));
+  } catch {
+    return { ok: false, attempted: true, notes: [tl('notes.backup.dbEnvUnreadable')] };
+  }
+  if (!parsed.dbName) {
+    return { ok: false, attempted: true, notes: [tl('notes.backup.dbEnvNoName')] };
+  }
+  const { importSqlDatabase } = await import('./db-dump.js');
+  const imp = await importSqlDatabase({
+    host: input.host,
+    engine: parsed.engine,
+    dbName: parsed.dbName,
+    sqlPath,
+    username: parsed.username,
+    password: parsed.password,
+  });
+  return { ok: imp.ok, attempted: true, notes: imp.notes };
 }
 
 export function parseDbEnvFile(text: string): {
@@ -524,9 +642,27 @@ export async function restoreProjectBackup(input: {
         ] };
     }
   }
-  const notes = [tl('notes.auto.t0336', { v0: (safeName) }), ...(await chownAfterRestore(input))];
+  const envNotes = maybeRestoreEncryptedEnvSidecar({
+    dataDir: input.dataDir,
+    projectId: input.projectId,
+    archivePath,
+    homeDir: input.homeDir,
+  });
+  const sqlRestore = await maybeRestoreSqlSidecar({
+    host: input.host,
+    archivePath,
+    homeDir: input.homeDir,
+  });
+  const chownNotes = await chownAfterRestore(input);
+  const notes = [
+    tl('notes.auto.t0336', { v0: (safeName) }),
+    ...envNotes,
+    ...sqlRestore.notes,
+    ...chownNotes,
+  ];
   return {
-    ok: true,
+    ok: sqlRestore.ok,
+    includesDatabase: sqlRestore.attempted && sqlRestore.ok,
     archivePath,
     notes,
     commandResults: [{ argv: ['tar', '-xzf', archivePath], exitCode: 0, stderr: '' }] };

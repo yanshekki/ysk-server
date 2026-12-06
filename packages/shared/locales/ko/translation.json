@@ -2265,7 +2265,16 @@
     "done": "완료",
     "next": "다음",
     "previous": "이전",
-    "redirectedTo": "{{to}}(으)로 이동했습니다(원래 {{from}})"
+    "redirectedTo": "{{to}}(으)로 이동했습니다(원래 {{from}})",
+    "saveAndApply": "Save & Apply",
+    "createAndApply": "Create & Apply",
+    "issueSslNow": "Issue Let's Encrypt SSL",
+    "publishNginxNow": "Save & Publish to Nginx",
+    "daysRemaining": "{{days}}d left",
+    "expiredAgo": "Expired",
+    "termZoomOut": "Smaller font",
+    "termZoomIn": "Larger font",
+    "drawerClose": "Close panel"
   },
   "cron": {
     "presetCdTrue": "CD 앱 + true(테스트)",
@@ -2597,7 +2606,51 @@
     "notifSearch": "알림 검색",
     "notifAll": "전체",
     "notifDismiss": "숨다",
-    "goFix": "고치다"
+    "goFix": "고치다",
+    "auditEmpty": "No audit events recorded yet",
+    "cpuLoad": "CPU Load",
+    "diskUsage": "Disk Usage",
+    "memUsage": "Memory Usage",
+    "liveTrend": "Live telemetry trend",
+    "onboardingTitle": "Host Go-Live Checklist",
+    "onboardingProgress": "{{done}} / {{total}} completed",
+    "step2fa": "Enable Admin 2FA or Passkey",
+    "stepPanelTls": "Bind trusted HTTPS certificate for panel",
+    "stepExecute": "Host execution permission active",
+    "stepProject": "Create your first site or project",
+    "applyKind": {
+      "dns_zone": "DNS Zone",
+      "nginx_site": "Nginx Site",
+      "certificate": "SSL Certificate",
+      "mysql_db": "MySQL Database",
+      "mysql_user": "MySQL User",
+      "postgres_db": "PostgreSQL Database",
+      "postgres_user": "PostgreSQL User",
+      "redis": "Redis Instance",
+      "ftp": "FTPS Account",
+      "email_domain": "Mail Domain",
+      "project": "Project",
+      "firewall_rule": "Firewall Rule",
+      "cron_job": "Cron Job"
+    },
+    "applyIssue": {
+      "failed": "Apply failed",
+      "blocked": "Blocked (awaiting permission)",
+      "written": "Written to config (not yet applied)",
+      "pending_execute": "Pending host execution",
+      "draft": "Draft only",
+      "issued": "Issued (awaiting bind)"
+    },
+    "notifSource": {
+      "apply-audit": "Apply Audit",
+      "host": "Host Monitor",
+      "ssl": "SSL Certificate",
+      "security": "Security",
+      "backup": "Backup",
+      "updates": "Updates",
+      "email": "Mail",
+      "validators": "Validators"
+    }
   },
   "dataTable": {
     "empty": "데이터 없음",
@@ -5294,7 +5347,11 @@
     "newPasswordAgain": "새 비밀번호 확인",
     "changePassword": "비밀번호 변경",
     "passwordMismatch": "비밀번호가 일치하지 않습니다",
-    "passwordChanged": "비밀번호가 업데이트되었습니다"
+    "passwordChanged": "비밀번호가 업데이트되었습니다",
+    "passkeySubmit": "Sign in with Passkey",
+    "passkeyDivider": "or sign in without password",
+    "passkeyFailed": "Passkey verification failed or was cancelled",
+    "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
   },
   "logs": {
     "catSystem": "시스템 파일",
@@ -5847,7 +5904,26 @@
     "noAccessDesc": "현재 역할로는 이 페이지를 열 수 없습니다. 필요하면 관리자에게 요청하세요.",
     "backToDashboard": "대시보드로 돌아가기",
     "validators": "검증자 (Beta)",
-    "docker": "도커"
+    "docker": "도커",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "themeToggle": "Switch theme",
+    "filterInstalled": "Core & Installed",
+    "filterAll": "All ({{count}})",
+    "extensionsGroup": "Extensions & Uninstalled ({{count}})",
+    "serviceSettings": "Service settings",
+    "mainAria": "Main navigation",
+    "cmdPaletteTitle": "Command & Search",
+    "cmdQuickActions": "Quick Actions",
+    "cmdRecent": "Recent Pages",
+    "cmdPinned": "Pinned Resources",
+    "cmdActNewProject": "Create new site / project",
+    "cmdActTerminal": "Open web terminal",
+    "cmdActReadiness": "Run production readiness check",
+    "cmdActProtection": "Open defense & firewall center",
+    "cmdActTheme": "Toggle dark / light theme",
+    "cmdNavHint": "↑↓ Navigate · ↵ Open · Esc Close"
   },
   "network": {
     "title": "네트워크 인터페이스",

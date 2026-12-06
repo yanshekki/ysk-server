@@ -15,5 +15,9 @@
   "newPasswordAgain": "Confirmar nueva contraseña",
   "changePassword": "Cambiar contraseña",
   "passwordMismatch": "Las contraseñas no coinciden",
-  "passwordChanged": "Contraseña actualizada"
+  "passwordChanged": "Contraseña actualizada",
+  "passkeySubmit": "Sign in with Passkey",
+  "passkeyDivider": "or sign in without password",
+  "passkeyFailed": "Passkey verification failed or was cancelled",
+  "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
 }

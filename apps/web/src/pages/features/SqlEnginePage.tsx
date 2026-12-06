@@ -348,10 +348,8 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
             tone: svc?.clientInstalled ? 'ok' : 'danger' },
         ] }}
       actions={<ActionBar className="action-bar--wrap">
-          <Link to={servicePath}>
-            <Button variant="secondary" size="sm">
-              {t('db.serviceSettings')}
-            </Button>
+          <Link to={servicePath} className={buttonClassName({ variant: 'secondary', size: 'sm' })}>
+            {t('db.serviceSettings')}
           </Link>
           <Button
             variant="secondary"
@@ -571,10 +569,8 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
                 )}
               </p>
             ) : running ? (
-              <Link to={servicePath}>
-                <Button variant="secondary" size="md">
-                  {t('db.openServiceConsole')}
-                </Button>
+              <Link to={servicePath} className={buttonClassName({ variant: 'secondary', size: 'md' })}>
+                {t('db.openServiceConsole')}
               </Link>
             ) : null}
           </div>
@@ -756,6 +752,35 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
                     </button>
                     <button
                       type="button"
+                      className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+                      disabled={busy || !installed}
+                      title={
+                        !installed
+                          ? t('db.dumpNeedEngine')
+                          : `${t('db.dumpFirstDb')} (${String(r.name ?? '')})`
+                      }
+                      onClick={() => {
+                        const dbName = String(r.name ?? '');
+                        if (!dbName || !installed) return;
+                        setMsg(null);
+                        setError(null);
+                        void systemApi
+                          .dbDump({
+                            engine: engine === 'mariadb' ? 'mariadb' : 'mysql',
+                            dbName,
+                          })
+                          .then((res) => {
+                            const notes = (res as { notes?: string[]; ok?: boolean }).notes;
+                            if ((res as { ok?: boolean }).ok) setMsg(notes?.[0] ?? t('db.dumpOk'));
+                            else setError(notes?.[0] ?? t('db.dumpFailed'));
+                          })
+                          .catch((e: Error) => setError(e.message));
+                      }}
+                    >
+                      SQL
+                    </button>
+                    <button
+                      type="button"
                       className={buttonClassName({ variant: 'danger', size: 'sm' })}
                       disabled={busy || !installed}
                       title={
@@ -834,22 +859,39 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
                 rows={users.items}
                 empty={<EmptyState title={t('db.noUsersYet')} />}
                 rowActions={(r: ResourceRow) => (
-                  <button
-                    type="button"
-                    className={buttonClassName({ variant: 'danger', size: 'sm' })}
-                    disabled={busy || !installed}
-                    title={
-                      !installed
-                        ? t('db.installFirst', { engine: title })
-                        : busy
-                          ? t('common.processing')
-                          : t('common.delete')
-                    }
-                    data-confirm={String(r.username ?? r.id)}
-                    onClick={bindSet(setDelUser, r.id)}
-                  >
-                    {t('common.delete')}
-                  </button>
+                  <ActionBar>
+                    <button
+                      type="button"
+                      className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+                      disabled={busy || !installed}
+                      title={
+                        !installed
+                          ? t('db.installFirst', { engine: title })
+                          : busy
+                            ? t('common.processing')
+                            : t('common.apply')
+                      }
+                      onClick={bindVoidCall2(users.apply, r.id, true)}
+                    >
+                      {t('common.apply')}
+                    </button>
+                    <button
+                      type="button"
+                      className={buttonClassName({ variant: 'danger', size: 'sm' })}
+                      disabled={busy || !installed}
+                      title={
+                        !installed
+                          ? t('db.installFirst', { engine: title })
+                          : busy
+                            ? t('common.processing')
+                            : t('common.delete')
+                      }
+                      data-confirm={String(r.username ?? r.id)}
+                      onClick={bindSet(setDelUser, r.id)}
+                    >
+                      {t('common.delete')}
+                    </button>
+                  </ActionBar>
                 )}
               />
             </CardSection>

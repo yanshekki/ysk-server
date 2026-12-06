@@ -15,5 +15,9 @@
   "newPasswordAgain": "নতুন পাসওয়ার্ড নিশ্চিত করুন",
   "changePassword": "পাসওয়ার্ড পরিবর্তন",
   "passwordMismatch": "পাসওয়ার্ড মিলছে না",
-  "passwordChanged": "পাসওয়ার্ড আপডেট হয়েছে"
+  "passwordChanged": "পাসওয়ার্ড আপডেট হয়েছে",
+  "passkeySubmit": "Sign in with Passkey",
+  "passkeyDivider": "or sign in without password",
+  "passkeyFailed": "Passkey verification failed or was cancelled",
+  "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
 }

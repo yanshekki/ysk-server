@@ -450,3 +450,56 @@
   padding: 0.85rem 1rem;
   font-size: 0.85rem;
 }
+
+/* —— Previously missing utility classes referenced in JSX —— */
+.u-block {
+  display: block;
+}
+
+.u-h-10 {
+  height: 2.5rem;
+}
+
+.u-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.u-gap-sm {
+  gap: var(--space-2);
+}
+
+.u-flex-gap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.u-input {
+  height: var(--control-height);
+  padding: 0 var(--control-padding-x);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: var(--bg-white);
+  color: var(--text-main);
+}
+
+@keyframes ysk-skeleton-shimmer {
+  0% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0.55;
+  }
+}
+
+.u-skeleton {
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  animation: ysk-skeleton-shimmer 1.4s ease-in-out infinite;
+}

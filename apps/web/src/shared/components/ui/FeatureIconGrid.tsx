@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { FeatureItem } from '../../nav/features';
 import { Badge, type BadgeTone } from './Badge';
+import { FeatureIcon } from './FeatureIcon';
 
 export type FeatureTileBadge = {
   label: string;
@@ -24,7 +25,7 @@ export function FeatureIconGrid({ items }: FeatureIconGridProps) {
         <Link key={item.to} to={item.to} className="feature-tile">
           <span className="feature-tile__top">
             <span className="feature-tile__icon" aria-hidden>
-              {item.icon}
+              <FeatureIcon name={item.key} size={20} />
             </span>
             {item.badge ? (
               <Badge tone={item.badge.tone ?? 'neutral'} className="feature-tile__badge">

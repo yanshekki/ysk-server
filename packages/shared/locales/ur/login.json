@@ -15,5 +15,9 @@
   "newPasswordAgain": "نیا پاس ورڈ تصدیق کریں",
   "changePassword": "پاس ورڈ تبدیل کریں",
   "passwordMismatch": "پاس ورڈ مماثل نہیں",
-  "passwordChanged": "پاس ورڈ اپ ڈیٹ ہو گیا"
+  "passwordChanged": "پاس ورڈ اپ ڈیٹ ہو گیا",
+  "passkeySubmit": "Sign in with Passkey",
+  "passkeyDivider": "or sign in without password",
+  "passkeyFailed": "Passkey verification failed or was cancelled",
+  "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
 }

@@ -39,7 +39,7 @@
     "features": "功能入口"
   },
   "serviceHealth": "服務健康",
-  "serviceHealthDesc": "系統控制 實時探測",
+  "serviceHealthDesc": "系統控制實時探測",
   "fullServiceMatrix": "完整服務矩陣",
   "readinessCheck": "就緒檢查：",
   "prodOk": "可作生產",
@@ -48,7 +48,7 @@
   "modeScore": "模式 {{mode}} · 分數 {{ready}}/{{total}}",
   "mode": {
     "degraded": "降級",
-    "production_capable": "EXECUTE＋root",
+    "production_capable": "可執行系統變更",
     "blocked": "有阻擋",
     "normal": "正常"
   },
@@ -57,7 +57,7 @@
   "certExpired": "已過期",
   "certDays": "{{days}} 日",
   "securityStrip": "安全與套用狀態",
-  "securityStripDesc": "真實通知 + 套用 誠實審計（已寫入 ≠ 已套用）",
+  "securityStripDesc": "真實通知與套用誠實審計（已寫入 ≠ 已套用）",
   "notifCount": "通知 {{count}}",
   "criticalCount": "· 嚴重 {{count}}",
   "warnCount": "· 警告 {{count}}",
@@ -93,7 +93,7 @@
   "domainOptional": "域名（可留空）",
   "domainHint": "填寫後才可勾選 DNS 與郵件",
   "runtime": "執行環境",
-  "runtimeHint": "決定預設 運行時 版本與部署方式",
+  "runtimeHint": "決定預設執行環境版本與部署方式",
   "runtimeVersion": "執行環境版本",
   "versionHint": "會寫入專案的執行環境版本設定",
   "serverIpv4": "伺服器 IPv4",
@@ -129,5 +129,49 @@
   "notifSearch": "搜尋通知",
   "notifAll": "全部",
   "notifDismiss": "隱藏",
-  "goFix": "前往處理"
+  "goFix": "前往處理",
+  "auditEmpty": "暫無審計紀錄",
+  "cpuLoad": "CPU 負載",
+  "diskUsage": "磁碟用量",
+  "memUsage": "記憶體用量",
+  "liveTrend": "即時指標趨勢",
+  "onboardingTitle": "主機安全上線清單",
+  "onboardingProgress": "已完成 {{done}}／{{total}} 項",
+  "step2fa": "啟用管理員雙重驗證（2FA／Passkey）",
+  "stepPanelTls": "為面板綁定受信任 HTTPS 憑證",
+  "stepExecute": "系統變更執行權限已啟用",
+  "stepProject": "建立首個網站或應用程式專案",
+  "applyKind": {
+    "dns_zone": "DNS 區域",
+    "nginx_site": "Nginx 站點",
+    "certificate": "SSL 憑證",
+    "mysql_db": "MySQL 資料庫",
+    "mysql_user": "MySQL 用戶",
+    "postgres_db": "PostgreSQL 資料庫",
+    "postgres_user": "PostgreSQL 用戶",
+    "redis": "Redis 實例",
+    "ftp": "FTPS 帳戶",
+    "email_domain": "郵件域名",
+    "project": "網站專案",
+    "firewall_rule": "防火牆規則",
+    "cron_job": "排程工作"
+  },
+  "applyIssue": {
+    "failed": "套用失敗",
+    "blocked": "受阻（待系統權限）",
+    "written": "已寫入管理檔（尚未套用）",
+    "pending_execute": "待執行系統套用",
+    "draft": "僅草稿",
+    "issued": "已簽發（待綁定）"
+  },
+  "notifSource": {
+    "apply-audit": "套用審計",
+    "host": "主機監控",
+    "ssl": "SSL 憑證",
+    "security": "帳號與防護",
+    "backup": "備份服務",
+    "updates": "系統更新",
+    "email": "郵件服務",
+    "validators": "驗證者節點"
+  }
 }

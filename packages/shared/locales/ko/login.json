@@ -15,5 +15,9 @@
   "newPasswordAgain": "새 비밀번호 확인",
   "changePassword": "비밀번호 변경",
   "passwordMismatch": "비밀번호가 일치하지 않습니다",
-  "passwordChanged": "비밀번호가 업데이트되었습니다"
+  "passwordChanged": "비밀번호가 업데이트되었습니다",
+  "passkeySubmit": "Sign in with Passkey",
+  "passkeyDivider": "or sign in without password",
+  "passkeyFailed": "Passkey verification failed or was cancelled",
+  "passkeyUnsupported": "Passkey is not supported in this browser or requires HTTPS"
 }

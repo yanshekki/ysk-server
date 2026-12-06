@@ -448,13 +448,20 @@ export function NginxPage() {
               key: 'status',
               header: t('nginx.colStatus'),
               nowrap: true,
-              render: (r) => (
-                <Badge tone={r.confPath || r.apply_status === 'applied' ? 'ok' : 'warn'}>
-                  {t(`applyStatus.${r.apply_status || (r.confPath ? 'written' : 'draft')}`, {
-                    defaultValue: r.apply_status || (r.confPath ? 'written' : 'draft'),
-                  })}
-                </Badge>
-              ),
+              render: (r) => {
+                const st = r.apply_status || (r.confPath ? 'written' : 'draft');
+                const tone =
+                  st === 'applied'
+                    ? 'ok'
+                    : st === 'failed' || st === 'blocked'
+                      ? 'danger'
+                      : 'warn';
+                return (
+                  <Badge tone={tone}>
+                    {t(`applyStatus.${st}`, { defaultValue: st })}
+                  </Badge>
+                );
+              },
             },
           ]}
           rows={sites}

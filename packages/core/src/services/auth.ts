@@ -356,6 +356,61 @@ export class AuthService {
   }
 
   /**
+   * Issue a full panel session after verified WebAuthn Passkey authentication.
+   */
+  loginWithPasskey(
+    userId: string,
+    meta?: { ip?: string; userAgent?: string },
+  ): AuthLoginResponse {
+    const user = this.users.findById(userId);
+    if (!user) {
+      throw yskError(ErrorCodes.UNAUTHORIZED, { httpStatus: 401, messageKey: 'errors.auth.userNotFound' });
+    }
+    if (user.suspended) {
+      throw yskError(ErrorCodes.FORBIDDEN, { httpStatus: 403, messageKey: 'errors.auth.accountSuspended' });
+    }
+    markTotpStepUp(user.id);
+    this.sessions.deleteExpired(new Date().toISOString());
+    const now = Date.now();
+    const token = randomBytes(24).toString('hex');
+    const createdAt = new Date(now).toISOString();
+    const expiresAt = new Date(now + SESSION_ABS_MS).toISOString();
+    this.sessions.insert({
+      token,
+      user_id: user.id,
+      expires_at: expiresAt,
+      created_at: createdAt,
+      last_seen_at: createdAt,
+      ip: meta?.ip,
+      user_agent: meta?.userAgent?.slice(0, 200),
+    });
+    this.audit?.append({
+      actor: user.username,
+      action: 'auth.login.passkey',
+      detail: { ok: true },
+      ok: true,
+    });
+    const mustEnrollTotp = this.userMustEnrollTotp(user);
+    return {
+      token,
+      user: {
+        ...toDto(user),
+        mustChangePassword: Boolean(user.must_change_password) || undefined,
+      },
+      expiresAt,
+      ...(user.must_change_password
+        ? {
+            mustChangePassword: true as const,
+            message: 'Change the default/weak password before treating this host as production.',
+          }
+        : {}),
+      ...(mustEnrollTotp
+        ? { mustEnrollTotp: true as const, message: tl('errors.auth.mustEnrollTotp') }
+        : {}),
+    };
+  }
+
+  /**
    * Begin 2FA enrollment — requires password re-entry or recent step-up.
    */
   beginTotp(

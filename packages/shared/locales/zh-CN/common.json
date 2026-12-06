@@ -133,5 +133,14 @@
   "done": "完成",
   "next": "下一步",
   "previous": "上一步",
-  "redirectedTo": "已转到 {{to}}（原为 {{from}}）"
+  "redirectedTo": "已转到 {{to}}（原为 {{from}}）",
+  "saveAndApply": "保存并应用",
+  "createAndApply": "创建并应用",
+  "issueSslNow": "签发 Let's Encrypt 证书",
+  "publishNginxNow": "保存并发布至 Nginx",
+  "daysRemaining": "剩余 {{days}} 天",
+  "expiredAgo": "已过期",
+  "termZoomOut": "缩小字号",
+  "termZoomIn": "放大字号",
+  "drawerClose": "关闭面板"
 }

@@ -15,5 +15,9 @@
   "newPasswordAgain": "再次输入新密码",
   "changePassword": "更改密码",
   "passwordMismatch": "两次输入的密码不一致",
-  "passwordChanged": "密码已更新"
+  "passwordChanged": "密码已更新",
+  "passkeySubmit": "使用通行密钥 (Passkey) 登录",
+  "passkeyDivider": "或使用无密码验证",
+  "passkeyFailed": "Passkey 验证失败或已取消",
+  "passkeyUnsupported": "当前浏览器或连接不支持 Passkey（需使用 HTTPS）"
 }

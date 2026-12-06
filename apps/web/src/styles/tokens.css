@@ -1,43 +1,48 @@
 /**
- * Central design tokens — ysk.hk brand + spacing scale.
- * ALL visual decisions should reference these variables.
+ * Central design tokens — Design System 2.0 (Light & Precision Dark Mode).
+ * ALL visual decisions reference these variables.
  */
 :root {
+  color-scheme: light;
+
   /* Brand (ysk.hk) */
-  --brand-blue: #3b82f6;
+  --brand-blue: #2563eb;
+  --brand-blue-hover: #1d4ed8;
   --brand-blue-light: #60a5fa;
   --brand-green: #10b981;
   --brand-green-light: #34d399;
-  --brand-gradient: linear-gradient(135deg, #3b82f6 0%, #10b981 100%);
+  --brand-gradient: linear-gradient(135deg, #2563eb 0%, #10b981 100%);
   --brand-gradient-soft: linear-gradient(
     135deg,
-    rgba(59, 130, 246, 0.08) 0%,
+    rgba(37, 99, 235, 0.08) 0%,
     rgba(16, 185, 129, 0.08) 100%
   );
 
-  /* Text */
+  /* Text (WCAG AA >= 4.5:1 calibrated on white & subtle surfaces) */
   --text-main: #0f172a;
-  --text-sub: #64748b;
-  --text-muted: #94a3b8;
+  --text-sub: #475569;
+  --text-muted: #64748b;
 
   /* Surfaces */
-  --bg-page: #fafbfc;
+  --bg-page: #f8fafc;
   --bg-white: #ffffff;
   --bg-subtle: #f1f5f9;
+  --surface-elevated: #ffffff;
+  --surface-sunken: #f1f5f9;
   --border-color: #e2e8f0;
   --border-light: #f1f5f9;
 
   /* Semantic */
-  --danger: #ef4444;
-  --ok: #10b981;
-  --warn: #f59e0b;
+  --danger: #dc2626;
+  --ok: #059669;
+  --warn: #d97706;
 
   /* Elevation */
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 16px 48px rgba(15, 23, 42, 0.1);
-  --shadow-hover: 0 20px 40px rgba(59, 130, 246, 0.12);
+  --shadow-lg: 0 20px 48px rgba(15, 23, 42, 0.14);
+  --shadow-hover: 0 8px 20px rgba(37, 99, 235, 0.18);
 
   /* Radius */
   --radius-sm: 8px;
@@ -46,7 +51,7 @@
   --radius-xl: 24px;
   --radius-full: 9999px;
 
-  /* Spacing scale (4px base — reuse everywhere, never invent one-offs) */
+  /* Spacing scale (4px base — reuse everywhere) */
   --space-0: 0;
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -58,49 +63,88 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
 
-  /* Semantic layout roles (always prefer these over raw scale) */
-  --space-page-y: clamp(1.75rem, 2.5vw, 2.25rem);
-  --space-page-x: clamp(1.5rem, 3vw, 2.75rem);
-  --space-stack: var(--space-6); /* 1.5rem between page blocks */
-  --space-stack-lg: var(--space-8); /* 2rem header → body */
-  --space-card: var(--space-6); /* 1.5rem card padding */
-  --space-card-gap: var(--space-6);
-  --space-section: var(--space-6); /* title → content (was 5; labels need air) */
-  --space-field: var(--space-5); /* form fields */
-  --space-control-gap: var(--space-2); /* label ↔ input */
-  /** Gap between major blocks inside a .card (table → form, header → body) */
-  --space-card-block: var(--space-6);
-  --space-chip-y: 0.35rem;
-  --space-chip-x: 0.7rem;
-  --space-grid: var(--space-5);
-  --space-tile: var(--space-5);
-  --space-tab-panel: var(--space-6);
+  /* Semantic layout roles */
+  --space-page-y: clamp(1.5rem, 2.2vw, 2rem);
+  --space-page-x: clamp(1.5rem, 2.8vw, 2.5rem);
+  --space-stack: var(--space-5);
+  --space-stack-lg: var(--space-6);
+  --space-card: var(--space-5);
+  --space-card-gap: var(--space-5);
+  --space-section: var(--space-5);
+  --space-field: var(--space-4);
+  --space-control-gap: var(--space-2);
+  --space-card-block: var(--space-5);
+  --space-chip-y: 0.3rem;
+  --space-chip-x: 0.65rem;
+  --space-grid: var(--space-4);
+  --space-tile: var(--space-4);
+  --space-tab-panel: var(--space-5);
   --space-modal-pad: var(--space-6);
 
   /* Type */
   --text-xs: 0.75rem;
-  --text-sm: 0.85rem;
-  --text-md: 0.925rem;
-  --text-base: 1rem;
+  --text-sm: 0.84rem;
+  --text-md: 0.915rem;
+  --text-base: 0.975rem;
   --text-lg: 1.05rem;
-  --text-xl: 1.5rem;
+  --text-xl: 1.45rem;
 
-  /* Layout — control plane uses full width beside sidebar (no narrow article column) */
-  --header-height: 64px;
-  --sidebar-width: 260px;
+  /* Layout */
+  --header-height: 60px;
+  --sidebar-width: 256px;
   --container-max: none;
-  --control-height: 2.5rem;
-  --control-padding-x: 0.85rem;
+  --control-height: 2.25rem;
+  --control-padding-x: 0.8rem;
 
-  /* Forms — human-readable layouts (never 3+ auto columns) */
+  /* Forms */
   --form-max: 36rem;
   --form-max-wide: 48rem;
-  --form-field-gap: var(--space-5);
-  --form-label-gap: 0.4rem; /* label ↔ control: slightly more than space-1 */
+  --form-field-gap: var(--space-4);
+  --form-label-gap: 0.38rem;
 
-  --font-sans: system-ui, -apple-system, 'Segoe UI', 'Noto Sans CJK TC', 'Noto Sans TC',
-    sans-serif;
-  --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', 'PingFang HK',
+    'Noto Sans CJK HK', 'Noto Sans CJK TC', 'Noto Sans TC', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Monaco, Consolas,
+    monospace;
+  --transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --brand-blue: #60a5fa;
+  --brand-blue-hover: #3b82f6;
+  --brand-blue-light: #93c5fd;
+  --brand-green: #34d399;
+  --brand-green-light: #6ee7b7;
+  --brand-gradient: linear-gradient(135deg, #3b82f6 0%, #10b981 100%);
+  --brand-gradient-soft: linear-gradient(
+    135deg,
+    rgba(59, 130, 246, 0.14) 0%,
+    rgba(16, 185, 129, 0.14) 100%
+  );
+
+  --text-main: #f1f5f9;
+  --text-sub: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --bg-page: #0b0f19;
+  --bg-white: #111827;
+  --bg-subtle: #182234;
+  --surface-elevated: #1e293b;
+  --surface-sunken: #0d1321;
+  --border-color: rgba(148, 163, 184, 0.16);
+  --border-light: rgba(148, 163, 184, 0.09);
+
+  --danger: #f87171;
+  --ok: #34d399;
+  --warn: #fbbf24;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.36);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.62);
+  --shadow-hover: 0 8px 24px rgba(59, 130, 246, 0.28);
 }
 
 @media (max-width: 720px) {
@@ -111,5 +155,16 @@
     --space-stack-lg: 1.15rem;
     --space-tab-panel: 0.85rem;
     --header-height: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

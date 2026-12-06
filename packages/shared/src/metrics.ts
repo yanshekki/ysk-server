@@ -14,6 +14,14 @@ export interface DiskMountDto {
 /** @deprecated Prefer DiskMountDto */
 export type DiskMount = DiskMountDto;
 
+export interface MetricsHistoryPointDto {
+  at: string;
+  load1: number;
+  cpuLoadPct: number;
+  memUsedPct: number;
+  diskUsedPct?: number;
+}
+
 export interface MetricsSnapshotDto {
   at: string;
   loadavg: number[];
@@ -22,6 +30,7 @@ export interface MetricsSnapshotDto {
   uptimeSec: number;
   disk?: { path: string; free: number; total: number; usedRatio: number };
   diskMounts?: DiskMountDto[];
+  history?: MetricsHistoryPointDto[];
   alerts: string[];
   notes?: string[];
 }
