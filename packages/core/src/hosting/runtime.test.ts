@@ -3,6 +3,7 @@ import {
   defaultProcessCommands,
   defaultRuntimeVersion,
   detectBunEntry,
+  detectInstalledPhpVersion,
   detectJavaEntry,
   isProcessRuntime,
   listSupportedRuntimes,
@@ -60,15 +61,18 @@ describe('multi-version runtimes', () => {
   });
 
   it('defaults version by runtime kind (never PHP→20)', () => {
-    expect(defaultRuntimeVersion('php')).toBe('8.2');
+    const expectedPhp = detectInstalledPhpVersion();
+    expect(expectedPhp).toMatch(/^8\.\d+$/);
+    expect(detectInstalledPhpVersion(undefined, '/nonexistent-etc-php')).toBe('8.2');
+    expect(defaultRuntimeVersion('php')).toBe(expectedPhp);
     expect(defaultRuntimeVersion('node')).toBe('20');
     expect(defaultRuntimeVersion('python')).toBe('3.12');
     expect(defaultRuntimeVersion('go')).toBe('1.22');
     expect(defaultRuntimeVersion('rust')).toBe('stable');
     expect(defaultRuntimeVersion('static')).toBe('');
-    expect(normalizeRuntimeVersion('php', '20')).toBe('8.2');
+    expect(normalizeRuntimeVersion('php', '20')).toBe(expectedPhp);
     expect(normalizeRuntimeVersion('php', '8.3')).toBe('8.3');
-    expect(normalizeRuntimeVersion('php', undefined)).toBe('8.2');
+    expect(normalizeRuntimeVersion('php', undefined)).toBe(expectedPhp);
     expect(normalizeRuntimeVersion('node', undefined)).toBe('20');
     expect(normalizeRuntimeVersion('static', '20')).toBe('');
     expect(normalizeRuntimeVersion('python', '3.11.5')).toBe('3.11');
