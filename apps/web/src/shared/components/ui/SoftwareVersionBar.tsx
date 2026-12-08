@@ -30,6 +30,8 @@ export type SoftwareVersionBarProps = {
   unitStatus?: string;
   /** Recheck / update result for a page-level OpsResultPanel. Toast still fires. */
   onResult?: (r: { ok: boolean; notes: string[] }) => void;
+  /** Hide bar when not installed (e.g. when paired right below SoftwareInstallBanner). */
+  hideWhenNotInstalled?: boolean;
   className?: string;
 };
 
@@ -52,6 +54,7 @@ export function SoftwareVersionBar({
   allowUninstall = true,
   unitStatus,
   onResult,
+  hideWhenNotInstalled = false,
   className }: SoftwareVersionBarProps) {
   const { t } = useTranslation();
   const stream = useOpsStreamOptional();
@@ -252,6 +255,7 @@ export function SoftwareVersionBar({
   }
 
   if (!st) return null;
+  if (hideWhenNotInstalled && !st.installed) return null;
 
   const showUpdate =
     st.upgradable ||

@@ -34,12 +34,22 @@ export interface FleetCommand {
   finished_at?: string;
 }
 
+const MAX_AGENT_MESSAGES = 500;
+
 function agents(db: YskDatabase): FleetAgent[] {
   return db.snapshot.agent_sessions as unknown as FleetAgent[];
 }
 
 function messages(db: YskDatabase): Array<Record<string, unknown>> {
   return db.snapshot.agent_messages;
+}
+
+function appendAgentMessage(db: YskDatabase, msg: Record<string, unknown>): void {
+  const msgs = messages(db);
+  msgs.push(msg);
+  if (msgs.length > MAX_AGENT_MESSAGES) {
+    msgs.splice(0, msgs.length - MAX_AGENT_MESSAGES);
+  }
 }
 
 function normalizeStatus(raw: string | undefined): FleetAgentStatus {
@@ -75,7 +85,7 @@ export class FleetService {
       token_hash,
     };
     agents(this.db).unshift(row);
-    messages(this.db).push({
+    appendAgentMessage(this.db, {
       id: randomUUID(),
       session_id: row.id,
       direction: 'inbound',
@@ -146,7 +156,7 @@ export class FleetService {
     }
     a.last_seen_at = new Date().toISOString();
     a.status = 'connected';
-    messages(this.db).push({
+    appendAgentMessage(this.db, {
       id: randomUUID(),
       session_id: sessionId,
       direction: 'inbound',
@@ -160,19 +170,18 @@ export class FleetService {
   list(group?: string): FleetAgent[] {
     const now = Date.now();
     const all = agents(this.db).map((a) => {
-      a.status = normalizeStatus(a.status);
+      let status = normalizeStatus(a.status);
       const age = now - new Date(a.last_seen_at).getTime();
-      if (a.status === 'connected' && age > 60_000) {
-        a.status = 'stale';
+      if (status === 'connected' && age > 60_000) {
+        status = 'stale';
       }
       // panel-only register never heartbeated → stay registered (or stale if old)
-      if (a.status === 'registered' && age > 300_000) {
-        a.status = 'stale';
+      if (status === 'registered' && age > 300_000) {
+        status = 'stale';
       }
       const { token_hash: _th, ...pub } = a;
-      return { ...pub };
+      return { ...pub, status };
     });
-    this.db.persist();
     return group ? all.filter((a) => a.group === group) : all;
   }
 
@@ -213,7 +222,7 @@ export class FleetService {
       payload,
       status: 'queued',
       created_at: new Date().toISOString() };
-    messages(this.db).push({
+    appendAgentMessage(this.db, {
       id: cmd.id,
       session_id: sessionId,
       direction: 'outbound',

@@ -13,7 +13,7 @@
   pointer-events: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .ysk-toast-viewport {
     top: calc(var(--header-height, 3.5rem) + var(--space-2));
   }

@@ -178,6 +178,10 @@ describe('ssh-identity generate + store', () => {
       port: 22,
     });
     expect(parseSshTarget('')).toBeNull();
+    // SEC-10: reject leading '-' option injection in user or host
+    expect(parseSshTarget('-oProxyCommand=id@10.0.0.1')).toBeNull();
+    expect(parseSshTarget('root@-oProxyCommand=id')).toBeNull();
+    expect(parseSshTarget('-v')).toBeNull();
   });
 
   it('rotate retires old and creates new', () => {

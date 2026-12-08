@@ -12,7 +12,8 @@ import {
   type LocaleCode,
   type BtShareStats,
 } from 'ysk-server-shared';
-import { Alert, Button, Field, FormActions } from '../shared/components/ui';
+import { Alert, Button, FeatureIcon, Field, FormActions } from '../shared/components/ui';
+import { useTheme } from '../shared/stores/theme-store';
 import { toast } from '../shared/stores/toast-store';
 import { setAppLocale } from '../shared/lib/i18n';
 import {
@@ -98,6 +99,7 @@ function fileKindIcon(name: string | null): string {
 
 export function PublicSharePage() {
   const { t, i18n } = useTranslation();
+  const { preference: themePref, resolved: themeResolved, toggle: toggleTheme } = useTheme();
   const { token: rawToken } = useParams<{ token: string }>();
   const token = String(rawToken || '').trim();
 
@@ -584,21 +586,47 @@ export function PublicSharePage() {
             </span>
           </a>
 
-          <label className="pub-share__lang">
-            <span className="pub-share__lang-label">{t('files.publicShareLang')}</span>
-            <select
-              className="pub-share__lang-select"
-              value={locale}
-              onChange={(e) => onLocaleChange(e.target.value)}
-              aria-label={t('files.publicShareLang')}
+          <div className="u-flex-gap">
+            <label className="pub-share__lang">
+              <span className="pub-share__lang-label">{t('files.publicShareLang')}</span>
+              <select
+                className="pub-share__lang-select"
+                value={locale}
+                onChange={(e) => onLocaleChange(e.target.value)}
+                aria-label={t('files.publicShareLang')}
+              >
+                {LOCALES.map((code: LocaleCode) => (
+                  <option key={code} value={code}>
+                    {LOCALE_LABELS[code]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="theme-btn"
+              onClick={toggleTheme}
+              title={`${t('nav.themeToggle')} (${t(
+                themePref === 'system'
+                  ? 'nav.themeSystem'
+                  : themePref === 'dark'
+                    ? 'nav.themeDark'
+                    : 'nav.themeLight',
+              )})`}
+              aria-label={t('nav.themeToggle')}
             >
-              {LOCALES.map((code: LocaleCode) => (
-                <option key={code} value={code}>
-                  {LOCALE_LABELS[code]}
-                </option>
-              ))}
-            </select>
-          </label>
+              <FeatureIcon
+                name={
+                  themePref === 'system'
+                    ? 'themeSystem'
+                    : themeResolved === 'dark'
+                      ? 'moon'
+                      : 'sun'
+                }
+                size={16}
+              />
+            </button>
+          </div>
         </header>
 
         <main className="pub-share__card">

@@ -221,10 +221,14 @@ describe('LoginKeysPanel deep', () => {
       await waitFor(() => expect(onFlash).toHaveBeenCalled());
     }
 
-    // remove existing key
+    // remove existing key (with ConfirmDialog safety confirmation)
     const remove = screen.queryAllByRole('button', { name: /remove|delete|刪除|删除/i })[0];
     if (remove) {
       await user.click(remove);
+      const confirmBtn = document.querySelector(
+        'button[data-confirm]',
+      ) as HTMLButtonElement | null;
+      if (confirmBtn) await user.click(confirmBtn);
       await waitFor(() => expect(onFlash).toHaveBeenCalled());
     }
   });

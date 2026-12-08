@@ -24,6 +24,7 @@ import {
   MultiCheckSelect,
   OpsResultPanel,
   PresetChips,
+  RuntimeWorkspaceBar,
   SegRadio,
   PageTabs } from '../../shared/components/ui';
 import type { OpsResultLike, MultiCheckOption } from '../../shared/components/ui';
@@ -538,6 +539,7 @@ export function PhpRuntimePage() {
         </Button>
       }
     >
+      <RuntimeWorkspaceBar />
       {error ? <Alert variant="error">{error}</Alert> : null}
       <PageTabs
         tabs={[

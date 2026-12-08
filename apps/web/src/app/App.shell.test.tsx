@@ -90,7 +90,7 @@ describe('AppShell', () => {
       'matchMedia',
       (query: string) =>
         ({
-          matches: String(query).includes('max-width: 900px'),
+          matches: String(query).includes('max-width: 1024px'),
           media: query,
           addEventListener: () => undefined,
           removeEventListener: () => undefined,

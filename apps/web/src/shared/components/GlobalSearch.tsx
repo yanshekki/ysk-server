@@ -441,6 +441,15 @@ export function GlobalSearch() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, close, openModal]);
 
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [open]);
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();

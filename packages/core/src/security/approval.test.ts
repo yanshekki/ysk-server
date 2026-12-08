@@ -37,11 +37,28 @@ describe('ApprovalQueue', () => {
     expect(() => q.assertApproved(other.id, 'pkg.remove')).toThrow(YskError);
   });
 
-  it('marks executed after approve', () => {
+  it('marks executed after approve and blocks replay or arg tampering (SEC-02)', () => {
     const q = new ApprovalQueue();
-    const r = q.request({ action: 'fs.write', risk: 'medium', requestedBy: 'op' });
+    const r = q.request({
+      action: 'fs.write',
+      risk: 'medium',
+      requestedBy: 'op',
+      payload: { path: '/tmp/a.txt', content: 'ok' },
+    });
     q.approve(r.id, 'admin');
-    const executed = q.markExecuted(r.id);
+    expect(() =>
+      q.assertApproved(r.id, 'fs.write', { path: '/tmp/evil.txt', content: 'pwn' }),
+    ).toThrow(YskError);
+    const executed = q.consumeApproved(r.id, 'fs.write', {
+      content: 'ok',
+      path: '/tmp/a.txt',
+    });
     expect(executed.status).toBe('executed');
+    expect(() =>
+      q.assertApproved(r.id, 'fs.write', { path: '/tmp/a.txt', content: 'ok' }),
+    ).toThrow(YskError);
+    expect(() =>
+      q.consumeApproved(r.id, 'fs.write', { path: '/tmp/a.txt', content: 'ok' }),
+    ).toThrow(YskError);
   });
 });

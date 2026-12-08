@@ -323,19 +323,22 @@
   min-width: 12rem;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .shell-search {
     flex: 1 1 0;
     min-width: 0;
     max-width: none;
   }
 
-  .shell-search__kbd {
-    display: none;
-  }
-
   .shell-search__input {
     padding-right: 0.75rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .shell-search__kbd,
+  .shell-search-trigger__kbd {
+    display: none;
   }
 }
 

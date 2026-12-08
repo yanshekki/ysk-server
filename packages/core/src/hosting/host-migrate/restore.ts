@@ -20,6 +20,7 @@ import { assertHonestOps, tl} from 'ysk-server-shared';
 import type { HostExecutor } from '../../host/executor.js';
 import type { JsonStore } from '../../db/store.js';
 import { importSqlDatabase } from '../db-dump.js';
+import { resolveRedisAuthEnv } from '../redis-browser.js';
 import { appendMigrateStep, setMigratePhase, writeMigrateProgress } from './job-store.js';
 import { migratePackageDir } from './package-source.js';
 
@@ -148,13 +149,13 @@ export async function restoreOsUser(input: {
     { timeoutMs: 10_000 },
   );
 
-  // chown home if exists
+  // chown home if exists (use -h to avoid following symlinks)
   if (existsSync(home)) {
     const ch = await input.host.runCommand(
       [
         'bash',
         '-c',
-        `chown -R ${shellQuote(user)}:${shellQuote(group)} ${shellQuote(home)} && chmod 750 ${shellQuote(home)} && echo YSK_CHOWN_OK`,
+        `chown -hR ${shellQuote(user)}:${shellQuote(group)} ${shellQuote(home)} && chmod 750 ${shellQuote(home)} && echo YSK_CHOWN_OK`,
       ],
       { timeoutMs: 120_000 },
     );
@@ -206,7 +207,7 @@ export async function restoreSqlDatabase(input: {
       [
         'bash',
         '-c',
-        `sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='${dbName}'" | grep -q 1 || sudo -u postgres createdb ${dbName} 2>&1 || true`,
+        `runuser -u postgres -- psql -tc ${shellQuote(`SELECT 1 FROM pg_database WHERE datname='${dbName}'`)} | grep -q 1 || runuser -u postgres -- createdb ${shellQuote(dbName)} 2>&1 || true`,
       ],
       { timeoutMs: 30_000 },
     );
@@ -216,7 +217,7 @@ export async function restoreSqlDatabase(input: {
       [
         'bash',
         '-c',
-        `${client} -e ${JSON.stringify(`CREATE DATABASE IF NOT EXISTS \\\`${dbName}\\\` CHARACTER SET utf8mb4;`)} 2>&1 || true`,
+        `${client} -e ${shellQuote(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4;`)} 2>&1 || true`,
       ],
       { timeoutMs: 30_000 },
     );
@@ -224,6 +225,8 @@ export async function restoreSqlDatabase(input: {
 
   const r = await importSqlDatabase({
     host: input.host,
+    dataDir: input.dataDir,
+    allowOutsideDbDumps: true,
     engine: input.db.engine,
     dbName: input.db.name,
     sqlPath,
@@ -273,16 +276,11 @@ export async function restoreRedisInstance(input: {
   }
 
   const notes: string[] = [];
-  // Resolve dump path via CONFIG
+  // Query live Redis CONFIG GET dir + dbfilename BEFORE stopping redis-server!
   const host = input.redisHost ?? '127.0.0.1';
-  const port = input.redisPort ?? 6379;
-  const base = `redis-cli -h ${JSON.stringify(host)} -p ${port}`;
-
-  await input.host.runCommand(
-    ['bash', '-c', 'systemctl stop redis-server 2>/dev/null || systemctl stop redis 2>/dev/null || true'],
-    { timeoutMs: 30_000 },
-  );
-  notes.push(tl('notes.auto.n0750'));
+  const port = Math.floor(Number(input.redisPort ?? 6379)) || 6379;
+  const redisEnv = resolveRedisAuthEnv();
+  const base = `redis-cli -h ${shellQuote(host)} -p ${port}`;
 
   const cfg = await input.host.runCommand(
     [
@@ -290,7 +288,7 @@ export async function restoreRedisInstance(input: {
       '-c',
       `${base} CONFIG GET dir 2>/dev/null; ${base} CONFIG GET dbfilename 2>/dev/null; echo ---; ls /var/lib/redis/dump.rdb 2>/dev/null || true`,
     ],
-    { timeoutMs: 10_000 },
+    { timeoutMs: 10_000, env: redisEnv },
   );
   let dir = '/var/lib/redis';
   let name = 'dump.rdb';
@@ -302,10 +300,17 @@ export async function restoreRedisInstance(input: {
     if (lines[i] === 'dir') dir = lines[i + 1] || dir;
     if (lines[i] === 'dbfilename') name = lines[i + 1] || name;
   }
+
+  await input.host.runCommand(
+    ['bash', '-c', 'systemctl stop redis-server 2>/dev/null || systemctl stop redis 2>/dev/null || true'],
+    { timeoutMs: 30_000 },
+  );
+  notes.push(tl('notes.auto.n0750'));
+
   const dest = join(dir, name);
   // Prefer remote mkdir via host (may need root for /var/lib/redis)
   await input.host.runCommand(
-    ['bash', '-c', `mkdir -p ${JSON.stringify(dir)} 2>/dev/null || true`],
+    ['bash', '-c', `mkdir -p ${shellQuote(dir)} 2>/dev/null || true`],
     { timeoutMs: 10_000 },
   );
 
@@ -313,7 +318,7 @@ export async function restoreRedisInstance(input: {
     [
       'bash',
       '-c',
-      `cp -a ${JSON.stringify(rdb)} ${JSON.stringify(dest)} && chown redis:redis ${JSON.stringify(dest)} 2>/dev/null || true; echo YSK_RDB_RESTORED`,
+      `cp -a ${shellQuote(rdb)} ${shellQuote(dest)} && chown -h redis:redis ${shellQuote(dest)} 2>/dev/null || true; echo YSK_RDB_RESTORED`,
     ],
     { timeoutMs: 60_000 },
   );
@@ -331,9 +336,9 @@ export async function restoreRedisInstance(input: {
     [
       'bash',
       '-c',
-      'systemctl start redis-server 2>/dev/null || systemctl start redis 2>/dev/null || redis-server --daemonize yes 2>/dev/null || true; sleep 0.5; redis-cli ping 2>/dev/null || true',
+      `systemctl start redis-server 2>/dev/null || systemctl start redis 2>/dev/null || redis-server --daemonize yes 2>/dev/null || true; sleep 0.5; ${base} ping 2>/dev/null || true`,
     ],
-    { timeoutMs: 30_000 },
+    { timeoutMs: 30_000, env: redisEnv },
   );
   const pong = (start.stdout || '').includes('PONG');
   notes.push(pong ? 'redis PONG' : tl('notes.auto.t0616', { v0: ((start.stdout || start.stderr || '').slice(0, 80)) }));

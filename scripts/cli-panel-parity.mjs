@@ -28,15 +28,40 @@ function parseCliCommands(src) {
   return [...m[1].matchAll(/['"]([a-z0-9-]+)['"]/g)].map((x) => x[1]);
 }
 
-/** Extract top-level command handlers: if (command === 'x') */
+/**
+ * Extract top-level command handlers from `if (...)` conditions, including
+ * compound `if (command === 'a' || command === 'b')` and `if (!command || command === 'help')`.
+ */
 function parseCommandHandlers(src) {
-  return [
-    ...new Set(
-      [...src.matchAll(/if\s*\(\s*command\s*===\s*['"]([a-z0-9-]+)['"]\s*\)/g)].map(
-        (x) => x[1],
-      ),
-    ),
-  ].sort();
+  const found = new Set();
+  const ifRe = /\bif\s*\(/g;
+  let m;
+  while ((m = ifRe.exec(src))) {
+    const start = m.index + m[0].length;
+    let depth = 1;
+    let i = start;
+    while (i < src.length && depth > 0) {
+      const ch = src[i];
+      if (ch === "'" || ch === '"' || ch === '`') {
+        const quote = ch;
+        i += 1;
+        while (i < src.length && src[i] !== quote) {
+          if (src[i] === '\\') i += 1;
+          i += 1;
+        }
+      } else if (ch === '(') {
+        depth += 1;
+      } else if (ch === ')') {
+        depth -= 1;
+      }
+      i += 1;
+    }
+    const cond = src.slice(start, i - 1);
+    for (const cm of cond.matchAll(/\bcommand\s*===\s*['"]([a-z0-9-]+)['"]/g)) {
+      found.add(cm[1]);
+    }
+  }
+  return [...found].sort();
 }
 
 /** Parse FEATURE_SECTIONS items: key + to */
@@ -407,9 +432,12 @@ const navSrc = read('apps/web/src/shared/nav/features.ts');
 
 const cliCommands = parseCliCommands(cliSrc);
 const handlers = parseCommandHandlers(cliSrc);
+const handlerSet = new Set(handlers);
+const unhandledCliCommands = cliCommands.filter((c) => !handlerSet.has(c));
 const nav = parseNavFeatures(navSrc);
 
-const cliSet = new Set([...cliCommands, ...handlers]);
+const cliSet = new Set(cliCommands.filter((c) => handlerSet.has(c)));
+for (const h of handlers) cliSet.add(h);
 
 function cliHas(token) {
   if (!token) return false;
@@ -474,6 +502,7 @@ const summary = {
   cliCommands,
   handlersCount: handlers.length,
   handlers,
+  unhandledCliCommands,
   navCount: nav.length,
   navMissing,
   navPartial,
@@ -502,6 +531,7 @@ if (jsonOut) {
   console.log('cli-panel-parity');
   console.log(`  CLI_COMMANDS: ${summary.cliCommandsCount}`);
   console.log(`  handlers:     ${summary.handlersCount}`);
+  console.log(`  unhandled:    ${unhandledCliCommands.join(', ') || '—'}`);
   console.log(`  nav items:    ${summary.navCount}`);
   console.log(`  known ❌ missing: ${summary.missingCount}`);
   console.log(`  known ⚠️ partial: ${summary.partialCount}`);
@@ -520,11 +550,15 @@ if (jsonOut) {
 const strictFail =
   summary.missingCount > 0 ||
   navMissing.length > 0 ||
+  unhandledCliCommands.length > 0 ||
   cliMissingFromReference.length > 0 ||
   handbookMissing.length > 0;
 
 if (strict && strictFail) {
   console.error('FAIL: unmarked control-plane gaps');
+  if (unhandledCliCommands.length) {
+    console.error('  unhandled CLI_COMMANDS:', unhandledCliCommands.join(', '));
+  }
   if (navMissing.length) console.error('  nav:', navMissing.join(', '));
   if (cliMissingFromReference.length) {
     console.error('  not in cli/reference.md:', cliMissingFromReference.join(', '));

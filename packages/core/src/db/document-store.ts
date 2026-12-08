@@ -433,7 +433,7 @@ export function exportStoreDocument(
   ensureParent(outPath);
   const body = JSON.stringify(db.snapshot, null, 2);
   const tmp = `${outPath}.${process.pid}.tmp`;
-  writeFileSync(tmp, body, 'utf8');
+  writeFileSync(tmp, body, { encoding: 'utf8', mode: 0o600 });
   renameSync(tmp, outPath);
   return { ok: true, path: outPath, bytes: Buffer.byteLength(body) };
 }

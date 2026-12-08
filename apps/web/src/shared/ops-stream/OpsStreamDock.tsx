@@ -163,7 +163,12 @@ export function OpsStreamDock() {
             fill={maximized}
             defaultWrap
           />
-          {job.error ? (
+          {job.error &&
+          !(
+            job.cancelled &&
+            !job.busy &&
+            job.error.trim() === t('softwareLifecycle.cancelHint').trim()
+          ) ? (
             <p className="ops-stream-dock__error" role="alert">
               {job.error}
             </p>

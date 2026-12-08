@@ -272,7 +272,21 @@ export function DataTable<T>({
             return (
               <li
                 key={key}
-                className={['data-table__card', extraCls ?? ''].filter(Boolean).join(' ')}
+                className={[
+                  'data-table__card',
+                  extraCls ?? '',
+                  onRowActivate ? 'data-table__card--activate' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                onClick={(e: MouseEvent) => {
+                  if (!onRowActivate) return;
+                  const el = e.target as HTMLElement;
+                  if (el.closest('button, a, input, select, textarea, label, details, summary')) {
+                    return;
+                  }
+                  onRowActivate(row);
+                }}
               >
                 <div className="data-table__card-main">
                   {mobileCols.checks.length ? (

@@ -89,23 +89,28 @@ export function useFeatureAction() {
         if (ops.blocked || ops.ok === false) {
           const warn =
             ops.blockMessage ?? ops.notes?.[0] ?? t('common.panelBlocked');
-          const extra = ops.notes?.slice(ops.blockMessage ? 0 : 1).filter(Boolean);
+          const extra = (ops.notes ?? []).filter(
+            (n) => Boolean(n) && n.trim() !== warn.trim(),
+          );
           notifyWarn(warn, {
-            detail: extra?.length ? extra.slice(0, 4).join('\n') : undefined,
-            durationMs: extra?.length ? 8000 : undefined,
+            detail: extra.length ? extra.slice(0, 4).join('\n') : undefined,
+            durationMs: extra.length ? 8000 : undefined,
           });
         } else {
           // Prefer caller label; fall back to first operator note, then generic completed
           const note = ops.notes?.[0]?.trim();
-          const extra = ops.notes?.slice(okMessage || note ? 1 : 0).filter(Boolean);
-          notifyOk(okMessage ?? note ?? t('common.completed'), {
+          const headline = okMessage ?? note ?? t('common.completed');
+          const extra = (ops.notes ?? []).filter(
+            (n) => Boolean(n) && n.trim() !== headline.trim(),
+          );
+          notifyOk(headline, {
             detail:
-              extra && extra.length > 0 && extra.length <= 2
+              extra.length > 0 && extra.length <= 2
                 ? extra.join('\n')
-                : extra && extra.length > 2
+                : extra.length > 2
                   ? extra[0]
                   : undefined,
-            durationMs: extra && extra.length > 1 ? 7000 : undefined,
+            durationMs: extra.length > 1 ? 7000 : undefined,
           });
         }
         return r;

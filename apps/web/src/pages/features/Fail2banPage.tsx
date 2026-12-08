@@ -13,6 +13,7 @@ import {
   Button,
   CheckboxField,
   DataTable,
+  DefenseWorkspaceBar,
   EmptyState,
   FeaturePageLayout,
   ServerListFilters,
@@ -313,6 +314,7 @@ export function Fail2banPage() {
         </div>
       }
     >
+      <DefenseWorkspaceBar />
       <Alert variant="info">
         {t('fail2ban.toolHintBody')}{' '}
         <Link to="/protection">{t('nav.protection')}</Link>

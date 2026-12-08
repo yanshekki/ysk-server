@@ -22,16 +22,6 @@ import type { AppContext } from '../app-context.js';
 import type { CliHelpers } from './cmd-vpn.js';
 import { VERSION } from '../version.js';
 
-function needExecute(
-  h: CliHelpers,
-  args: string[],
-  msg: string,
-): number | null {
-  if (h.wantsHostExecute(args)) return null;
-  h.printJson({ ok: false, blocked: true, dryRun: true, notes: [msg] });
-  return 3;
-}
-
 export async function runUpdatesCommand(
   ctx: AppContext,
   args: string[],
@@ -39,8 +29,33 @@ export async function runUpdatesCommand(
   h: CliHelpers,
 ): Promise<number> {
   void _json;
+  const needExecute = (
+    helper: CliHelpers,
+    argv: string[],
+    msg: string,
+  ): number | null => {
+    if (helper.wantsHostExecute(argv) && ctx.host.executeEnabled()) return null;
+    helper.printJson({
+      ok: false,
+      blocked: true,
+      dryRun: true,
+      requiresExecute: true,
+      notes: [msg],
+    });
+    return 3;
+  };
   const tokens = cliPositionals(args);
   const sub = tokens[1] ?? 'inventory';
+  if (sub === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    const usage =
+      'Usage: ysk-server updates hub|inventory|refresh|apply|apply-batch|summary|self [--refresh-runtimes] [--execute] [--json]';
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'updates', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
 
   if (sub === 'hub') {
     try {

@@ -410,21 +410,22 @@ export function ProjectDetailPage() {
         ],
         note: statusHint ? <span>{statusHint}</span> : undefined }}
       actions={
-        <ActionBar>
-          <ProjectDetailHeader
-            project={project}
-            busy={busy}
-            onDeploy={() =>
-              void run(ui.deployIsPhp ? 'deploy-php' : 'deploy', project.id, {
-                phpVersion }).catch(() => undefined)
-            }
-            onStop={bindSet(setConfirm, 'stop')}
-            onHealth={bindRun(run, 'health', project.id)}
-            onRefresh={bindVoid(refreshProject)}
-          />
-        </ActionBar>
+        <ProjectDetailHeader
+          project={project}
+          busy={busy}
+          onDeploy={() =>
+            void run(ui.deployIsPhp ? 'deploy-php' : 'deploy', project.id, {
+              phpVersion }).catch(() => undefined)
+          }
+          onStop={bindSet(setConfirm, 'stop')}
+          onHealth={bindRun(run, 'health', project.id)}
+          onRefresh={bindVoid(refreshProject)}
+        />
       }
     >
+      {error ? <Alert variant="error">{error}</Alert> : null}
+      <OpsResultPanel title={t('projects.opsResult')} result={opsLog} message={msg} busy={busy} />
+
       <PageTabs tabs={tabs} active={activeTab} onChange={setTab} variant="scroll">
         {activeTab === 'overview' ? (
           <ProjectOverviewTab
@@ -598,8 +599,6 @@ export function ProjectDetailPage() {
         ) : null}
         {activeTab === 'about' ? <PageGuide guideId="projectDetail" /> : null}
       </PageTabs>
-
-      <OpsResultPanel title={t('projects.opsResult')} result={opsLog} message={msg} busy={busy} />
 
       <ConfirmDialog
         open={confirm === 'stop'}

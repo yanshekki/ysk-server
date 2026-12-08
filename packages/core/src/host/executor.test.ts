@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
@@ -85,10 +85,27 @@ describe('LocalHostExecutor', () => {
 });
 
 describe('pathUnderRoot + commandRequiresExecute', () => {
-  it('resolves .. escape attempts', () => {
+  it('resolves .. and symlink escape attempts (SEC-12)', () => {
     expect(pathUnderRoot('/tmp/ysk-root', '/tmp/ysk-root/a')).toBe(true);
     expect(pathUnderRoot('/tmp/ysk-root', '/tmp/ysk-root/../etc/passwd')).toBe(false);
     expect(pathUnderRoot('/home/u', '/home/u2/secret')).toBe(false);
+
+    const rootDir = mkdtempSync(join(tmpdir(), 'ysk-sym-root-'));
+    const outDir = mkdtempSync(join(tmpdir(), 'ysk-sym-out-'));
+    try {
+      const secret = join(outDir, 'secret.txt');
+      writeFileSync(secret, 'top-secret', 'utf8');
+      symlinkSync(outDir, join(rootDir, 'escape-dir'));
+      symlinkSync(join(outDir, 'nonexistent-pwn.txt'), join(rootDir, 'dangling-escape'));
+      expect(pathUnderRoot(rootDir, join(rootDir, 'escape-dir', 'secret.txt'))).toBe(false);
+      expect(pathUnderRoot(rootDir, join(rootDir, 'escape-dir', 'new.txt'))).toBe(false);
+      expect(pathUnderRoot(rootDir, join(rootDir, 'dangling-escape'))).toBe(false);
+    } finally {
+      rmSync(rootDir, { recursive: true, force: true });
+      rmSync(outDir, { recursive: true, force: true });
+    }
+    expect(commandRequiresExecute(['env', 'rm', '-rf', '/'])).toBe(true);
+    expect(commandRequiresExecute(['command', 'rm', '-rf', '/'])).toBe(true);
   });
 
   it('defaults unknown bins to require execute', () => {

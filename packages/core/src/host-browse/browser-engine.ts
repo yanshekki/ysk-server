@@ -143,6 +143,13 @@ export class BrowserEngine {
     if (this.launching) return this.launching;
 
     this.launching = (async () => {
+      if (typeof process.getuid === 'function' && process.getuid() === 0) {
+        throw new YskError(
+          ErrorCodes.FORBIDDEN,
+          'Refusing to launch Chromium directly as root (uid 0); an isolated non-root user wrapper is required',
+          { httpStatus: 403, details: { reason: 'chromium_as_root_forbidden' } },
+        );
+      }
       const pw = await loadPlaywright();
       const pol = this.policy();
       const probe = probeChrome(true);
@@ -216,6 +223,13 @@ export class BrowserEngine {
     let chromeAsUser: ChromeAsUserHandle | undefined;
 
     if (input.ephemeral && input.host) {
+      if (input.ephemeral.username.trim().toLowerCase() === 'root') {
+        throw new YskError(
+          ErrorCodes.FORBIDDEN,
+          'Refusing to launch Chromium user wrapper as root',
+          { httpStatus: 403, details: { reason: 'chromium_as_root_forbidden' } },
+        );
+      }
       const launched = await launchChromeAsUser({
         host: input.host,
         username: input.ephemeral.username,
@@ -268,6 +282,35 @@ export class BrowserEngine {
       });
       page = await context.newPage();
     }
+
+    // SEC-14: Pre-request SSRF + scheme validation on every main/subresource/redirect request
+    await context.route('**/*', async (route) => {
+      const reqUrl = route.request().url();
+      let parsed: URL;
+      try {
+        parsed = new URL(reqUrl);
+      } catch {
+        await route.abort('blockedbyclient').catch(() => undefined);
+        return;
+      }
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        await route.abort('blockedbyclient').catch(() => undefined);
+        return;
+      }
+      const currentHandle = this.handles.get(input.sessionId);
+      const currentMode = currentHandle?.mode ?? input.mode;
+      const currentPol = this.policy();
+      try {
+        await assertHostBrowseTarget(reqUrl, {
+          mode: currentMode,
+          allowLoopback: currentPol.allowLoopback,
+          extraPorts: currentPol.extraPorts,
+        });
+        await route.continue();
+      } catch {
+        await route.abort('blockedbyclient').catch(() => undefined);
+      }
+    });
 
     const pageId = 'main';
     const pages = new Map<string, Page>([[pageId, page]]);
@@ -656,6 +699,20 @@ export class BrowserEngine {
       return await this.snapshotNav(h, started, resp?.status() ?? 200);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      if (/ERR_BLOCKED_BY_CLIENT|blockedbyclient/i.test(msg)) {
+        return {
+          ok: false,
+          status: 0,
+          finalUrl: rawUrl,
+          title: '',
+          latencyMs: Date.now() - started,
+          blocked: true,
+          blockReason: 'ssrf_redirect',
+          cookieCount: 0,
+          warnings: [],
+          errorCode: 'SSRF_BLOCKED',
+        };
+      }
       const code = /timeout/i.test(msg)
         ? 'TIMEOUT'
         : /SSL|certificate|TLS/i.test(msg)

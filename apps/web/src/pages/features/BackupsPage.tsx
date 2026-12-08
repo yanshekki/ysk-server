@@ -81,6 +81,8 @@ type ResticSettings = {
   repoPath?: string;
   password?: string;
   s3Repo?: string;
+  awsAccessKeyId?: string;
+  awsSecretAccessKey?: string;
 };
 
 export function formatBytes(n?: number): string {
@@ -153,6 +155,7 @@ export function BackupsPage() {
   const canRestore = can('backups.restore');
   const canRun = can('backups.run');
   const [items, setItems] = useState<BackupItem[]>([]);
+  const [searchQ, setSearchQ] = useState('');
   const [trashItems, setTrashItems] = useState<BackupTrashItem[]>([]);
   const [purgeTrashTarget, setPurgeTrashTarget] = useState<BackupTrashItem | null>(null);
   const [emptyTrashOpen, setEmptyTrashOpen] = useState(false);
@@ -254,7 +257,11 @@ export function BackupsPage() {
         enabled: Boolean(s.restic.enabled),
         repoPath: s.restic.repoPath ?? '',
         password: s.restic.password === '***' ? '' : (s.restic.password ?? ''),
-        s3Repo: s.restic.s3Repo ?? '' });
+        s3Repo: s.restic.s3Repo ?? '',
+        awsAccessKeyId: s.restic.awsAccessKeyId ?? '',
+        awsSecretAccessKey:
+          s.restic.awsSecretAccessKey === '***' ? '' : (s.restic.awsSecretAccessKey ?? ''),
+      });
     }
     if (s.exclusions?.length) {
       setExclusionsText(s.exclusions.join('\n'));
@@ -281,6 +288,7 @@ export function BackupsPage() {
           port: Number(remote.port) || 22,
           username: remote.username || undefined,
           path: remote.path || undefined,
+          identityId: remote.identityId || undefined,
           s3Bucket: remote.s3Bucket || undefined,
           s3Region: remote.s3Region || undefined,
           s3Endpoint: remote.s3Endpoint || undefined,
@@ -294,7 +302,11 @@ export function BackupsPage() {
           enabled: restic.enabled,
           repoPath: restic.repoPath || undefined,
           s3Repo: restic.s3Repo || undefined,
-          ...(restic.password ? { password: restic.password } : {}) } };
+          awsAccessKeyId: restic.awsAccessKeyId || undefined,
+          ...(restic.password ? { password: restic.password } : {}),
+          ...(restic.awsSecretAccessKey
+            ? { awsSecretAccessKey: restic.awsSecretAccessKey }
+            : {}) } };
       await api.requestRaw('/api/v1/backups/settings', {
         method: 'POST',
         body: JSON.stringify(body) });
@@ -485,11 +497,21 @@ export function BackupsPage() {
                     {t('backups.filesSub')}
                   </p>
                 </div>
-                {canRun ? (
-                  <Button variant="secondary" size="sm" onClick={bindSet(setTab, 'ops')}>
-                    {t('backups.backupAllBtn')}
-                  </Button>
-                ) : null}
+                <div className="u-flex-gap">
+                  <input
+                    type="search"
+                    className="u-input u-w-control-md"
+                    value={searchQ}
+                    onChange={bindInput(setSearchQ)}
+                    placeholder={t('common.search')}
+                    aria-label={t('common.search')}
+                  />
+                  {canRun ? (
+                    <Button variant="secondary" size="sm" onClick={bindSet(setTab, 'ops')}>
+                      {t('backups.backupAllBtn')}
+                    </Button>
+                  ) : null}
+                </div>
               </header>
           {!headerReady ? (
             <LoadingBlock label={t('common.loading')} />
@@ -500,7 +522,7 @@ export function BackupsPage() {
             />
           ) : (
             <div className="ops-svc-list">
-                  {items.map((b) => (
+                  {filterBackups(sortBackupsByMtime(items), searchQ).map((b) => (
                     <article key={`${b.projectId}:${b.name}`} className="ops-svc ops-svc--ok">
                       <div className="ops-svc__body">
                         <div className="ops-svc__head">
@@ -1031,12 +1053,33 @@ export function BackupsPage() {
           {snapshots.length > 0 ? (
             <div className="u-mt-4">
               <Field label={t('backups.restoreProjectId')} htmlFor="rs-pid" flush>
-                <input
+                <select
                   id="rs-pid"
                   value={restoreProjectId}
                   onChange={bindInput(setRestoreProjectId)}
-                  placeholder="uuid"
-                />
+                >
+                  <option value="">{t('common.noneSelectedShort')}</option>
+                  {Object.entries(projectNames).map(([pid, pname]) => (
+                    <option key={pid} value={pid}>
+                      {pname && pname !== pid ? `${pname} (${shortProjectId(pid, 8)})` : pid}
+                    </option>
+                  ))}
+                  {Array.from(
+                    new Set(
+                      snapshots.flatMap((s) =>
+                        (s.tags ?? [])
+                          .filter((tg) => tg.startsWith('project:'))
+                          .map((tg) => tg.slice('project:'.length)),
+                      ),
+                    ),
+                  )
+                    .filter((pid) => pid && !projectNames[pid])
+                    .map((pid) => (
+                      <option key={pid} value={pid}>
+                        {pid}
+                      </option>
+                    ))}
+                </select>
               </Field>
               <div className="u-mt-2">
                 <DataTable
@@ -1416,6 +1459,28 @@ export function BackupsPage() {
                         setRestic((r) => ({ ...r, s3Repo: e.target.value }))
                       }
                       placeholder="s3:s3.amazonaws.com/bucket/path"
+                    />
+                  </Field>
+                  <Field label={t('backups.accessKey')} htmlFor="rs-ak" flush>
+                    <input
+                      id="rs-ak"
+                      value={restic.awsAccessKeyId ?? ''}
+                      onChange={(e) =>
+                        setRestic((r) => ({ ...r, awsAccessKeyId: e.target.value }))
+                      }
+                      disabled={!restic.enabled}
+                    />
+                  </Field>
+                  <Field label={t('backups.secretKey')} htmlFor="rs-sk" flush>
+                    <input
+                      id="rs-sk"
+                      type="password"
+                      value={restic.awsSecretAccessKey ?? ''}
+                      onChange={(e) =>
+                        setRestic((r) => ({ ...r, awsSecretAccessKey: e.target.value }))
+                      }
+                      placeholder={t('backups.savedLeaveEmpty')}
+                      disabled={!restic.enabled}
                     />
                   </Field>
                 </FormLayout>

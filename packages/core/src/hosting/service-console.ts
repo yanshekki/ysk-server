@@ -18,7 +18,15 @@ import {
   type SettingCategoryId,
   type SettingDef } from './service-catalog/index.js';
 import { installSoftware } from './software-install.js';
+import { resolveRedisAuthEnv } from './redis-browser.js';
 import { HostSoftwareProbe, binPresent } from './software-probe/index.js';
+
+function buildLocalPsqlArgv(host: HostExecutor, psqlArgs: string[]): string[] {
+  if (host.isRoot() && !process.env.PGHOST && !process.env.PGPASSWORD) {
+    return ['runuser', '-u', 'postgres', '--', 'psql', ...psqlArgs];
+  }
+  return ['psql', ...psqlArgs];
+}
 
 /** @deprecated Prefer ServiceConsoleLifecycleAction from ysk-server-shared */
 export type LifecycleAction = ServiceConsoleLifecycleAction;
@@ -127,7 +135,7 @@ async function loadPostgresLive(
   ];
   for (const k of keys) {
     const r = await host.runCommand(
-      ['psql', '-t', '-A', '-c', `SHOW ${k};`],
+      buildLocalPsqlArgv(host, ['-t', '-A', '-c', `SHOW ${k};`]),
       { timeoutMs: 5_000 },
     );
     if (r.exitCode === 0 && r.stdout.trim()) live[k] = r.stdout.trim();
@@ -141,9 +149,10 @@ async function loadRedisLive(
   const live: Record<string, string> = {};
   const metrics: Record<string, string> = {};
   if (!(await binPresent(host, 'redis-cli'))) return { live, metrics };
-  const ping = await host.runCommand(['redis-cli', 'PING'], { timeoutMs: 5_000 });
+  const redisEnv = resolveRedisAuthEnv();
+  const ping = await host.runCommand(['redis-cli', 'PING'], { timeoutMs: 5_000, env: redisEnv });
   if (ping.stdout.trim().toUpperCase() !== 'PONG') return { live, metrics };
-  const info = await host.runCommand(['redis-cli', 'INFO', 'server'], { timeoutMs: 5_000 });
+  const info = await host.runCommand(['redis-cli', 'INFO', 'server'], { timeoutMs: 5_000, env: redisEnv });
   const vm = info.stdout.match(/redis_version:(.+)/);
   const version = vm ? `Redis ${vm[1].trim()}` : undefined;
   const keys = [
@@ -166,14 +175,14 @@ async function loadRedisLive(
     'logfile',
   ];
   for (const k of keys) {
-    const r = await host.runCommand(['redis-cli', 'CONFIG', 'GET', k], { timeoutMs: 5_000 });
+    const r = await host.runCommand(['redis-cli', 'CONFIG', 'GET', k], { timeoutMs: 5_000, env: redisEnv });
     const lines = r.stdout.trim().split('\n');
     if (lines.length >= 2) live[k] = lines[lines.length - 1];
   }
-  const mem = await host.runCommand(['redis-cli', 'INFO', 'memory'], { timeoutMs: 5_000 });
+  const mem = await host.runCommand(['redis-cli', 'INFO', 'memory'], { timeoutMs: 5_000, env: redisEnv });
   const um = mem.stdout.match(/used_memory_human:(.+)/);
   if (um) metrics.used_memory = um[1].trim();
-  const cl = await host.runCommand(['redis-cli', 'INFO', 'clients'], { timeoutMs: 5_000 });
+  const cl = await host.runCommand(['redis-cli', 'INFO', 'clients'], { timeoutMs: 5_000, env: redisEnv });
   const cc = cl.stdout.match(/connected_clients:(.+)/);
   if (cc) metrics.connected_clients = cc[1].trim();
   return { version, live, metrics };
@@ -408,6 +417,7 @@ export async function applyConsoleSettings(input: {
         blocked: true,
         blockMessage: tl('notes.redis.cliMissing') };
     }
+    const redisEnv = resolveRedisAuthEnv();
     for (const [k, v] of Object.entries(changes)) {
       if (!/^[a-zA-Z0-9_.-]+$/.test(k) || !byKey.has(k)) {
         notes.push(`${k}: rejected (not in catalog)`);
@@ -418,7 +428,10 @@ export async function applyConsoleSettings(input: {
         needsRestart.push(k);
         // still try CONFIG SET for redis many work at runtime
       }
-      const r = await host.runCommand(['redis-cli', 'CONFIG', 'SET', k, v], { timeoutMs: 10_000 });
+      const r = await host.runCommand(['redis-cli', 'CONFIG', 'SET', k, v], {
+        timeoutMs: 10_000,
+        env: redisEnv,
+      });
       if (r.exitCode === 0 && r.stdout.trim().toUpperCase() === 'OK') {
         applied.push(k);
       } else {
@@ -427,7 +440,7 @@ export async function applyConsoleSettings(input: {
       }
     }
     if (applied.length) {
-      await host.runCommand(['redis-cli', 'CONFIG', 'REWRITE'], { timeoutMs: 10_000 });
+      await host.runCommand(['redis-cli', 'CONFIG', 'REWRITE'], { timeoutMs: 10_000, env: redisEnv });
       notes.push(tl('notes.auto.t0310', { v0: (applied.length) }));
     }
     if (needsRestart.length && host.executeEnabled() && host.isRoot()) {
@@ -459,9 +472,21 @@ export async function applyConsoleSettings(input: {
         needsRestart.push(k);
         continue;
       }
-      const esc = v.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const trimmed = String(v).trim();
+      const defType = String(def.type);
+      let sqlVal: string;
+      if ((defType === 'int' || defType === 'float' || defType === 'number') && /^-?\d+(?:\.\d+)?$/.test(trimmed)) {
+        sqlVal = trimmed;
+      } else if (/^\d+$/.test(trimmed)) {
+        sqlVal = trimmed;
+      } else if ((defType === 'bool' || defType === 'boolean') && /^(ON|OFF|TRUE|FALSE|1|0)$/i.test(trimmed)) {
+        sqlVal = trimmed.toUpperCase();
+      } else {
+        const esc = trimmed.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        sqlVal = `'${esc}'`;
+      }
       const r = await host.runCommand(
-        ['mysql', '-e', `SET GLOBAL ${k} = '${esc}';`],
+        ['mysql', '-e', `SET GLOBAL ${k} = ${sqlVal};`],
         { timeoutMs: 10_000 },
       );
       if (r.exitCode === 0) applied.push(k);
@@ -492,7 +517,7 @@ export async function applyConsoleSettings(input: {
     const def = byKey.get(k);
     const esc = v.replace(/'/g, "''");
     const r = await host.runCommand(
-      ['psql', '-c', `ALTER SYSTEM SET ${k} = '${esc}';`],
+      buildLocalPsqlArgv(host, ['-c', `ALTER SYSTEM SET ${k} = '${esc}';`]),
       { timeoutMs: 10_000 },
     );
     if (r.exitCode === 0) {
@@ -501,7 +526,9 @@ export async function applyConsoleSettings(input: {
     } else notes.push(`${k}: ${r.stderr || tl('notes.failed')}`);
   }
   if (applied.length) {
-    await host.runCommand(['psql', '-c', 'SELECT pg_reload_conf();'], { timeoutMs: 10_000 });
+    await host.runCommand(buildLocalPsqlArgv(host, ['-c', 'SELECT pg_reload_conf();']), {
+      timeoutMs: 10_000,
+    });
     notes.push(tl('notes.auto.t0314', { v0: (applied.length) }));
   }
   if (needsRestart.length) {

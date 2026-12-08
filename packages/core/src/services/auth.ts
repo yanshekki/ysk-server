@@ -197,6 +197,7 @@ export class AuthService {
       });
     }
     if (user.suspended) {
+      this.sessions.deleteOthers(user.id, '');
       throw yskError(ErrorCodes.FORBIDDEN, { httpStatus: 403, messageKey: 'errors.auth.accountSuspended' });
     }
 
@@ -367,6 +368,7 @@ export class AuthService {
       throw yskError(ErrorCodes.UNAUTHORIZED, { httpStatus: 401, messageKey: 'errors.auth.userNotFound' });
     }
     if (user.suspended) {
+      this.sessions.deleteOthers(user.id, '');
       throw yskError(ErrorCodes.FORBIDDEN, { httpStatus: 403, messageKey: 'errors.auth.accountSuspended' });
     }
     markTotpStepUp(user.id);
@@ -484,6 +486,11 @@ export class AuthService {
     return n;
   }
 
+  /** Purge all active panel sessions for a user (e.g. on account suspension). */
+  purgeUserSessions(userId: string): number {
+    return this.sessions.deleteOthers(userId, '');
+  }
+
   /**
    * Confirm enrollment with a valid code → enable 2FA.
    * Returns one-time recovery codes (plaintext once).
@@ -492,6 +499,14 @@ export class AuthService {
     userId: string,
     code: string,
   ): { enabled: boolean; recoveryCodes: string[] } {
+    const rl = checkRateLimit('totp', userId);
+    if (!rl.ok) {
+      throw yskError(ErrorCodes.RATE_LIMITED, {
+        httpStatus: 429,
+        messageKey: 'errors.auth.rateLimited',
+        details: { retryAfterSec: rl.retryAfterSec, locked: true },
+      });
+    }
     const user = this.users.findById(userId);
     if (!user?.totp_secret) {
       throw yskError(ErrorCodes.VALIDATION, { httpStatus: 400, messageKey: 'errors.auth.totpBeginFirst' });
@@ -499,8 +514,14 @@ export class AuthService {
     const secret = this.resolveTotpSecret(userId, user.totp_secret);
     const step = matchTotpStep(secret, code);
     if (step == null) {
-      throw yskError(ErrorCodes.VALIDATION, { httpStatus: 400, messageKey: 'errors.auth.totpInvalid' });
+      const fail = recordRateLimitFailure('totp', userId);
+      throw yskError(ErrorCodes.VALIDATION, {
+        httpStatus: fail.locked ? 429 : 400,
+        messageKey: fail.locked ? 'errors.auth.rateLimited' : 'errors.auth.totpInvalid',
+        details: fail.locked ? { locked: true, retryAfterSec: fail.retryAfterSec } : undefined,
+      });
     }
+    clearRateLimit('totp', userId);
     const recoveryCodes = generateRecoveryCodes(10);
     const hashes = recoveryCodes.map(hashRecoveryCode);
     this.users.updateTotp(userId, {
@@ -653,16 +674,33 @@ export class AuthService {
    * Self-service password change. Clears must_change_password on success.
    */
   changeOwnPassword(userId: string, currentPassword: string, nextPassword: string): UserDto {
+    const rl = checkRateLimit('password-change', userId);
+    if (!rl.ok) {
+      throw yskError(ErrorCodes.RATE_LIMITED, {
+        httpStatus: 429,
+        messageKey: 'errors.auth.rateLimited',
+        details: { retryAfterSec: rl.retryAfterSec, locked: true },
+      });
+    }
     const user = this.users.findById(userId);
     if (!user) {
       throw yskError(ErrorCodes.NOT_FOUND, { httpStatus: 404, messageKey: 'errors.auth.userNotFound' });
     }
     if (!verifyPassword(currentPassword, user.password_salt, user.password_hash)) {
-      throw yskError(ErrorCodes.UNAUTHORIZED, {
-        httpStatus: 401,
-        messageKey: 'errors.auth.badCredentials',
+      const fail = recordRateLimitFailure('password-change', userId);
+      this.audit?.append({
+        actor: user.username,
+        action: 'auth.password.change',
+        detail: { self: true, ok: false, failures: fail.failures, locked: fail.locked },
+        ok: false,
+      });
+      throw yskError(fail.locked ? ErrorCodes.RATE_LIMITED : ErrorCodes.UNAUTHORIZED, {
+        httpStatus: fail.locked ? 429 : 401,
+        messageKey: fail.locked ? 'errors.auth.rateLimited' : 'errors.auth.badCredentials',
+        details: fail.locked ? { locked: true, retryAfterSec: fail.retryAfterSec } : undefined,
       });
     }
+    clearRateLimit('password-change', userId);
     const policy = assessPassword(nextPassword);
     if (!policy.ok || isBootstrapDefaultPassword(nextPassword)) {
       throw yskError(ErrorCodes.VALIDATION, {
@@ -764,14 +802,19 @@ export class AuthService {
         details: { idleTimeout: true },
       });
     }
+    const user = this.users.findById(session.user_id);
+    if (!user) {
+      this.sessions.delete(token);
+      throw yskError(ErrorCodes.UNAUTHORIZED, { httpStatus: 401, messageKey: 'errors.auth.userNotFound' });
+    }
+    if (user.suspended) {
+      this.sessions.deleteOthers(user.id, '');
+      throw yskError(ErrorCodes.FORBIDDEN, { httpStatus: 403, messageKey: 'errors.auth.accountSuspended' });
+    }
     // Touch at most every 60s to reduce writes
     const lastSeen = Date.parse(session.last_seen_at ?? '0');
     if (!Number.isFinite(lastSeen) || now - lastSeen > 60_000) {
       this.sessions.touch(token, nowIso);
-    }
-    const user = this.users.findById(session.user_id);
-    if (!user) {
-      throw yskError(ErrorCodes.UNAUTHORIZED, { httpStatus: 401, messageKey: 'errors.auth.userNotFound' });
     }
     return toDto(user);
   }
@@ -810,6 +853,14 @@ export class AuthService {
   }
 
   private assertTotpOrRecovery(userId: string, code: string): void {
+    const rl = checkRateLimit('totp', userId);
+    if (!rl.ok) {
+      throw yskError(ErrorCodes.RATE_LIMITED, {
+        httpStatus: 429,
+        messageKey: 'errors.auth.rateLimited',
+        details: { retryAfterSec: rl.retryAfterSec, locked: true },
+      });
+    }
     const user = this.users.findById(userId);
     if (!user?.totp_secret) {
       throw yskError(ErrorCodes.VALIDATION, { httpStatus: 400, messageKey: 'errors.auth.totpNotEnabled' });
@@ -819,20 +870,29 @@ export class AuthService {
     if (code.includes('-') || code.length > 8) {
       const cons = consumeRecoveryCode(user.totp_recovery_hashes ?? [], code);
       if (cons.ok) {
+        clearRateLimit('totp', userId);
         this.users.updateTotp(userId, { totp_recovery_hashes: cons.remaining });
         return;
       }
     }
     const step = matchTotpStep(secret, code);
     if (step == null) {
-      throw yskError(ErrorCodes.VALIDATION, { httpStatus: 400, messageKey: 'errors.auth.totpInvalid' });
-    }
-    if (user.totp_last_step != null && step <= user.totp_last_step) {
-      throw yskError(ErrorCodes.VALIDATION, {
-        messageKey: 'errors.auth.totpReplay',
-        httpStatus: 400,
+      const fail = recordRateLimitFailure('totp', userId);
+      throw yskError(fail.locked ? ErrorCodes.RATE_LIMITED : ErrorCodes.VALIDATION, {
+        httpStatus: fail.locked ? 429 : 400,
+        messageKey: fail.locked ? 'errors.auth.rateLimited' : 'errors.auth.totpInvalid',
+        details: fail.locked ? { locked: true, retryAfterSec: fail.retryAfterSec } : undefined,
       });
     }
+    if (user.totp_last_step != null && step <= user.totp_last_step) {
+      const fail = recordRateLimitFailure('totp', userId);
+      throw yskError(fail.locked ? ErrorCodes.RATE_LIMITED : ErrorCodes.VALIDATION, {
+        messageKey: fail.locked ? 'errors.auth.rateLimited' : 'errors.auth.totpReplay',
+        httpStatus: fail.locked ? 429 : 400,
+        details: fail.locked ? { locked: true, retryAfterSec: fail.retryAfterSec } : undefined,
+      });
+    }
+    clearRateLimit('totp', userId);
     this.users.updateTotp(userId, { totp_last_step: step });
   }
 }

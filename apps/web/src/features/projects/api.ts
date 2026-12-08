@@ -71,6 +71,41 @@ export const projectsApi = {
         created_at: string;
       }>;
     }>(`/api/v1/projects/${id}/deploy-history?limit=${limit}`),
+  releases: (id: string) =>
+    api.requestRaw<{
+      ok?: boolean;
+      current?: string | null;
+      releases?: Array<{
+        id: string;
+        name?: string;
+        createdAt?: string;
+        mtime?: string;
+        current?: boolean;
+        active?: boolean;
+        commit?: string;
+      }>;
+      items?: Array<{
+        id: string;
+        name?: string;
+        createdAt?: string;
+        mtime?: string;
+        current?: boolean;
+        active?: boolean;
+        commit?: string;
+      }>;
+    }>(`/api/v1/projects/${id}/releases`),
+  rollback: (id: string, releaseId: string) =>
+    api.requestRaw<{
+      ok?: boolean;
+      release?: string;
+      releaseId?: string;
+      notes?: string[];
+      blocked?: boolean;
+      blockMessage?: string;
+    }>(`/api/v1/projects/${id}/rollback`, {
+      method: 'POST',
+      body: JSON.stringify({ releaseId, release: releaseId, id: releaseId }),
+    }),
   applyPhpFpm: (id: string, body?: { phpVersion?: string; enable?: boolean }) =>
     api.requestRaw(`/api/v1/projects/${id}/php-fpm`, {
       method: 'POST',

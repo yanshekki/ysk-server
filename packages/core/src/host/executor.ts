@@ -9,13 +9,21 @@ import {
   readFileSync,
   readdirSync,
   statSync,
+  lstatSync,
+  realpathSync,
+  readlinkSync,
   writeFileSync,
   rmSync,
   existsSync,
   appendFileSync,
 } from 'node:fs';
 import { cpus, freemem, loadavg, totalmem, uptime, hostname, platform, arch, release } from 'node:os';
-import { resolve as pathResolve, sep as pathSep } from 'node:path';
+import {
+  basename as pathBasename,
+  dirname as pathDirname,
+  resolve as pathResolve,
+  sep as pathSep,
+} from 'node:path';
 import { promisify } from 'node:util';
 import { ErrorCodes, YskError, yskError, tl } from 'ysk-server-shared';
 import { isReadOnlyDockerArgv } from '../hosting/docker/argv.js';
@@ -269,19 +277,67 @@ export class LocalHostExecutor implements HostExecutor {
 }
 
 /**
- * Boundary-safe path containment (resolve + prefix). Prevents `/tmp/../etc` escaping
- * string-prefix roots.
+ * Resolve `rawPath` through `realpathSync` on its deepest existing ancestor
+ * (and follow dangling symlinks via `lstatSync`/`readlinkSync`) so symlink escapes
+ * out of a sandbox root are caught even before the leaf file exists.
+ * Returns `null` if a symlink loop is detected.
+ */
+export function resolveRealPathWithAncestors(rawPath: string, depth = 0): string | null {
+  if (depth > 16) return null;
+  const abs = pathResolve(rawPath);
+  let cur = abs;
+  const tail: string[] = [];
+  while (true) {
+    try {
+      const real = realpathSync(cur);
+      return tail.length ? pathResolve(real, ...tail.reverse()) : real;
+    } catch {
+      try {
+        const lst = lstatSync(cur);
+        if (lst.isSymbolicLink()) {
+          const linkTarget = readlinkSync(cur);
+          const nextTarget = pathResolve(pathDirname(cur), linkTarget);
+          const resolvedLink = resolveRealPathWithAncestors(nextTarget, depth + 1);
+          if (!resolvedLink) return null;
+          return tail.length ? pathResolve(resolvedLink, ...tail.reverse()) : resolvedLink;
+        }
+      } catch {
+        /* component does not exist on disk */
+      }
+      const parent = pathDirname(cur);
+      if (parent === cur) {
+        return tail.length ? pathResolve(cur, ...tail.reverse()) : cur;
+      }
+      tail.push(pathBasename(cur));
+      cur = parent;
+    }
+  }
+}
+
+/**
+ * Boundary-safe path containment (resolve + realpath on existing ancestors + prefix).
+ * Prevents `/tmp/../etc` and symlink escapes out of allowed roots.
  */
 export function pathUnderRoot(root: string, target: string): boolean {
   if (!root || !target) return false;
   if (target.includes('\0') || root.includes('\0')) return false;
-  const rootAbs = pathResolve(root);
-  const abs = pathResolve(target);
-  if (abs === rootAbs) return true;
-  // Bare filesystem root `/` only matches exact `/`
-  if (rootAbs === pathSep) return abs === pathSep;
-  const prefix = rootAbs.endsWith(pathSep) ? rootAbs : rootAbs + pathSep;
-  return abs.startsWith(prefix);
+  const rootLex = pathResolve(root);
+  const targetLex = pathResolve(target);
+  // Lexical check first
+  if (rootLex === pathSep) {
+    if (targetLex !== pathSep) return false;
+  } else {
+    const lexPrefix = rootLex.endsWith(pathSep) ? rootLex : rootLex + pathSep;
+    if (targetLex !== rootLex && !targetLex.startsWith(lexPrefix)) return false;
+  }
+  // Realpath check across existing ancestors / symlinks
+  const rootReal = resolveRealPathWithAncestors(rootLex);
+  const targetReal = resolveRealPathWithAncestors(targetLex);
+  if (!rootReal || !targetReal) return false;
+  if (targetReal === rootReal) return true;
+  if (rootReal === pathSep) return targetReal === pathSep;
+  const prefix = rootReal.endsWith(pathSep) ? rootReal : rootReal + pathSep;
+  return targetReal.startsWith(prefix);
 }
 
 /**
@@ -319,7 +375,6 @@ const READ_ONLY_SIMPLE_BINS = new Set([
   'ps',
   'which',
   'type',
-  'command',
   'test',
   '[',
   'ls',
@@ -342,7 +397,6 @@ const READ_ONLY_SIMPLE_BINS = new Set([
   'getconf',
   'nproc',
   'arch',
-  'env',
   'printenv',
   'dig',
   'host',

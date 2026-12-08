@@ -344,6 +344,12 @@
   margin-top: var(--space-2);
 }
 
+@media (max-width: 520px) {
+  .ops-shortcuts {
+    grid-template-columns: 1fr;
+  }
+}
+
 .ops-shortcut {
   display: flex;
   flex-direction: column;
@@ -396,12 +402,13 @@
   color: var(--text-sub);
   font-size: var(--text-sm);
   font-weight: 650;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .ops-chip--active {
-  background: var(--text-main);
-  border-color: var(--text-main);
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
   color: #fff;
 }
 
@@ -414,7 +421,7 @@
   font-weight: 800;
   display: inline-grid;
   place-items: center;
-  background: rgba(15, 23, 42, 0.08);
+  background: var(--bg-subtle);
 }
 
 .ops-chip--active .ops-chip__n {
@@ -718,6 +725,16 @@
   min-width: 10rem;
 }
 
+@media (max-width: 640px) {
+  .page-toolbar__search,
+  .page-toolbar select {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    flex: 1 1 100%;
+  }
+}
+
 /* —— Project detail: primary actions (in page header actions slot) —— */
 .project-primary-actions {
   flex-wrap: wrap;
@@ -779,7 +796,8 @@
   margin: 0;
   line-height: 1.25;
   overflow: visible;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 .feature-page .page-header p {
@@ -848,16 +866,27 @@
 
   .page-header__actions .action-bar,
   .feature-page .page-header__actions .action-bar,
-  .feature-page .page-header__actions .btn-row {
+  .feature-page .page-header__actions .btn-row,
+  .feature-page .page-header__actions .def-head-actions,
+  .feature-page .page-header__actions .lc-head-actions {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
   }
 
-  .page-header__actions .action-bar .btn:last-child,
-  .feature-page .page-header__actions .action-bar .btn:last-child,
-  .feature-page .page-header__actions .btn-row .btn:last-child {
+  .page-header__actions .action-bar > :nth-child(odd):last-child,
+  .feature-page .page-header__actions .action-bar > :nth-child(odd):last-child,
+  .feature-page .page-header__actions .btn-row > :nth-child(odd):last-child,
+  .feature-page .page-header__actions .def-head-actions > :nth-child(odd):last-child,
+  .feature-page .page-header__actions .lc-head-actions > :nth-child(odd):last-child {
     grid-column: 1 / -1;
+  }
+
+  .page-header__actions .btn,
+  .feature-page .page-header__actions .btn {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .page-status,
@@ -872,7 +901,7 @@
 
   .page-status__chips {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.4rem 0.75rem;
     width: 100%;
   }

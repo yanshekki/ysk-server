@@ -83,9 +83,61 @@ export function isHostingRuntime(value: string): value is ProjectRuntimeKind {
   );
 }
 
+function stripUnitCtl(s: string): string {
+  return String(s ?? '').replace(/[\r\n\0]+/g, '').trim();
+}
+
+/**
+ * Auto-detect highest installed PHP-FPM / PHP minor version (e.g. '8.3' on Ubuntu 24.04)
+ * instead of hardcoding '8.2' when no explicit PHP version is pinned.
+ * Falls back to '8.2' when no /etc/php/<X.Y>/fpm directory is present.
+ */
+export function detectInstalledPhpVersion(
+  host?: { pathExists?: (p: string) => boolean },
+  etcPhpDir = '/etc/php',
+): string {
+  const candidates = new Set<string>();
+  const checkExists = (p: string) => {
+    try {
+      return host?.pathExists ? host.pathExists(p) : existsSync(p);
+    } catch {
+      return false;
+    }
+  };
+  try {
+    if (existsSync(etcPhpDir)) {
+      for (const entry of readdirSync(etcPhpDir)) {
+        if (!/^\d+\.\d+$/.test(entry)) continue;
+        if (
+          checkExists(join(etcPhpDir, entry, 'fpm')) ||
+          existsSync(join(etcPhpDir, entry, 'fpm'))
+        ) {
+          candidates.add(entry);
+        }
+      }
+    }
+  } catch {
+    /* non-Linux or unreadable */
+  }
+  if (candidates.size === 0 && host?.pathExists) {
+    for (const minor of ['8.4', '8.3', '8.2', '8.1']) {
+      if (checkExists(`${etcPhpDir}/${minor}/fpm`)) {
+        candidates.add(minor);
+      }
+    }
+  }
+  if (candidates.size === 0) return '8.2';
+  const sorted = [...candidates].sort((a, b) => {
+    const [aMaj, aMin] = a.split('.').map((n) => parseInt(n, 10) || 0);
+    const [bMaj, bMin] = b.split('.').map((n) => parseInt(n, 10) || 0);
+    return aMaj !== bMaj ? aMaj - bMaj : aMin - bMin;
+  });
+  return sorted[sorted.length - 1] ?? '8.2';
+}
+
 /** Default version string per runtime when client omits runtimeVersion. */
 export function defaultRuntimeVersion(runtime: ProjectRuntimeKind | string): string {
-  if (runtime === 'php') return '8.2';
+  if (runtime === 'php') return detectInstalledPhpVersion();
   if (runtime === 'node') return '20';
   if (runtime === 'python') return '3.12';
   if (runtime === 'go') return '1.22';
@@ -384,7 +436,7 @@ export function renderNodeProcessUnit(opts: {
 
 /** Quote ExecStart tokens that contain spaces/meta (systemd argv split). */
 export function shellQuoteUnitArg(s: string): string {
-  const v = String(s ?? '');
+  const v = stripUnitCtl(String(s ?? ''));
   if (!v) return "''";
   if (/^[A-Za-z0-9_./:=+-]+$/.test(v)) return v;
   return `'${v.replace(/'/g, `'\\''`)}'`;
@@ -409,21 +461,29 @@ export function renderProcessUnit(opts: {
 }): string {
   const limits: string[] = [];
   if (opts.memoryMax) {
-    limits.push(`MemoryMax=${opts.memoryMax}`);
-    limits.push(`MemoryHigh=${opts.memoryMax}`);
+    const cleanMem = stripUnitCtl(opts.memoryMax);
+    if (cleanMem) {
+      limits.push(`MemoryMax=${cleanMem}`);
+      limits.push(`MemoryHigh=${cleanMem}`);
+    }
   }
   if (opts.cpuQuotaPercent != null && opts.cpuQuotaPercent > 0) {
     limits.push(`CPUQuota=${Math.min(10000, Math.floor(opts.cpuQuotaPercent))}%`);
   }
   if (opts.limitNOFILE != null && opts.limitNOFILE > 0) {
-    limits.push(`LimitNOFILE=${opts.limitNOFILE}`);
+    limits.push(`LimitNOFILE=${Math.floor(opts.limitNOFILE)}`);
   }
   if (opts.tasksMax != null && opts.tasksMax > 0) {
     limits.push(`TasksMax=${Math.floor(opts.tasksMax)}`);
   }
-  const home =
+  const cleanProjectName = stripUnitCtl(opts.projectName);
+  const cleanLinuxUser = stripUnitCtl(opts.linuxUser);
+  const cleanAppDir = stripUnitCtl(opts.appDir);
+  const cleanExecStart = stripUnitCtl(opts.execStart);
+  const home = stripUnitCtl(
     opts.homeDir ??
-    (opts.appDir.endsWith('/app') ? opts.appDir.slice(0, -4) : opts.appDir);
+      (cleanAppDir.endsWith('/app') ? cleanAppDir.slice(0, -4) : cleanAppDir),
+  );
   const harden = opts.harden !== false;
   const hardenLines = harden
     ? [
@@ -443,19 +503,24 @@ export function renderProcessUnit(opts: {
     PORT: String(opts.port),
     ...opts.env,
   })
-    .map(([k, v]) => `Environment=${k}=${v}`)
+    .map(([k, v]) => {
+      const cleanKey = stripUnitCtl(k).replace(/[^A-Za-z0-9_]/g, '');
+      if (!cleanKey) return '';
+      return `Environment=${cleanKey}=${stripUnitCtl(String(v ?? ''))}`;
+    })
+    .filter(Boolean)
     .join('\n');
   return `[Unit]
-Description=YSK Server project ${opts.projectName}
+Description=YSK Server project ${cleanProjectName}
 After=network.target
 
 [Service]
 Type=simple
-User=${opts.linuxUser}
-Group=${opts.linuxUser}
-WorkingDirectory=${opts.appDir}
+User=${cleanLinuxUser}
+Group=${cleanLinuxUser}
+WorkingDirectory=${cleanAppDir}
 ${envLines}
-ExecStart=${opts.execStart}
+ExecStart=${cleanExecStart}
 Restart=on-failure
 RestartSec=5
 # Cap crash loops (wrong binary / 203/EXEC) — avoid hundreds of restarts
@@ -765,8 +830,11 @@ export function renderPhpVhost(opts: {
   bind?: string;
   port?: number;
 }): string {
-  const bind = opts.bind ?? apacheBackendBind();
+  const bind = stripUnitCtl(opts.bind ?? apacheBackendBind());
   const port = opts.port ?? apacheBackendPort();
+  const docRoot = stripUnitCtl(opts.docRoot);
+  const poolName = stripUnitCtl(opts.poolName).replace(/[^A-Za-z0-9_.-]/g, '');
+  const phpVersion = stripUnitCtl(opts.phpVersion).replace(/[^0-9.]/g, '');
   const domain = sanitizeNginxServerNameList(opts.domain);
   const aliasesRaw = Array.isArray(opts.serverAliases)
     ? opts.serverAliases.join(' ')
@@ -776,13 +844,13 @@ export function renderPhpVhost(opts: {
     .map((s) => sanitizeNginxServerNameToken(s.trim()))
     .filter((s): s is string => Boolean(s) && s !== domain);
   const aliasLine = aliases.length ? `  ServerAlias ${aliases.join(' ')}\n` : '';
-  const sock = `/run/php/php${opts.phpVersion}-fpm-${opts.poolName}.sock`;
+  const sock = `/run/php/php${phpVersion}-fpm-${poolName}.sock`;
   return `# YSK PHP site — Apache backend (Nginx proxies here; FPM handles .php)
 <VirtualHost ${bind}:${port}>
   ServerName ${domain}
-${aliasLine}  DocumentRoot ${opts.docRoot}
+${aliasLine}  DocumentRoot ${docRoot}
   DirectoryIndex index.php index.html
-  <Directory ${opts.docRoot}>
+  <Directory ${docRoot}>
     Options FollowSymLinks
     AllowOverride All
     Require all granted
@@ -792,8 +860,8 @@ ${aliasLine}  DocumentRoot ${opts.docRoot}
   </FilesMatch>
   # Trust X-Forwarded-* from local Nginx
   SetEnvIf X-Forwarded-Proto https HTTPS=on
-  ErrorLog \${APACHE_LOG_DIR}/ysk-${opts.poolName}-error.log
-  CustomLog \${APACHE_LOG_DIR}/ysk-${opts.poolName}-access.log combined
+  ErrorLog \${APACHE_LOG_DIR}/ysk-${poolName}-error.log
+  CustomLog \${APACHE_LOG_DIR}/ysk-${poolName}-access.log combined
 </VirtualHost>
 `;
 }

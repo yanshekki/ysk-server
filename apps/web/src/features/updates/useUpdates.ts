@@ -461,6 +461,7 @@ export function useUpdates() {
         stream?.finish(job.id, {
           ok: r.ok !== false && !r.blockMessage,
           error: r.ok === false ? r.blockMessage || r.message : undefined,
+          toast: false,
         });
       }
       const notes = sanitizeOperatorNotes(r.notes);
@@ -510,7 +511,7 @@ export function useUpdates() {
       if (isPanelRestartDisconnect(e)) {
         if (job) {
           stream?.appendLog(job.id, { stream: 'status', line: t('updates.panelRestarting') });
-          stream?.finish(job.id, { ok: true });
+          stream?.finish(job.id, { ok: true, toast: false });
         }
         await finishSelfAfterRestart(expectVersion);
         return { ok: true, applied: true, restarting: true, notes: [] };
@@ -520,7 +521,7 @@ export function useUpdates() {
         (raw.match(/npm notice/gi) || []).length >= 2 || /Tarball Contents/i.test(raw)
           ? t('notes.auto.selfUpgradeHint')
           : raw;
-      if (job) stream?.finish(job.id, { ok: false, error: m });
+      if (job) stream?.finish(job.id, { ok: false, error: m, toast: false });
       setError(null);
       if (shouldToastUpdateError(e)) {
         toast.error(m);

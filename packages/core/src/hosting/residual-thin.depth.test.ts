@@ -884,13 +884,14 @@ describe('hosting residual thin — service-matrix + pm2 + software', () => {
           if (j.includes('command -v pm2')) {
             return { stdout: '/usr/bin/pm2\n', exitCode: 0 };
           }
-          if (argv[0] === 'pm2' && argv[1] === 'jlist') {
+          const pm2Idx = argv.indexOf('pm2');
+          if (pm2Idx >= 0 && argv[pm2Idx + 1] === 'jlist') {
             return {
               stdout: JSON.stringify([{ name: appName, pid: 4242 }]),
               exitCode: 0,
             };
           }
-          if (argv[0] === 'pm2') return { exitCode: 0 };
+          if (pm2Idx >= 0) return { exitCode: 0 };
           return { exitCode: 0 };
         },
       });

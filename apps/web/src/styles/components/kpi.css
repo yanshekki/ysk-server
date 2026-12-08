@@ -22,12 +22,12 @@
   align-items: stretch;
 }
 
-.kpi-grid--panel.kpi-grid--4,
-.dash-kpi-grid {
+.kpi-grid--panel.kpi-grid--4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.kpi-grid--panel.kpi-grid--3 {
+.kpi-grid--panel.kpi-grid--3,
+.dash-kpi-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -104,8 +104,8 @@
   min-height: 2.5rem;
   background: linear-gradient(
     180deg,
-    rgba(248, 250, 252, 0.95) 0%,
-    rgba(255, 255, 255, 0.4) 100%
+    color-mix(in srgb, var(--surface-elevated) 92%, var(--bg-subtle)) 0%,
+    var(--bg-white) 100%
   );
 }
 

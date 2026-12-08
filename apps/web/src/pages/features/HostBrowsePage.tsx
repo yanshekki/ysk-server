@@ -114,6 +114,8 @@ export function HostBrowsePage() {
   const abortRef = useRef(false);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const liveRef = useRef<HTMLImageElement | null>(null);
+  const mobileKeyRef = useRef<HTMLInputElement | null>(null);
+  const touchLastYRef = useRef<number | null>(null);
   const frameWrapRef = useRef<HTMLDivElement | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const lastFrameAt = useRef(0);
@@ -1032,6 +1034,15 @@ export function HostBrowsePage() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      title={t('common.keyboard', { defaultValue: 'Keyboard' })}
+                      aria-label={t('common.keyboard', { defaultValue: 'Keyboard' })}
+                      onClick={() => mobileKeyRef.current?.focus()}
+                    >
+                      ⌨
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       title={t('hostBrowse.fullscreen')}
                       onClick={() => {
                         const el = frameWrapRef.current;
@@ -1526,6 +1537,23 @@ export function HostBrowsePage() {
                     onKeyDown={onLiveKey}
                     onKeyUp={onLiveKey}
                   >
+                    <input
+                      ref={mobileKeyRef}
+                      type="text"
+                      className="visually-hidden"
+                      aria-label={t('common.keyboard', { defaultValue: 'Keyboard' })}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      onKeyDown={onLiveKey}
+                      onInput={(e) => {
+                        const val = e.currentTarget.value;
+                        if (val) {
+                          sendWs({ t: 'type', text: val });
+                          e.currentTarget.value = '';
+                        }
+                      }}
+                    />
                     {audioStatus?.enabled && !audioUnlocked ? (
                       <div className="hb-audio-unlock">
                         <Button
@@ -1572,6 +1600,34 @@ export function HostBrowsePage() {
                           if (e.buttons === 1) onLivePointer('move', e);
                         }}
                         onWheel={(e) => onLivePointer('wheel', e)}
+                        onTouchStart={(e) => {
+                          if (e.touches.length === 1) {
+                            touchLastYRef.current = e.touches[0]!.clientY;
+                          }
+                        }}
+                        onTouchMove={(e) => {
+                          if (e.touches.length !== 1 || touchLastYRef.current == null) return;
+                          const curY = e.touches[0]!.clientY;
+                          const dy = touchLastYRef.current - curY;
+                          if (Math.abs(dy) < 4) return;
+                          touchLastYRef.current = curY;
+                          const ws = wsRef.current;
+                          if (ws && ws.readyState === WebSocket.OPEN) {
+                            ws.send(
+                              JSON.stringify({
+                                t: 'mouse',
+                                type: 'wheel',
+                                x: Math.round(liveSize.w / 2),
+                                y: Math.round(liveSize.h / 2),
+                                deltaX: 0,
+                                deltaY: Math.round(dy * 1.5),
+                              }),
+                            );
+                          }
+                        }}
+                        onTouchEnd={() => {
+                          touchLastYRef.current = null;
+                        }}
                       />
                     ) : (
                       <div className="hb-live__wait">

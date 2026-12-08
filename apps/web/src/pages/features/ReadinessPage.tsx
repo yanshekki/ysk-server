@@ -12,6 +12,7 @@ import {
   FeaturePageLayout,
   LoadingBlock,
   PageTabs,
+  SystemWorkspaceBar,
   buttonClassName } from '../../shared/components/ui';
 import { systemApi } from '../../features/system';
 import type {
@@ -672,6 +673,7 @@ export function ReadinessPage() {
         </>
       }
     >
+      <SystemWorkspaceBar />
       {error ? <Alert variant="error">{error}</Alert> : null}
       {busy && !report ? <LoadingBlock label={t('readiness.loadingProbe')} /> : null}
 

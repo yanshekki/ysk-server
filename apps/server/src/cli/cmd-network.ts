@@ -4,6 +4,7 @@
  *   exposure list|get|put|sync
  *   real-ip status|set|refresh   (also top-level `real-ip`)
  */
+import { networkInterfaces } from 'node:os';
 import {
   listDesired,
   getServiceExposureStatus,
@@ -15,19 +16,28 @@ import {
   patchRealIpConfig,
   applyRealIpArtifacts,
   refreshRealIpCidrs,
+  collectNetworkSnapshot,
+  type NetInterface,
 } from 'ysk-server-core';
 import { YSK_SERVICE_PORTS, defaultPortsForService } from 'ysk-server-shared';
-import { cliPositionals } from '../cli-argv.js';
+import { applyLimit, cliPositionals } from '../cli-argv.js';
 import type { AppContext } from '../app-context.js';
 import type { CliHelpers } from './cmd-vpn.js';
 
 function needExecute(
+  ctx: AppContext,
   h: CliHelpers,
   args: string[],
   msg: string,
 ): number | null {
-  if (h.wantsHostExecute(args)) return null;
-  h.printJson({ ok: false, blocked: true, dryRun: true, notes: [msg] });
+  if (h.wantsHostExecute(args) && ctx.host.executeEnabled()) return null;
+  h.printJson({
+    ok: false,
+    blocked: true,
+    dryRun: true,
+    requiresExecute: true,
+    notes: [msg],
+  });
   return 3;
 }
 
@@ -74,7 +84,72 @@ export async function runNetworkCommand(
     return runRealIp(ctx, args, tokens.slice(1), h);
   }
 
+  const usage =
+    'Usage: ysk-server network ifaces [--name IFACE] [--limit N]\n' +
+    '       ysk-server network exposure list|get|put|sync\n' +
+    '       ysk-server network real-ip status|set|refresh\n' +
+    '       ysk-server real-ip status|set|refresh';
   const sub = tokens[1] ?? 'exposure';
+
+  if (sub === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'network', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
+
+  if (sub === 'ifaces' || sub === 'interfaces' || sub === 'iface') {
+    const snap = await collectNetworkSnapshot(ctx.host);
+    let interfaces: NetInterface[] = snap.interfaces;
+    let source: 'iproute2' | 'os' = 'iproute2';
+    if (interfaces.length === 0) {
+      source = 'os';
+      const osMap = networkInterfaces();
+      interfaces = Object.entries(osMap).map(([name, addrs], idx) => {
+        const list = addrs ?? [];
+        const isLoopback = list.length > 0 && list.every((a) => a.internal);
+        return {
+          name,
+          ifindex: idx + 1,
+          mac: list.find((a) => a.mac && a.mac !== '00:00:00:00:00:00')?.mac,
+          operstate: 'UP',
+          flags: isLoopback ? ['LOOPBACK', 'UP'] : ['BROADCAST', 'MULTICAST', 'UP'],
+          isLoopback,
+          addrs: list.map((a) => ({
+            family: a.family === 'IPv6' ? ('inet6' as const) : ('inet' as const),
+            local: a.address,
+            prefixlen: a.cidr?.includes('/')
+              ? Number(a.cidr.split('/')[1]) || (a.family === 'IPv6' ? 64 : 24)
+              : a.family === 'IPv6'
+                ? 64
+                : 24,
+            scope: a.internal ? 'host' : a.address.startsWith('fe80:') ? 'link' : 'global',
+          })),
+        };
+      });
+    }
+    const wantName = (h.getOpt(args, '--name') ?? tokens[2] ?? '').trim();
+    if (wantName) {
+      interfaces = interfaces.filter((iface) => iface.name === wantName);
+    }
+    const limited = applyLimit(interfaces, args);
+    h.printJson({
+      ok: snap.ok || limited.meta.total > 0,
+      source,
+      interfaces: limited.items,
+      routes: snap.routes,
+      dns: snap.dns,
+      backend: snap.backend,
+      caps: snap.caps,
+      defaultGateway: snap.defaultGateway,
+      defaultDev: snap.defaultDev,
+      meta: limited.meta,
+      notes: snap.notes,
+    });
+    return 0;
+  }
 
   if (sub === 'exposure' || sub === 'service-exposure' || sub === 'svc') {
     return runExposure(ctx, args, tokens.slice(2), h);
@@ -89,11 +164,7 @@ export async function runNetworkCommand(
     return runExposure(ctx, args, ['list'], h);
   }
 
-  process.stderr.write(
-    'Usage: ysk-server network exposure list|get|put|sync\n' +
-      '       ysk-server network real-ip status|set|refresh\n' +
-      '       ysk-server real-ip status|set|refresh\n',
-  );
+  process.stderr.write(`${usage}\n`);
   return 2;
 }
 
@@ -171,9 +242,10 @@ async function runExposure(
     const sync = !h.hasFlag(args, '--no-sync');
     if (sync) {
       const blocked = needExecute(
+        ctx,
         h,
         args,
-        'Pass --execute to sync UFW/ysk-svc (or use --no-sync to only write desired state).',
+        'Pass --execute (with YSK_EXECUTE=1) to sync UFW/ysk-svc (or use --no-sync to only write desired state).',
       );
       if (blocked !== null) return blocked;
     }
@@ -202,9 +274,10 @@ async function runExposure(
 
   if (action === 'sync') {
     const blocked = needExecute(
+      ctx,
       h,
       args,
-      'Pass --execute to apply service exposure sync on the host.',
+      'Pass --execute (with YSK_EXECUTE=1) to apply service exposure sync on the host.',
     );
     if (blocked !== null) return blocked;
     const serviceId =
@@ -259,6 +332,15 @@ async function runRealIp(
   h: CliHelpers,
 ): Promise<number> {
   const action = tokens[0] ?? 'status';
+  if (action === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    const usage = 'Usage: ysk-server real-ip status|set|refresh [--provider …] [--execute]';
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'real-ip', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
 
   if (action === 'status' || action === 'get' || action === 'info') {
     const config = loadRealIpConfig(ctx.dataDir);
@@ -302,14 +384,12 @@ async function runRealIp(
     let art: { notes: string[]; written?: unknown } = { notes: [] };
     if (h.wantsHostExecute(args) || h.hasFlag(args, '--apply-artifacts')) {
       const blocked = needExecute(
+        ctx,
         h,
         args,
-        'Pass --execute to write Real-IP nginx/apache artifacts on the host.',
+        'Pass --execute (with YSK_EXECUTE=1) to write Real-IP nginx/apache artifacts on the host.',
       );
-      if (blocked !== null) {
-        h.printJson({ ok: true, config, dryRun: true, notes: ['Config saved; host artifacts not applied'] });
-        return 0;
-      }
+      if (blocked !== null) return blocked;
       art = await applyRealIpArtifacts({
         dataDir: ctx.dataDir,
         host: ctx.host,
@@ -327,9 +407,10 @@ async function runRealIp(
 
   if (action === 'refresh') {
     const blocked = needExecute(
+      ctx,
       h,
       args,
-      'Pass --execute to refresh CDN CIDR snapshots and re-apply Real-IP artifacts.',
+      'Pass --execute (with YSK_EXECUTE=1) to refresh CDN CIDR snapshots and re-apply Real-IP artifacts.',
     );
     if (blocked !== null) return blocked;
     const r = await refreshRealIpCidrs({ dataDir: ctx.dataDir, host: ctx.host });

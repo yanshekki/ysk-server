@@ -1,6 +1,7 @@
 export * from './project.js';
 export * from './project-service.js';
 export * from './project-ops.js';
+export * from './project-releases.js';
 export * from './project-user-run.js';
 export * from './project-os-user.js';
 export * from './project-isolation-status.js';
@@ -107,6 +108,7 @@ export * from './service-exposure/index.js';
 export * from './bt-tracker/index.js';
 export * from './validators/index.js';
 export * from './docker/index.js';
+export * from './docker-ops.js';
 export * from './fail2ban-ops.js';
 export * from './log-center/index.js';
 export * from './host-migrate/index.js';

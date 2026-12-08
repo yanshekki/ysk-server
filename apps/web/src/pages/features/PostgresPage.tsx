@@ -7,10 +7,12 @@ import { Link } from 'react-router-dom';
 import {
   WithPageGuide,
   DataTable,
+  DatabaseWorkspaceBar,
   ActionBar,
   Alert,
   Badge,
   Button,
+  buttonClassName,
   Card,
   CardSection,
   ConfirmDialog,
@@ -22,6 +24,7 @@ import {
   Modal,
   OpsResultPanel,
   ServerListFilters,
+  SoftwareInstallBanner,
   FormHint,
   CheckboxField } from '../../shared/components/ui';
 import type { OpsResultLike } from '../../shared/components/ui';
@@ -78,6 +81,20 @@ export function PostgresPage() {
   }
 
 
+  async function onInstall() {
+    await run(async () => {
+      try {
+        const r = await consoleApi.install('postgres');
+        await refreshSvc();
+        await dbs.refresh();
+        return r as unknown as OpsResultLike;
+      } catch (err) {
+        const m = err instanceof Error ? err.message : t('common.installFailed');
+        return { ok: false, blocked: true, blockMessage: m, notes: [m] };
+      }
+    }, t('common.installed'));
+  }
+
   async function onStart(exposure?: {
     exposureDecision?: 'keep-private' | 'public' | 'restricted';
     allowFrom?: string[];
@@ -131,10 +148,11 @@ export function PostgresPage() {
           { label: t('common.database'), value: dbs.items.length },
         ] }}
       actions={<ActionBar>
-          <Link to="/databases/postgres/service">
-            <Button variant="secondary" size="sm">
-              {t('db.serviceConsole')}
-            </Button>
+          <Link
+            to="/databases/postgres/service"
+            className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+          >
+            {t('db.serviceConsole')}
           </Link>
           <Button
             variant="secondary"
@@ -161,9 +179,23 @@ export function PostgresPage() {
         </ActionBar>
       }
     >
+      <DatabaseWorkspaceBar engine="postgres" />
       <WithPageGuide guideId="postgres">
 
       {error ? <Alert variant="error">{error}</Alert> : null}
+      {!probing && !installed ? (
+        <div className="u-mb-3">
+          <SoftwareInstallBanner
+            feature="postgres"
+            title={t('db.installPgBanner')}
+            showReadyActions={false}
+            onInstalled={() => {
+              void refreshSvc();
+              void dbs.refresh();
+            }}
+          />
+        </div>
+      ) : null}
       <Card>
         <CardSection title={t('db.serviceOverview')} description={t('db.readonlyProbe')}>
           <DescriptionList
@@ -199,9 +231,9 @@ export function PostgresPage() {
             {probing ? (
               <p className="muted u-text-sm u-mb-0">{t('common.loading')}</p>
             ) : !installed ? (
-              <p className="muted u-text-sm u-mb-0">
-                {t('db.installPgBanner')}
-              </p>
+              <Button variant="primary" size="md" loading={busy} onClick={() => void onInstall()}>
+                {t('common.install')}
+              </Button>
             ) : !running ? (
               <Button variant="primary" size="md" loading={busy} onClick={() => void onStart()}>
                 {t('fail2ban.startService')}

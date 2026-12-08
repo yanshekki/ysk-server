@@ -85,6 +85,7 @@ export { handleLogsRoutes } from './logs.js';
 export { handleMetricsOpsRoutes } from './metrics-ops.js';
 export { handleMetricsReadRoutes } from './metrics-read.js';
 export { handleMetricsRoutes } from './metrics.js';
+export { handleMonitoringAlertsRoutes } from './monitoring-alerts.js';
 export { handleMiscRoutes } from './misc.js';
 export { handleNetworkIfacesRoutes } from './network-ifaces.js';
 export { handleNetworkRoutes } from './network.js';

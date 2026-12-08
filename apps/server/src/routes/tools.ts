@@ -1,7 +1,9 @@
 /**
  * HTTP routes — extracted from http-server (Wave2 R2). Behaviour preserved.
  */
+import { mkdirSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { join } from 'node:path';
 import {
   type ResourceScope,
   type SystemRole,
@@ -34,6 +36,8 @@ export async function handleToolsRoutes(
           approvalId?: string;
           scope?: ResourceScope;
         };
+        const workspaceDir = join(ctx.dataDir, 'workspace');
+        mkdirSync(workspaceDir, { recursive: true });
         const result = await executeToolCall(
           {
             tool: data.tool ?? '',
@@ -50,7 +54,7 @@ export async function handleToolsRoutes(
             protection: ctx.protection,
             host: ctx.host,
             audit: ctx.audit,
-            dataDir: ctx.dataDir,
+            dataDir: workspaceDir,
             // Project homes often live under /home; still boundary-checked (no .. escape)
             fsRoots: ['/tmp', '/home'],
           },

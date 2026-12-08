@@ -54,3 +54,13 @@
   padding: 0.55rem 1rem;
   cursor: pointer;
 }
+
+@media (max-width: 480px) {
+  .ysk-error-boundary {
+    padding: 1rem;
+  }
+
+  .ysk-error-boundary__card {
+    padding: 1.25rem;
+  }
+}

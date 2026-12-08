@@ -25,6 +25,7 @@ import type { AuditRepository } from '../repositories/audit-repo.js';
 import { getAppTemplate, scaffoldAppTemplate, type AppTemplateId } from './app-templates.js';
 import {
   apacheBackendUpstream,
+  detectInstalledPhpVersion,
   normalizeRuntimeVersion,
   selectPhpRuntime,
 } from './runtime.js';
@@ -32,6 +33,7 @@ import { normalizeExtraLogDirs } from './project-logs.js';
 import { normalizeProjectDocRoot } from './project-ops.js';
 import { applyPm2Stop } from './pm2-apply.js';
 import { applyProjectWebGroupAccess } from './project-web-group.js';
+import { canSignalProjectPid, shellQuote } from './project-user-run.js';
 
 export type DeleteProjectResult = {
   ok: boolean;
@@ -217,12 +219,12 @@ export class ProjectService {
     );
 
     if (canOs && homeDir === canonicalHome) {
-      // Ensure ownership after writing control-plane files
+      // Ensure ownership after writing control-plane files (-h prevents symlink traversal)
       await this.host.runCommand(
         [
           'bash',
           '-c',
-          `chown -R ${plan.project.linuxUser}:${plan.project.linuxGroup} ${JSON.stringify(homeDir)} && chmod 750 ${JSON.stringify(homeDir)}`,
+          `chown -hR ${shellQuote(plan.project.linuxUser)}:${shellQuote(plan.project.linuxGroup)} ${shellQuote(homeDir)} && chmod 750 ${shellQuote(homeDir)}`,
         ],
         { timeoutMs: 15_000 },
       ).catch(() => undefined);
@@ -288,7 +290,7 @@ export class ProjectService {
           [
             'bash',
             '-c',
-            `chown -R ${plan.project.linuxUser}:${plan.project.linuxGroup} ${JSON.stringify(homeDir)} && chmod 750 ${JSON.stringify(homeDir)}`,
+            `chown -hR ${shellQuote(plan.project.linuxUser)}:${shellQuote(plan.project.linuxGroup)} ${shellQuote(homeDir)} && chmod 750 ${shellQuote(homeDir)}`,
           ],
           { timeoutMs: 15_000 },
         )
@@ -397,13 +399,13 @@ export class ProjectService {
         linuxUser: row.linux_user })
     ) {
       commands.push(
-        `cp -a ${JSON.stringify(previousHome + '/.')} ${JSON.stringify(canonicalHome + '/')} 2>/dev/null || true`,
+        `cp -a ${shellQuote(previousHome + '/.')} ${shellQuote(canonicalHome + '/')} 2>/dev/null || true`,
       );
     }
 
     commands.push(
-      `chown -R ${row.linux_user}:${row.linux_group} ${canonicalHome}`,
-      `chmod 750 ${canonicalHome}`,
+      `chown -hR ${shellQuote(row.linux_user)}:${shellQuote(row.linux_group)} ${shellQuote(canonicalHome)}`,
+      `chmod 750 ${shellQuote(canonicalHome)}`,
     );
     // Nginx/static: ysk-web group so www-data can read without world-readable home
     commands.push(...webGroupProvisionCommands(row.linux_user, canonicalHome));
@@ -716,7 +718,11 @@ export class ProjectService {
 
     // —— 1. Stop runners ——
     try {
-      const pm2 = await applyPm2Stop({ host: this.host, linuxUser: row.linux_user });
+      const pm2 = await applyPm2Stop({
+        host: this.host,
+        linuxUser: row.linux_user,
+        homeDir: row.home_dir,
+      });
       notes.push(...pm2.notes);
     } catch (e) {
       notes.push(`pm2 stop: ${e instanceof Error ? e.message : String(e)}`);
@@ -724,11 +730,15 @@ export class ProjectService {
 
     const pid = row.pid;
     if (pid) {
-      try {
-        process.kill(pid, 'SIGTERM');
-        notes.push(`SIGTERM pid=${pid}`);
-      } catch {
-        notes.push(`pid ${pid} already dead`);
+      if (await canSignalProjectPid(this.host, row, pid)) {
+        try {
+          process.kill(pid, 'SIGTERM');
+          notes.push(`SIGTERM pid=${pid}`);
+        } catch {
+          notes.push(`pid ${pid} already dead`);
+        }
+      } else {
+        notes.push(`refused SIGTERM pid=${pid} (uid mismatch)`);
       }
     }
     const pidfile = row.pidfile ?? join(row.home_dir, 'app.pid');
@@ -736,11 +746,15 @@ export class ProjectService {
       try {
         const n = Number(readFileSync(pidfile, 'utf8').trim());
         if (Number.isFinite(n) && n > 0 && n !== pid) {
-          try {
-            process.kill(n, 'SIGTERM');
-            notes.push(`SIGTERM pidfile pid=${n}`);
-          } catch {
-            /* */
+          if (await canSignalProjectPid(this.host, row, n)) {
+            try {
+              process.kill(n, 'SIGTERM');
+              notes.push(`SIGTERM pidfile pid=${n}`);
+            } catch {
+              /* */
+            }
+          } else {
+            notes.push(`refused SIGTERM pidfile pid=${n} (uid mismatch)`);
           }
         }
         unlinkSync(pidfile);
@@ -777,11 +791,12 @@ export class ProjectService {
       }
     }
     if (canSys) {
-      const sysNginx = `/etc/nginx/conf.d/${nginxFile}`;
+      const sysYskNginx = `/etc/nginx/conf.d/ysk-${nginxFile}`;
+      const sysLegacyNginx = `/etc/nginx/conf.d/${nginxFile}`;
       await this.host
-        .runCommand(['bash', '-c', `rm -f ${JSON.stringify(sysNginx)}`], { timeoutMs: 5_000 })
+        .runCommand(['rm', '-f', sysYskNginx, sysLegacyNginx], { timeoutMs: 5_000 })
         .then((r) => {
-          if (r.exitCode === 0) notes.push(`removed ${sysNginx}`);
+          if (r.exitCode === 0) notes.push(`removed ${sysYskNginx}`);
         })
         .catch(() => undefined);
       const nt = await this.host.runCommand(['nginx', '-t'], { timeoutMs: 10_000 });
@@ -796,7 +811,9 @@ export class ProjectService {
     }
 
     if (row.runtime === 'php') {
-      const ver = selectPhpRuntime(row.runtime_version || '8.2').version;
+      const ver = selectPhpRuntime(
+        row.runtime_version || detectInstalledPhpVersion(this.host),
+      ).version;
       const poolLocal = join(this.dataDir, 'php', ver, 'pool.d', `${row.linux_user}.conf`);
       if (existsSync(poolLocal)) {
         try {
@@ -823,10 +840,10 @@ export class ProjectService {
               'bash',
               '-c',
               [
-                `rm -f /etc/php/${ver}/fpm/pool.d/ysk-${row.linux_user}.conf 2>/dev/null || true`,
-                `systemctl reload php${ver}-fpm 2>/dev/null || true`,
-                `a2dissite ${site} 2>/dev/null || true`,
-                `rm -f /etc/apache2/sites-available/${site}.conf 2>/dev/null || true`,
+                `rm -f ${shellQuote(`/etc/php/${ver}/fpm/pool.d/ysk-${row.linux_user}.conf`)} 2>/dev/null || true`,
+                `systemctl reload ${shellQuote(`php${ver}-fpm`)} 2>/dev/null || true`,
+                `a2dissite ${shellQuote(site)} 2>/dev/null || true`,
+                `rm -f ${shellQuote(`/etc/apache2/sites-available/${site}.conf`)} ${shellQuote(`/etc/apache2/sites-enabled/${site}.conf`)} 2>/dev/null || true`,
                 `systemctl reload apache2 2>/dev/null || true`,
               ].join('; '),
             ],

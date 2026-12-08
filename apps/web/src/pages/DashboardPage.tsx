@@ -515,14 +515,17 @@ export function DashboardPage() {
         </Alert>
       ) : null}
       {loading ? <LoadingBlock /> : null}
-      {(() => {
+      {tab !== 'notifications' && (() => {
         const urgent = liveNotifs.filter(
-          (n) => n.level === 'critical' || n.level === 'warn',
+          (n) =>
+            (n.level === 'critical' || n.level === 'warn') &&
+            !(publicNo2fa && n.id === 'public-no-2fa') &&
+            !(redisInsecure && svcMatrix.length > 0 && /redis/i.test(n.id)),
         );
         if (!urgent.length) return null;
         const first = urgent[0]!;
         return (
-          <Alert variant={liveNotifCounts.critical > 0 ? 'error' : 'warn'}>
+          <Alert variant={urgent.some((n) => n.level === 'critical') ? 'error' : 'warn'}>
             <strong>
               {t('dashboard.barTitle', { count: urgent.length })}
             </strong>
@@ -778,46 +781,6 @@ export function DashboardPage() {
               </Card>
             ) : null}
 
-            {readiness?.score ? (
-              <Alert
-                variant={
-                  readiness.productionReady && readiness.score.missing === 0 ? 'ok' : 'warn'
-                }
-              >
-                <strong>{t('dashboard.readinessCheck')}</strong>
-                {readiness.score.missing > 0
-                  ? t('dashboard.readinessBlocked', { n: readiness.score.missing })
-                  : readiness.productionReady
-                    ? t('dashboard.prodOk')
-                    : t('dashboard.notFullyReady')}
-                {' · '}
-                {t('dashboard.modeScore', {
-                  mode:
-                    readiness.score.missing > 0
-                      ? t('dashboard.mode.blocked')
-                      : t(`dashboard.mode.${readiness.mode ?? 'degraded'}`),
-                  ready: readiness.score.ready,
-                  total: readiness.score.total,
-                })}
-                {' · '}
-                <Link to="/system/readiness">{t('dashboard.details')}</Link>
-              </Alert>
-            ) : null}
-
-            {expiringCerts && expiringCerts.length > 0 ? (
-              <Alert variant={expiringCerts.some((c) => c.days <= 7) ? 'error' : 'info'}>
-                <strong>{t('dashboard.certExpiryTitle')}</strong>
-                {expiringCerts
-                  .slice(0, 4)
-                  .map((c) =>
-                    `${c.domain}（${c.days < 0 ? t('dashboard.certExpired') : t('dashboard.certDays', { days: c.days })}）`,
-                  )
-                  .join(' · ')}
-                {' · '}
-                <Link to="/ssl">SSL</Link>
-              </Alert>
-            ) : null}
-
             {/* Security strip — notifications + apply honesty + shortcuts */}
             <Card>
               <CardSection
@@ -864,7 +827,15 @@ export function DashboardPage() {
                 {liveNotifs.length > 0 ? (
                   <ul className="list-plain list-spaced u-mb-3">
                     {liveNotifs
-                      .filter((n) => n.level === 'critical' || n.level === 'warn')
+                      .filter(
+                        (n) =>
+                          (n.level === 'critical' || n.level === 'warn') &&
+                          !(
+                            applyAudit &&
+                            (applyAudit.summary.bad > 0 || applyAudit.summary.warn > 0) &&
+                            /^apply-audit-/i.test(n.id)
+                          ),
+                      )
                       .slice(0, 5)
                       .map((n) => (
                         <li key={n.id}>
@@ -945,17 +916,6 @@ export function DashboardPage() {
             </Card>
 
             {(() => {
-              const memPct =
-                metrics?.memory && typeof metrics.memory === 'object'
-                  ? Math.round(
-                      ((metrics.memory as { usedRatio: number }).usedRatio || 0) * 100,
-                    )
-                  : null;
-              const loadStr = Array.isArray(metrics?.loadavg)
-                ? (metrics!.loadavg as number[])
-                    .map((n) => (typeof n === 'number' ? n.toFixed(2) : String(n)))
-                    .join(' · ')
-                : String(metrics?.loadavg ?? '—');
               const healthOk = health?.status === 'ok';
 
               return (
@@ -1009,52 +969,6 @@ export function DashboardPage() {
                     <footer className="dash-kpi__foot">
                       <Link to="/system/readiness" className="dash-kpi__link">
                         {t('dashboard.readinessLink')}
-                      </Link>
-                    </footer>
-                  </article>
-
-                  {/* Host metrics */}
-                  <article className="dash-kpi" role="listitem">
-                    <header className="dash-kpi__head">
-                      <span className="dash-kpi__label">{t('dashboard.hostMetrics')}</span>
-                      <span className="dash-kpi__hint">
-                        {metrics?.cpuCount != null ? `${String(metrics.cpuCount)} CPU` : '—'}
-                      </span>
-                    </header>
-                    <div className="dash-kpi__body">
-                      <p className="dash-kpi__value dash-kpi__value--sm">{loadStr}</p>
-                      <p className="dash-kpi__meta">{t('dashboard.loadAvg')}</p>
-                      {memPct != null ? (
-                        <div className="dash-kpi__meter">
-                          <div className="dash-kpi__meter-row">
-                            <span>{t('common.memory')}</span>
-                            <strong>{memPct}%</strong>
-                          </div>
-                          <div
-                            className="dash-kpi__meter-track"
-                            role="progressbar"
-                            aria-valuenow={memPct}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                          >
-                            <div
-                              className={`dash-kpi__meter-fill${
-                                memPct >= 90
-                                  ? ' is-danger'
-                                  : memPct >= 75
-                                    ? ' is-warn'
-                                    : ''
-                              } u-meter-fill`} style={{ ["--meter-pct" as string]: `${Math.min(100, memPct)}%` }}
-                            />
-                          </div>
-                        </div>
-                      ) : (
-                        <p className="dash-kpi__meta">{t('dashboard.memoryDash')}</p>
-                      )}
-                    </div>
-                    <footer className="dash-kpi__foot">
-                      <Link to="/metrics" className="dash-kpi__link">
-                        {t('dashboard.metricsLink')}
                       </Link>
                     </footer>
                   </article>

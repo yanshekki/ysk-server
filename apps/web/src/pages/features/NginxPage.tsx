@@ -12,6 +12,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  Drawer,
   EmptyState,
   Field,
   FeaturePageLayout,
@@ -46,7 +47,7 @@ const KA_OPTS: NginxKeepalive[] = ['15', '65', '120'];
 
 export function NginxPage() {
   const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const projectFilter = searchParams.get('projectId') ?? '';
   const {
     items: standalone,
@@ -123,6 +124,24 @@ export function NginxPage() {
   useEffect(() => {
     void refresh();
   }, [refresh, standalone.length]);
+
+  useEffect(() => {
+    if (searchParams.get('create') !== '1') return;
+    const up = searchParams.get('upstream')?.trim();
+    const sn = searchParams.get('serverName')?.trim() ?? '';
+    setServerName(sn);
+    setKind('proxy');
+    setUpstream(up || 'http://127.0.0.1:3000');
+    setRoot('');
+    setSsl(false);
+    setFormErr(null);
+    setCreateOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('create');
+    next.delete('upstream');
+    next.delete('serverName');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const busy = crudBusy || opsBusy || listBusy;
 
@@ -251,13 +270,18 @@ export function NginxPage() {
   };
 
   const openSiteSettings = (row: NginxSiteRow) => {
+    const raw =
+      row.source === 'standalone'
+        ? (standalone.find((x) => x.id === row.id) as Partial<NginxSiteRow> | undefined)
+        : undefined;
     setSiteCfg(row);
-    setSSsl(row.ssl);
-    setSForce(Boolean(row.forceHttps));
-    setSHsts(Boolean(row.hsts));
-    setSBody('inherit');
-    setSCf(false);
-    setSIdx(false);
+    setSSsl(Boolean(row.ssl ?? raw?.ssl));
+    setSForce(Boolean(row.forceHttps ?? raw?.forceHttps));
+    setSHsts(Boolean(row.hsts ?? raw?.hsts));
+    const bodyVal = row.clientMaxBody ?? raw?.clientMaxBody;
+    setSBody(bodyVal && BODY_OPTS.includes(bodyVal as NginxBodySize) ? bodyVal : 'inherit');
+    setSCf(Boolean(row.cloudflareRealIp ?? raw?.cloudflareRealIp));
+    setSIdx(Boolean(row.indexes ?? raw?.indexes));
   };
 
   const saveGlobal = async (apply: boolean) => {
@@ -350,12 +374,11 @@ export function NginxPage() {
         stackContent={
           <>
             <SoftwareInstallBanner feature="nginx" title={t('nginx.notInstalled')} showReadyActions={false} />
-            <SoftwareVersionBar softwareId="nginx" />
+            <SoftwareVersionBar softwareId="nginx" hideWhenNotInstalled />
           </>
         }
       >
-        {crudError ? <Alert variant="error">{crudError}</Alert> : null}
-        {listErr ? <Alert variant="error">{listErr}</Alert> : null}
+        {crudError || listErr ? <Alert variant="error">{crudError ?? listErr}</Alert> : null}
         {filteredHint ? <Alert variant="info">{filteredHint}</Alert> : null}
 
         <div className="u-mb-3">
@@ -518,12 +541,12 @@ export function NginxPage() {
           )}
         />
 
-        <Modal
+        <Drawer
           open={Boolean(preview)}
           onClose={() => setPreview(null)}
           title={preview?.title ?? t('nginx.preview')}
           description={preview?.path ?? undefined}
-          size="xl"
+          size="lg"
           footer={
             <>
               <Button
@@ -544,12 +567,12 @@ export function NginxPage() {
         >
           <LogViewer
             text={preview?.content ?? ''}
-            maxHeight={420}
+            maxHeight={640}
             linkIps={false}
             highlight={false}
             toolbar={false}
           />
-        </Modal>
+        </Drawer>
 
         <Modal
           open={createOpen}

@@ -8,6 +8,7 @@ import {
   Alert,
   Badge,
   DataTable,
+  DatabaseWorkspaceBar,
   FeaturePageLayout,
   LoadingBlock,
   buttonClassName,
@@ -104,6 +105,7 @@ export function ClusterLandingPage() {
         ],
       }}
     >
+      <DatabaseWorkspaceBar />
       {loading ? <LoadingBlock label={t('common.loading')} /> : null}
       {!loading && installedN === 0 ? (
         <Alert variant="info">{t('db.cluster.landingNoneInstalled')}</Alert>

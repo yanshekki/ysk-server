@@ -88,6 +88,8 @@ export function VncPage() {
   const [clConnectHost, setClConnectHost] = useState('');
   const [clPassword, setClPassword] = useState('');
   const [clRememberPass, setClRememberPass] = useState(false);
+  const [pendingClientDel, setPendingClientDel] =
+    useState<VncClientProfile | null>(null);
   /** Multi-session in-browser RFB viewers (panel WS proxy) */
   const [viewerSessions, setViewerSessions] = useState<VncViewerTarget[]>([]);
   const [viewerActiveKey, setViewerActiveKey] = useState<string | null>(null);
@@ -818,9 +820,7 @@ export function VncPage() {
                     size="sm"
                     variant="danger"
                     loading={busy}
-                    onClick={() =>
-                      void runOps(() => vncApi.deleteClientProfile(c.id))
-                    }
+                    onClick={() => setPendingClientDel(c)}
                   >
                     {t('common.delete')}
                   </Button>
@@ -1824,6 +1824,25 @@ export function VncPage() {
           </div>
         )}
       </Modal>
+      <ConfirmDialog
+        open={Boolean(pendingClientDel)}
+        onClose={() => setPendingClientDel(null)}
+        title={`${t('common.delete')} · ${pendingClientDel?.name ?? ''}`}
+        description={
+          pendingClientDel
+            ? `${pendingClientDel.name} (${pendingClientDel.host}:${pendingClientDel.port})`
+            : ''
+        }
+        confirmLabel={t('common.delete')}
+        danger
+        busy={busy}
+        onConfirm={() => {
+          const id = pendingClientDel?.id;
+          setPendingClientDel(null);
+          if (!id) return;
+          void runOps(() => vncApi.deleteClientProfile(id));
+        }}
+      />
     </FeaturePageLayout>
   );
 }

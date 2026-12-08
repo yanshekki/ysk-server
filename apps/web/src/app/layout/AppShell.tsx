@@ -46,13 +46,12 @@ const SERVICE_CHILD_KEYS = new Set([
   'redisService',
 ]);
 
-/** Core ~16 everyday items always surfaced in Streamlined mode */
+/** Core everyday items surfaced in Streamlined mode (sub-routes & niche tools live in workspace switchers / Extensions) */
 const CORE_PRIMARY_KEYS = new Set([
   'dashboard',
   'projects',
   'email',
   'files',
-  'mysql',
   'postgres',
   'redis',
   'dns',
@@ -62,19 +61,33 @@ const CORE_PRIMARY_KEYS = new Set([
   'protection',
   'security',
   'metrics',
-  'logs',
   'terminal',
   'backups',
   'updates',
   'systemIndex',
 ]);
 
+/** Sub-routes consolidated into parent Workspace Switcher bars + niche tools kept in Extensions in Streamlined mode */
+const STREAMLINED_EXTENSIONS_ONLY_KEYS = new Set([
+  'publicFiles',
+  'cluster',
+  'systemd',
+  'readiness',
+  'migrate',
+  'users',
+  'logs',
+  'vpn',
+  'vnc',
+  'btTracker',
+  'validators',
+  'hostBrowse',
+]);
+
 /** Map nav key -> software catalog probe id(s) to surface installed optional engines automatically */
 const NAV_SOFTWARE_IDS: Record<string, string[]> = {
-  mariadb: ['mariadb'],
+  mysql: ['mysql', 'mysql-server'],
+  mariadb: ['mariadb', 'mariadb-server'],
   apache: ['apache2', 'apache'],
-  vpn: ['wireguard', 'openvpn'],
-  vnc: ['tigervnc', 'vnc'],
   ftp: ['vsftpd'],
   node: ['node'],
   php: ['php'],
@@ -93,7 +106,7 @@ function loadNavCollapsed(): Set<string> {
   } catch {
     /* ignore */
   }
-  return new Set(['runtimes']);
+  return new Set();
 }
 
 function loadNavMode(): 'streamlined' | 'all' {
@@ -127,7 +140,11 @@ export function AppShell() {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
   const { capabilities } = useCapabilities();
-  const { resolved: themeResolved, toggle: toggleTheme } = useTheme();
+  const {
+    preference: themePref,
+    resolved: themeResolved,
+    toggle: toggleTheme,
+  } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [open, setOpen] = useState(false);
@@ -139,7 +156,7 @@ export function AppShell() {
   const [hostHealthy, setHostHealthy] = useState<boolean>(true);
   const [compactChrome, setCompactChrome] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(max-width: 900px)').matches
+      ? window.matchMedia('(max-width: 1024px)').matches
       : false,
   );
   const [catalogReady, setCatalogReady] = useState(() => isFullCatalogReady(i18n.language));
@@ -161,12 +178,30 @@ export function AppShell() {
 
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 900px)');
+    const mq = window.matchMedia('(max-width: 1024px)');
     const apply = () => setCompactChrome(mq.matches);
     apply();
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, []);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   const isAdmin = Boolean(user?.roles?.includes('admin'));
   const updatesBadge = useUpdatesNavBadge();
@@ -226,11 +261,60 @@ export function AppShell() {
     if (navMode === 'all') {
       return { primarySections: allAllowedSections, extensionItems: [] as FeatureItem[] };
     }
+    const mysqlInstalled = (NAV_SOFTWARE_IDS.mysql ?? []).some((id) =>
+      installedIds.has(id),
+    );
+    const mariadbInstalled = (NAV_SOFTWARE_IDS.mariadb ?? []).some((id) =>
+      installedIds.has(id),
+    );
+
     const ext: FeatureItem[] = [];
     const primary = allAllowedSections
       .map((section) => {
+        // Collapse all 8 Runtimes into 1 unified "Runtimes" workspace entry in streamlined mode
+        if (section.sectionKey === 'runtimes') {
+          if (section.items.length === 0) return { ...section, items: [] };
+          const defaultRuntime =
+            section.items.find((it) => it.key === 'node') ?? section.items[0]!;
+          return {
+            ...section,
+            items: [
+              {
+                to: defaultRuntime.to,
+                key: 'runtimes',
+                icon: defaultRuntime.icon,
+              },
+            ],
+          };
+        }
+
         const kept: FeatureItem[] = [];
         for (const item of section.items) {
+          if (STREAMLINED_EXTENSIONS_ONLY_KEYS.has(item.key)) {
+            ext.push(item);
+            continue;
+          }
+
+          // Smart SQL Engine: show installed SQL engine (MariaDB when MariaDB is installed, instead of pinning uninstalled MySQL alongside MariaDB)
+          if (item.key === 'mysql' || item.key === 'mariadb') {
+            const onMysql = location.pathname.startsWith('/databases/mysql');
+            const onMariadb = location.pathname.startsWith('/databases/mariadb');
+            let showSql = false;
+            if (mariadbInstalled && !mysqlInstalled) {
+              showSql = item.key === 'mariadb' || onMysql;
+            } else if (mysqlInstalled && !mariadbInstalled) {
+              showSql = item.key === 'mysql' || onMariadb;
+            } else if (mysqlInstalled && mariadbInstalled) {
+              showSql = true;
+            } else {
+              // Neither detected yet: show single active or default SQL entry (never both uninstalled)
+              showSql = onMariadb ? item.key === 'mariadb' : item.key === 'mysql';
+            }
+            if (showSql) kept.push(item);
+            else ext.push(item);
+            continue;
+          }
+
           const swIds = NAV_SOFTWARE_IDS[item.key];
           const isInstalledOptional =
             swIds != null && swIds.some((id) => installedIds.has(id));
@@ -241,7 +325,7 @@ export function AppShell() {
 
           if (
             CORE_PRIMARY_KEYS.has(item.key) ||
-            (section.sectionKey !== 'runtimes' && isInstalledOptional) ||
+            isInstalledOptional ||
             activeNow
           ) {
             kept.push(item);
@@ -280,15 +364,29 @@ export function AppShell() {
     : null;
   const locale = normalizeLocale(i18n.language);
 
+  const themeModeLabel =
+    themePref === 'system'
+      ? t('nav.themeSystem')
+      : themePref === 'dark'
+        ? t('nav.themeDark')
+        : t('nav.themeLight');
+  const themeButtonTitle = `${t('nav.themeToggle')} (${themeModeLabel})`;
+  const themeIconName =
+    themePref === 'system'
+      ? 'themeSystem'
+      : themeResolved === 'dark'
+        ? 'sun'
+        : 'moon';
+
   const themeButton = (
     <button
       type="button"
       className="theme-btn"
       onClick={toggleTheme}
-      title={t('nav.themeToggle')}
-      aria-label={t('nav.themeToggle')}
+      title={themeButtonTitle}
+      aria-label={themeButtonTitle}
     >
-      <FeatureIcon name={themeResolved === 'dark' ? 'sun' : 'moon'} size={16} />
+      <FeatureIcon name={themeIconName} size={16} />
     </button>
   );
 
@@ -335,6 +433,40 @@ export function AppShell() {
     </>
   );
 
+  function isItemActiveInNav(item: FeatureItem): boolean {
+    if (item.key === 'runtimes') {
+      return location.pathname.startsWith('/runtimes/');
+    }
+    if (navMode === 'streamlined') {
+      if (item.key === 'files' && location.pathname.startsWith('/files/public')) {
+        return true;
+      }
+      if (
+        item.key === 'protection' &&
+        (location.pathname === '/protection' ||
+          location.pathname.startsWith('/protection/'))
+      ) {
+        return true;
+      }
+      if (
+        item.key === 'security' &&
+        (location.pathname === '/users' || location.pathname.startsWith('/users/'))
+      ) {
+        return true;
+      }
+      if (
+        item.key === 'metrics' &&
+        (location.pathname === '/logs' || location.pathname.startsWith('/logs/'))
+      ) {
+        return true;
+      }
+      if (item.key === 'systemIndex' && location.pathname.startsWith('/system/')) {
+        return true;
+      }
+    }
+    return isNavActive(item.to, location.pathname);
+  }
+
   function renderNavItem(item: FeatureItem) {
     const badgeN = navBadgeFor(item.to);
     const servicePair = DB_SERVICE_PAIR[item.key];
@@ -342,24 +474,26 @@ export function AppShell() {
       servicePair != null && (isAdmin || canSeeFeature(servicePair.key, capabilities));
     const showProjectPins = item.to === '/projects' && bookmarks.projects.length > 0;
     const showEmailPins = item.to === '/email' && bookmarks.emailDomains.length > 0;
+    const itemLabel =
+      item.key === 'runtimes'
+        ? t('nav.sections.runtimes')
+        : t(`nav.${item.key}`, { defaultValue: item.key });
 
     return (
-      <div key={item.to} className="shell__nav-item">
+      <div key={`${item.key}:${item.to}`} className="shell__nav-item">
         <div className="shell__nav-row">
           <NavLink
             to={item.to}
             end={item.to === '/'}
             className={() =>
-              `shell__link${isNavActive(item.to, location.pathname) ? ' active' : ''}`
+              `shell__link${isItemActiveInNav(item) ? ' active' : ''}`
             }
             onClick={() => setOpen(false)}
           >
             <span className="shell__link-icon" aria-hidden>
               <FeatureIcon name={item.key} size={17} />
             </span>
-            <span className="shell__link-label">
-              {t(`nav.${item.key}`, { defaultValue: item.key })}
-            </span>
+            <span className="shell__link-label">{itemLabel}</span>
             {badgeN != null ? (
               <span
                 className="shell__link-badge"
@@ -430,10 +564,20 @@ export function AppShell() {
   return (
     <div className="shell">
       {open && <div className="shell__backdrop" onClick={() => setOpen(false)} aria-hidden />}
-      <aside className={`shell__sidebar${open ? ' is-open' : ''}`}>
+      <aside id="shell-sidebar" className={`shell__sidebar${open ? ' is-open' : ''}`}>
         <div className="shell__brand">
           <img src="/logo.svg" alt="YSK Limited" width={30} height={30} />
           <span className="gradient-text">YSK Server</span>
+          {compactChrome ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm shell__drawer-close"
+              onClick={() => setOpen(false)}
+              aria-label={t('common.close')}
+            >
+              ✕
+            </button>
+          ) : null}
         </div>
         <div className="shell__filter-bar" role="group" aria-label={t('nav.mainAria')}>
           <button
@@ -484,7 +628,7 @@ export function AppShell() {
                 </button>
               ) : null}
               {(!collapsedNav.has(section.sectionKey) ||
-                section.items.some((it) => isNavActive(it.to, location.pathname))) &&
+                section.items.some((it) => isItemActiveInNav(it))) &&
                 section.items.map((item) => renderNavItem(item))}
             </div>
           ))}
@@ -565,7 +709,9 @@ export function AppShell() {
           <button
             type="button"
             className={`${buttonClassName({ variant: 'secondary', size: 'sm' })} shell__menu-btn`}
-            onClick={() => setOpen(true)}
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-controls="shell-sidebar"
             aria-label={t('common.menu')}
           >
             ☰

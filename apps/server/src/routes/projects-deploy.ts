@@ -21,6 +21,41 @@ export async function handleProjectsDeployRoutes(
 ): Promise<boolean> {
   if (
     method === 'GET' &&
+    url.pathname.match(/^\/api\/v1\/projects\/[^/]+\/releases$/)
+  ) {
+    const user = ctx.auth.authenticate(getBearer(req));
+    const id = url.pathname.split('/')[4];
+    const proj = ctx.projects.get(id);
+    if (!user.roles.includes('admin') && proj.ownerUserId && proj.ownerUserId !== user.id) {
+      sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
+      return true;
+    }
+    const out = ctx.projectOps.listProjectReleases(id);
+    sendJson(res, 200, { ok: true, ...out });
+    return true;
+  }
+  if (
+    method === 'POST' &&
+    url.pathname.match(/^\/api\/v1\/projects\/[^/]+\/rollback$/)
+  ) {
+    const user = ctx.auth.authenticate(getBearer(req));
+    const id = url.pathname.split('/')[4];
+    const proj = ctx.projects.get(id);
+    if (!user.roles.includes('admin') && proj.ownerUserId && proj.ownerUserId !== user.id) {
+      sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
+      return true;
+    }
+    const raw = await readBody(req);
+    const data = JSON.parse(raw || '{}') as { releaseId?: string };
+    const result = await ctx.projectOps.rollbackProjectRelease(id, {
+      actor: user.username,
+      releaseId: data.releaseId,
+    });
+    sendOpsResult(res, result);
+    return true;
+  }
+  if (
+    method === 'GET' &&
     url.pathname.match(/^\/api\/v1\/projects\/[^/]+\/deploy-history$/)
   ) {
     ctx.auth.authenticate(getBearer(req));
@@ -73,6 +108,8 @@ export async function handleProjectsDeployRoutes(
       nodeVersion?: string;
       enableSystemd?: boolean;
       preferFpm?: boolean;
+      enableApache?: boolean;
+      directFastcgi?: boolean;
       forceBuiltin?: boolean;
       ssl?: boolean;
       reload?: boolean;
@@ -92,6 +129,8 @@ export async function handleProjectsDeployRoutes(
             actor: user.username,
             port: data.port,
             preferFpm: data.preferFpm,
+            enableApache: data.enableApache,
+            directFastcgi: data.directFastcgi,
             forceBuiltin: data.forceBuiltin })
         : proj.runtime === 'static'
           ? await ctx.projectOps.deployStatic(id, {
@@ -108,6 +147,7 @@ export async function handleProjectsDeployRoutes(
                 actor: user.username,
                 port: data.port,
                 entry: data.entry,
+                skipBuild: data.skipBuild,
                 nodeVersion: data.nodeVersion,
                 enableSystemd: data.enableSystemd });
     sendOpsResult(res, result);

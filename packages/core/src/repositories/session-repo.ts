@@ -48,10 +48,13 @@ export class SessionRepository {
    * Callers pass the plaintext token once; we hash it.
    */
   insert(session: SessionRow & { token: string }): void {
+    this.db.reloadIfStale({ fastStat: true, throttleMs: 500 });
     const plain = session.token;
     const token_hash = session.token_hash ?? hashSessionToken(plain);
     const token_prefix = session.token_prefix ?? publicIdFromPlain(plain);
+    const id = session.id ?? token_hash.slice(0, 16);
     const row: StoreSession = {
+      id,
       user_id: session.user_id,
       expires_at: session.expires_at,
       created_at: session.created_at,
@@ -69,13 +72,15 @@ export class SessionRepository {
 
   find(token: string): SessionRow | undefined {
     if (!token) return undefined;
+    this.db.reloadIfStale({ fastStat: true, throttleMs: 500 });
     const h = hashSessionToken(token);
     for (const s of this.db.snapshot.sessions) {
       if (s.token_hash && hashEquals(s.token_hash, h)) {
-        return { ...s };
+        return { ...s, id: s.id ?? h.slice(0, 16) };
       }
       // Legacy plaintext sessions: match then migrate to hash
       if (s.token && s.token === token) {
+        s.id = s.id ?? h.slice(0, 16);
         s.token_hash = h;
         s.token_prefix = publicIdFromPlain(token);
         delete (s as { token?: string }).token;
@@ -98,6 +103,7 @@ export class SessionRepository {
   }
 
   listByUser(userId: string): SessionRow[] {
+    this.db.reloadIfStale({ fastStat: true, throttleMs: 500 });
     return this.db.snapshot.sessions
       .filter((s) => s.user_id === userId)
       .map((s) => ({ ...s }));
@@ -131,6 +137,7 @@ export class SessionRepository {
   }
 
   delete(token: string): void {
+    this.db.reloadIfStale({ fastStat: true, throttleMs: 500 });
     const h = hashSessionToken(token);
     this.db.snapshot.sessions = this.db.snapshot.sessions.filter(
       (s) =>
@@ -141,6 +148,7 @@ export class SessionRepository {
   }
 
   deleteByIdPrefix(userId: string, idPrefix: string): boolean {
+    this.db.reloadIfStale({ fastStat: true, throttleMs: 500 });
     const before = this.db.snapshot.sessions.length;
     this.db.snapshot.sessions = this.db.snapshot.sessions.filter(
       (s) => !(s.user_id === userId && publicIdOf(s).startsWith(idPrefix)),
@@ -150,6 +158,7 @@ export class SessionRepository {
   }
 
   deleteOthers(userId: string, keepToken: string): number {
+    this.db.reloadIfStale({ fastStat: true, throttleMs: 500 });
     const keepHash = hashSessionToken(keepToken);
     const before = this.db.snapshot.sessions.length;
     this.db.snapshot.sessions = this.db.snapshot.sessions.filter((s) => {

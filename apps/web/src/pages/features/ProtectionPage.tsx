@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   DataTable,
+  DefenseWorkspaceBar,
   EmptyState,
   FeaturePageLayout,
   Field,
@@ -243,7 +244,7 @@ export function summarizeOpsNotes(
   t: (key: string) => string,
 ): string[] {
   if (!notes?.length) return [];
-  return notes.map((n) => {
+  const mapped = notes.map((n) => {
     // L3: match backend Chinese / mixed ops notes until error codes exist
     if (/YSK_EXECUTE|未開啟系統|blocked system|無法 ban 到系統/i.test(n)) {
       return t('protection.note.notApplied');
@@ -265,6 +266,7 @@ export function summarizeOpsNotes(
     }
     return n;
   }).filter((n) => n && n !== t('protection.note.hintDropped'));
+  return Array.from(new Set(mapped));
 }
 
 export function toneToBadge(t?: string): 'ok' | 'warn' | 'danger' | 'neutral' | 'info' {
@@ -998,6 +1000,7 @@ export function ProtectionPage() {
         </ActionBar>
       }
     >
+      <DefenseWorkspaceBar />
       {loadErr ? <Alert variant="error">{loadErr}</Alert> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
       {loading && !status ? <LoadingBlock label={t('protection.loadingStatus')} /> : null}

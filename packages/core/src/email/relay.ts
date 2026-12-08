@@ -33,6 +33,10 @@ export interface SmtpRelayApplyResult {
  * Write Postfix relay maps under dataDir/email/relay/.
  * Optionally copy to /etc/postfix when EXECUTE+root.
  */
+function stripRelayCtl(raw: string | undefined): string {
+  return String(raw ?? '').replace(/[\r\n\0]+/g, '').trim();
+}
+
 export async function applySmtpRelay(input: {
   dataDir: string;
   host: HostExecutor;
@@ -43,34 +47,35 @@ export async function applySmtpRelay(input: {
   actor?: string;
 }): Promise<SmtpRelayApplyResult> {
   const r = input.relay;
-  if (!r.host?.trim()) {
+  const cleanHost = stripRelayCtl(r.host);
+  if (!cleanHost) {
     throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n1393'), { httpStatus: 400 });
   }
   if (!Number.isInteger(r.port) || r.port < 1 || r.port > 65535) {
     throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n0501'), { httpStatus: 400 });
   }
+  const cleanDomain = r.domain !== undefined ? stripRelayCtl(r.domain) || undefined : undefined;
+  const cleanUsername = r.username !== undefined ? stripRelayCtl(r.username) : undefined;
   const dir = join(input.dataDir, 'email', 'relay');
   mkdirSync(dir, { recursive: true });
 
   const security = r.security ?? 'starttls';
+  const tlsLevel =
+    security === 'tls' ? 'encrypt' : security === 'starttls' ? 'may' : 'none';
   const mainSnippet = [
-    '# YSK Server — SMTP relay snippet (include / append to main.cf)',
-    `relayhost = [${r.host}]:${r.port}`,
+    '# YSK Server — SMTP relay snippet (apply via postconf -e)',
+    `relayhost = [${cleanHost}]:${r.port}`,
     'smtp_sasl_auth_enable = yes',
     'smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd',
     'smtp_sasl_security_options = noanonymous',
-    security === 'tls'
-      ? 'smtp_tls_security_level = encrypt'
-      : security === 'starttls'
-        ? 'smtp_tls_security_level = may'
-        : 'smtp_tls_security_level = none',
+    `smtp_tls_security_level = ${tlsLevel}`,
     'smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt',
     '',
   ].join('\n');
 
-  const user = r.username ?? '';
-  const pass = r.password ?? 'CHANGE_ME';
-  const saslLine = `[${r.host}]:${r.port} ${user}:${pass}\n`;
+  const user = cleanUsername ?? '';
+  const pass = r.password !== undefined ? String(r.password).replace(/[\r\n\0]+/g, '') : 'CHANGE_ME';
+  const saslLine = `[${cleanHost}]:${r.port} ${user}:${pass}\n`;
 
   const snippetPath = join(dir, 'relay-main.cf.snippet');
   const saslPath = join(dir, 'sasl_passwd');
@@ -81,8 +86,8 @@ export async function applySmtpRelay(input: {
     readme,
     [
       'SMTP relay for blocked Port 25',
-      `Host: ${r.host}:${r.port}`,
-      '1. Merge relay-main.cf.snippet into /etc/postfix/main.cf',
+      `Host: ${cleanHost}:${r.port}`,
+      '1. Apply relay settings to /etc/postfix/main.cf via postconf -e',
       '2. Install sasl_passwd → postmap hash:/etc/postfix/sasl_passwd',
       '3. systemctl reload postfix',
       'Credentials file mode should be 600.',
@@ -106,15 +111,20 @@ export async function applySmtpRelay(input: {
   }
   if (can) {
     const steps: string[][] = [
-      ['cp', snippetPath, '/etc/postfix/ysk-relay.cf'],
       ['cp', saslPath, '/etc/postfix/sasl_passwd'],
       ['chmod', '600', '/etc/postfix/sasl_passwd'],
       ['postmap', 'hash:/etc/postfix/sasl_passwd'],
       [
         'bash',
         '-c',
-        'grep -q ysk-relay.cf /etc/postfix/main.cf || echo "include /etc/postfix/ysk-relay.cf" >> /etc/postfix/main.cf',
+        "if [ -f /etc/postfix/main.cf ]; then sed -i '/^include \\/etc\\/postfix\\/ysk-relay\\.cf/d' /etc/postfix/main.cf 2>/dev/null || true; fi",
       ],
+      ['postconf', '-e', `relayhost = [${cleanHost}]:${r.port}`],
+      ['postconf', '-e', 'smtp_sasl_auth_enable = yes'],
+      ['postconf', '-e', 'smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd'],
+      ['postconf', '-e', 'smtp_sasl_security_options = noanonymous'],
+      ['postconf', '-e', `smtp_tls_security_level = ${tlsLevel}`],
+      ['postconf', '-e', 'smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt'],
       ['systemctl', 'reload', 'postfix'],
     ];
     for (const argv of steps) {
@@ -126,11 +136,11 @@ export async function applySmtpRelay(input: {
   }
 
   const publicConfig = {
-    host: r.host,
+    host: cleanHost,
     port: r.port,
-    username: r.username,
+    username: cleanUsername,
     security,
-    domain: r.domain,
+    domain: cleanDomain,
     passwordSet: Boolean(r.password),
   };
 

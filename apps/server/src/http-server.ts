@@ -207,11 +207,103 @@ function attachRequestHandler(ctx: AppContext, webRoot: string | null) {
 }
 
 /**
+ * Sanitize Host header for HTTP → HTTPS redirects so attacker-supplied Host headers
+ * cannot cause open redirects, CRLF injection, or malformed IPv6 authorities (SEC-18).
+ */
+export function sanitizeRedirectHost(
+  rawHost: string | undefined,
+  fallbackHost: string,
+): string {
+  const normalizeFallback = (fb: string): string => {
+    const trimmed = fb.trim();
+    if (!trimmed || trimmed === '0.0.0.0') return '127.0.0.1';
+    if (trimmed === '::' || trimmed === '[::]') return '[::1]';
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) return trimmed;
+    if (trimmed.includes(':')) return `[${trimmed}]`;
+    return /^[a-zA-Z0-9.-]+$/.test(trimmed) ? trimmed.toLowerCase() : '127.0.0.1';
+  };
+
+  const candidate = (rawHost ?? '').trim();
+  if (!candidate || /[\r\n\0/\\@?#\s]/.test(candidate)) {
+    return normalizeFallback(fallbackHost);
+  }
+  const ipv6Match = candidate.match(/^\[([0-9a-fA-F:]+)\](?::\d{1,5})?$/);
+  if (ipv6Match) {
+    return `[${ipv6Match[1]!.toLowerCase()}]`;
+  }
+  const hostPart = candidate.match(/^([^:]+)(?::\d{1,5})?$/)?.[1]?.toLowerCase() ?? '';
+  if (
+    !hostPart ||
+    hostPart.length > 253 ||
+    hostPart.includes('..') ||
+    !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(hostPart)
+  ) {
+    return normalizeFallback(fallbackHost);
+  }
+  return hostPart;
+}
+
+export function sanitizeRedirectPath(rawUrl: string | undefined): string {
+  const cleaned = String(rawUrl || '/').replace(/[\r\n\0]+/g, '');
+  if (!cleaned.startsWith('/')) return '/';
+  // Collapse multiple leading slashes (`//evil.example`) to a single root-relative `/`
+  return cleaned.replace(/^\/+/, '/');
+}
+
+function attachWebSocketsWithUnmatchedDestroy(
+  server: ControlPlaneServer,
+  ctx: AppContext,
+): void {
+  const baseline = new WeakMap<
+    object,
+    { data: number; close: number; error: number; bytes: number }
+  >();
+  server.on('upgrade', (_req, socket) => {
+    baseline.set(socket, {
+      data: socket.listenerCount('data'),
+      close: socket.listenerCount('close'),
+      error: socket.listenerCount('error'),
+      bytes: (socket as { bytesWritten?: number }).bytesWritten ?? 0,
+    });
+  });
+
+  // Interactive browser terminal / VNC / host-browse (WebSocket upgrade)
+  attachTerminalWebSocket(server, ctx, ctx.terminalTickets);
+  attachHostBrowseWebSocket(server, ctx, ctx.hostBrowseLiveTickets);
+  attachVncWebSocket(server, ctx, ctx.vncSessionTickets);
+  // Browser WebTorrent peer discovery via same-origin tracker proxy
+  attachBtTrackerWebSocketProxy(server, ctx);
+
+  // SEC-18: Destroy socket on any unmatched WebSocket upgrade path
+  server.on('upgrade', (_req, socket) => {
+    const base = baseline.get(socket);
+    baseline.delete(socket);
+    if (socket.destroyed) return;
+    const bytesNow = (socket as { bytesWritten?: number }).bytesWritten ?? 0;
+    const writableLen = (socket as { writableLength?: number }).writableLength ?? 0;
+    const claimed =
+      writableLen > 0 ||
+      (base != null &&
+        (bytesNow > base.bytes ||
+          socket.listenerCount('data') > base.data ||
+          socket.listenerCount('close') > base.close ||
+          socket.listenerCount('error') > base.error));
+    if (!claimed) {
+      try {
+        socket.destroy();
+      } catch {
+        /* */
+      }
+    }
+  });
+}
+
+/**
  * Create control-plane server (HTTP or HTTPS from config.tls*).
  * Prefer createControlPlaneServer; createHttpServer kept for tests.
  */
 export function createControlPlaneServer(ctx: AppContext): CreateServerResult {
-  const webRoot = resolveWebRoot(ctx.webRoot);
+  const webRoot = resolveWebRoot(ctx.webRoot, ctx.dataDir);
   const handler = attachRequestHandler(ctx, webRoot);
   const tls = loadPanelTlsOptions(ctx.config);
   let server: ControlPlaneServer;
@@ -246,12 +338,7 @@ export function createControlPlaneServer(ctx: AppContext): CreateServerResult {
     }
     server = createNodeHttpServer(handler);
   }
-  // Interactive browser terminal / VNC / host-browse (WebSocket upgrade)
-  attachTerminalWebSocket(server, ctx, ctx.terminalTickets);
-  attachHostBrowseWebSocket(server, ctx, ctx.hostBrowseLiveTickets);
-  attachVncWebSocket(server, ctx, ctx.vncSessionTickets);
-  // Browser WebTorrent peer discovery via same-origin tracker proxy
-  attachBtTrackerWebSocketProxy(server, ctx);
+  attachWebSocketsWithUnmatchedDestroy(server, ctx);
   return { server, https };
 }
 
@@ -314,31 +401,42 @@ export async function listenControlPlane(
 
   const redirect = ctx.config.tlsHttpRedirect !== false;
   const panelHost = ctx.config.panelDomain?.trim();
+  const companionWebRoot = resolveWebRoot(ctx.webRoot, ctx.dataDir);
   const httpHandler = redirect
     ? (req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse) => {
-        const path = req.url || '/';
+        const path = sanitizeRedirectPath(req.url);
         // Keep ACME / health on plain HTTP without redirect
         if (
           path.startsWith('/.well-known/') ||
           path === '/health' ||
           path.startsWith('/api/v1/health')
         ) {
-          return attachRequestHandler(ctx, resolveWebRoot(ctx.webRoot))(req, res);
+          return attachRequestHandler(ctx, companionWebRoot)(req, res);
         }
-        const hostHeader = panelHost || String(req.headers.host || host).split(':')[0];
-        const loc = `https://${hostHeader}:${actualPort}${path}`;
+        const safeHost = panelHost
+          ? sanitizeRedirectHost(panelHost, host)
+          : sanitizeRedirectHost(
+              typeof req.headers.host === 'string' ? req.headers.host : undefined,
+              host,
+            );
+        const loc = `https://${safeHost}:${actualPort}${path}`;
         res.writeHead(301, { Location: loc, 'Content-Length': '0' });
         res.end();
       }
-    : attachRequestHandler(ctx, resolveWebRoot(ctx.webRoot));
+    : attachRequestHandler(ctx, companionWebRoot);
 
   const httpServer = createNodeHttpServer(httpHandler);
   // Full-API dual HTTP (no redirect) needs the same terminal/VNC WS upgrade as primary.
   if (!redirect) {
-    attachTerminalWebSocket(httpServer, ctx, ctx.terminalTickets);
-    attachHostBrowseWebSocket(httpServer, ctx, ctx.hostBrowseLiveTickets);
-    attachVncWebSocket(httpServer, ctx, ctx.vncSessionTickets);
-    attachBtTrackerWebSocketProxy(httpServer, ctx);
+    attachWebSocketsWithUnmatchedDestroy(httpServer, ctx);
+  } else {
+    httpServer.on('upgrade', (_req, socket) => {
+      try {
+        socket.destroy();
+      } catch {
+        /* */
+      }
+    });
   }
   try {
     await listen(httpServer, host, wantHttp);

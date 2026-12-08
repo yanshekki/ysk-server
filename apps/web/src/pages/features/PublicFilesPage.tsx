@@ -15,6 +15,7 @@ import {
   DescriptionList,
   FeaturePageLayout,
   Field,
+  FilesWorkspaceBar,
   FormActions,
   FormHint,
   FormLayout,
@@ -177,6 +178,7 @@ export function PublicFilesPage() {
         </>
       }
     >
+      <FilesWorkspaceBar />
       <WithPageGuide guideId="publicFiles">
         {error ? <Alert variant="error">{error}</Alert> : null}
         {statusErr ? <Alert variant="error">{statusErr}</Alert> : null}

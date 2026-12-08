@@ -589,7 +589,7 @@ export function RuntimePm2Panel({ runtimes = 'node,bun' }: { runtimes?: string }
             <Alert variant="info" className="u-mt-3">
               {t('runtime.pm2.notInstalled')}{' '}
               <Link
-                to="?tab=overview"
+                to="?tab=software"
                 className={buttonClassName({ variant: 'secondary', size: 'sm' })}
               >
                 {t('runtime.pm2.installHint')}

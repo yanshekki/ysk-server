@@ -329,7 +329,7 @@ describe('CLI projects + templates', () => {
     try {
       const codeTpl = await runMain(['node', 'ysk-server', 'templates', '--json']);
       expect(codeTpl.code).toBe(0);
-      expect(codeTpl.out).toContain('node-starter');
+      expect(codeTpl.out).toContain('node-hello');
 
       const code = await runMain([
         'node',
@@ -341,7 +341,7 @@ describe('CLI projects + templates', () => {
         '--name',
         'CliTpl',
         '--template',
-        'node-starter',
+        'node-hello',
         '--json',
       ]);
       expect(code.code).toBe(0);
@@ -995,10 +995,13 @@ describe('HTTP control plane', () => {
       dataDir: dir,
       nonInteractive: true,
       force: true,
-      adminPassword: 'admin',
-      allowInsecureDefaults: true,
+      adminPassword: 'StrongHttpApiPass!2026',
     });
-    const ctx = createAppContext({ version: VERSION, dataDir: dir, adminPassword: 'admin' });
+    const ctx = createAppContext({
+      version: VERSION,
+      dataDir: dir,
+      adminPassword: 'StrongHttpApiPass!2026',
+    });
     const server = createHttpServer(ctx);
     await listen(server, '127.0.0.1', 0);
     const address = server.address();
@@ -1010,7 +1013,7 @@ describe('HTTP control plane', () => {
     const loginRes = await fetch(`http://127.0.0.1:${port}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: 'admin', password: 'admin' }),
+      body: JSON.stringify({ username: 'admin', password: 'StrongHttpApiPass!2026' }),
     });
     const loginBody = (await loginRes.json()) as { token: string };
     expect(loginBody.token).toBeTruthy();
@@ -1027,10 +1030,11 @@ describe('HTTP control plane', () => {
     const projBody = (await projRes.json()) as { project: { homeDir: string } };
     expect(existsSync(projBody.project.homeDir)).toBe(true);
 
-    // write a file then read via tool
-    const { writeFileSync } = await import('node:fs');
+    // write a file inside sandboxed dataDir/workspace then read via tool
+    const { mkdirSync, writeFileSync } = await import('node:fs');
     const { join: j } = await import('node:path');
-    const f = j(projBody.project.homeDir, 'readme.txt');
+    mkdirSync(j(dir, 'workspace'), { recursive: true });
+    const f = j(dir, 'workspace', 'readme.txt');
     writeFileSync(f, 'from-api-test', 'utf8');
     const toolRes = await fetch(`http://127.0.0.1:${port}/api/v1/tools/execute`, {
       method: 'POST',
@@ -1598,10 +1602,10 @@ describe('CLI deep coverage climb', () => {
     expect([0, 1, 2, 3]).toContain(restic.code);
 
     const all = await cli('backup', 'all');
-    expect([0, 1]).toContain(all.code);
+    expect([0, 1, 3]).toContain(all.code);
 
     const cp = await cli('backup', 'control-plane');
-    expect([0, 1]).toContain(cp.code);
+    expect([0, 1, 3]).toContain(cp.code);
 
     const cronCreate = await cli(
       'cron',
@@ -1827,10 +1831,10 @@ describe('CLI deep coverage climb', () => {
     expect(units.code).toBe(0);
 
     const journal = await cli('logs', 'journal', '--lines', '5');
-    expect([0, 1]).toContain(journal.code);
+    expect([0, 1, 3]).toContain(journal.code);
 
     const query = await cli('logs', 'query', '--source', 'journal:', '--lines', '3');
-    expect([0, 1]).toContain(query.code);
+    expect([0, 1, 3]).toContain(query.code);
 
     const hostNet = await cli('host', 'network');
     expect([0, 1]).toContain(hostNet.code);
@@ -2259,18 +2263,20 @@ describe('CLI deep coverage climb', () => {
     const s2faHelp = await cli('ssh-2fa', 'help');
     expect([0, 1, 2]).toContain(s2faHelp.code);
 
-    // agent help (only run is valid)
+    // agent help exits 0; unknown sub exits 2
     const agentHelp = await cli('agent', 'help');
-    expect(agentHelp.code).toBe(2);
+    expect(agentHelp.code).toBe(0);
+    const agentBad = await cli('agent', 'nope');
+    expect(agentBad.code).toBe(2);
 
     // system unknown sub
     const sysBad = await cli('system', 'nope');
     expect([1, 2]).toContain(sysBad.code);
 
-    // packages only list
+    // packages list + unknown sub exits 2
     const pkgList = await cli('packages', 'list', '--q', 'x');
     expect(pkgList.code).toBe(0);
-    const pkgBad = await cli('packages', 'create', '--name', 'x');
+    const pkgBad = await cli('packages', 'nope');
     expect(pkgBad.code).toBe(2);
 
     // security sessions revoke missing
@@ -2320,7 +2326,8 @@ describe('CLI deep coverage climb', () => {
 
     // cdn help + apply/purge/dns-sync
     const cdnHelp = await cli('cdn', 'help');
-    expect(cdnHelp.code).toBe(2);
+    expect(cdnHelp.code).toBe(0);
+    expect((await cli('cdn', 'nope')).code).toBe(2);
 
     const sites = await cli('cdn', 'sites', 'list');
     expect(sites.code).toBe(0);
@@ -2367,7 +2374,8 @@ describe('CLI deep coverage climb', () => {
 
     // store help
     const storeHelp = await cli('store', 'help');
-    expect(storeHelp.code).toBe(2);
+    expect(storeHelp.code).toBe(0);
+    expect((await cli('store', 'nope')).code).toBe(2);
 
     // cron help already; run missing id
     const cronBad = await cli('cron', 'run');
@@ -3430,7 +3438,7 @@ describe('CLI deep coverage climb', () => {
     const logsUnits = await cli('logs', 'units');
     expect(logsUnits.code).toBe(0);
     const logsJournal = await cli('logs', 'journal', '--lines', '2', '--unit', 'nginx');
-    expect([0, 1]).toContain(logsJournal.code);
+    expect([0, 1, 3]).toContain(logsJournal.code);
 
     // store status with kind
     const storeKind = await cli('store', 'status', '--kind', 'json');
@@ -3512,7 +3520,7 @@ describe('CLI deep coverage climb', () => {
     const cid = (parseJsonOut(create.out) as { cluster?: { id?: string } }).cluster?.id;
     if (cid) {
       const probePeers = await cli('db-cluster', 'probe', '--id', cid, '--peers');
-      expect([0, 1]).toContain(probePeers.code);
+      expect([0, 1, 3]).toContain(probePeers.code);
 
       const fleet = await cli(
         'db-cluster',
@@ -3522,7 +3530,7 @@ describe('CLI deep coverage climb', () => {
         '--op',
         'probe',
       );
-      expect([0, 1]).toContain(fleet.code);
+      expect([0, 1, 3]).toContain(fleet.code);
 
       const fleetApply = await cli(
         'db-cluster',

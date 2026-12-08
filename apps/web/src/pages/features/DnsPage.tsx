@@ -315,7 +315,11 @@ export function DnsPage() {
       const listed = await api.requestRaw<{ files?: string[]; notes?: string[] }>(
         `/api/v1/dns/zones/${encodeURIComponent(zoneName)}/dnssec`,
       );
-      if (listed.notes?.length) setDnssecNotes((n) => [...n, ...listed.notes!]);
+      if (listed.notes?.length) {
+        setDnssecNotes((prev) =>
+          Array.from(new Set([...prev, ...listed.notes!].map((s) => s.trim()).filter(Boolean))),
+        );
+      }
     } catch (e) {
       setDnssecMsg(e instanceof Error ? e.message : t('dns.dnssecFailed'));
     } finally {
@@ -630,11 +634,13 @@ export function DnsPage() {
           ) : null}
           {dnssecNotes.length ? (
             <ul className="list-plain u-mt-2">
-              {dnssecNotes.map((n) => (
-                <li key={n} className="muted u-text-sm">
-                  {n}
-                </li>
-              ))}
+              {Array.from(new Set(dnssecNotes.map((s) => s.trim()).filter(Boolean)))
+                .filter((n) => n !== dnssecMsg?.trim())
+                .map((n, idx) => (
+                  <li key={`${idx}-${n}`} className="muted u-text-sm">
+                    {n}
+                  </li>
+                ))}
             </ul>
           ) : null}
         </Alert>

@@ -53,7 +53,8 @@ export async function handleFilesReadRoutes(
         'Content-Type': file.mime,
         'Content-Length': file.buffer.length,
         'Content-Disposition': `attachment; filename="${encodeURIComponent(file.name)}"`,
-        'Access-Control-Allow-Origin': '*' });
+        'X-Content-Type-Options': 'nosniff',
+      });
       res.end(file.buffer);
     } catch (e) {
       sendJson(res, 404, {

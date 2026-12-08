@@ -28,22 +28,26 @@ export type TestSshIdentityResult = {
   exitCode?: number;
 };
 
-/** Parse user@host[:port] or bare host (root@host). */
+/** Parse user@host[:port] or bare host (root@host). Rejects leading `-` option injection. */
 export function parseSshTarget(target: string): {
   user: string;
   host: string;
   port: number;
 } | null {
   const t = target.trim();
-  if (!t) return null;
+  if (!t || /[\r\n\0]/.test(t)) return null;
   const m = t.match(/^([^@\s]+)@([^:\s]+)(?::(\d+))?$/);
   if (m) {
-    return {
-      user: m[1]!,
-      host: m[2]!,
-      port: m[3] ? Number(m[3]) : 22 };
+    const user = m[1]!;
+    const host = m[2]!;
+    const port = m[3] ? Number(m[3]) : 22;
+    if (user.startsWith('-') || host.startsWith('-')) return null;
+    if (!/^[A-Za-z0-9._-]+$/.test(user)) return null;
+    if (!/^[A-Za-z0-9._[\]:-]+$/.test(host)) return null;
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;
+    return { user, host, port };
   }
-  if (/^[\w.-]+$/.test(t)) {
+  if (!t.startsWith('-') && /^[\w.-]+$/.test(t)) {
     return { user: 'root', host: t, port: 22 };
   }
   return null;
@@ -76,7 +80,7 @@ export function buildSshIdentityArgv(
   if (extra.port) {
     argv.push('-p', String(extra.port));
   }
-  argv.push(extra.userAtHost);
+  argv.push('--', extra.userAtHost);
   if (extra.remoteCommand?.length) {
     argv.push(...extra.remoteCommand);
   }
@@ -96,6 +100,7 @@ export function buildScpIdentityArgv(
     ...buildIdentityFileOpts(privateKeyPath),
     '-P',
     String(opts.port ?? 22),
+    '--',
     opts.localPath,
     opts.remoteSpec,
   ];
@@ -124,6 +129,7 @@ export function buildSftpIdentityArgv(
     String(opts.port ?? 22),
     '-b',
     '-',
+    '--',
     opts.userAtHost,
   ];
 }

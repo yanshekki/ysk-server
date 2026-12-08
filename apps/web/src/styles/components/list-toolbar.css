@@ -172,28 +172,28 @@
 }
 
 .list-toolbar__chip--active {
-  background: color-mix(in srgb, var(--brand-blue, #3b82f6) 12%, #fff);
-  border-color: color-mix(in srgb, var(--brand-blue, #3b82f6) 45%, var(--border-color));
-  color: var(--brand-blue, #3b82f6);
+  background: color-mix(in srgb, var(--brand-blue) 16%, var(--surface-elevated));
+  border-color: color-mix(in srgb, var(--brand-blue) 45%, var(--border-color));
+  color: var(--brand-blue);
   box-shadow: 0 1px 2px rgba(59, 130, 246, 0.08);
 }
 
 .list-toolbar__chip--danger.list-toolbar__chip--active {
-  background: color-mix(in srgb, var(--danger, #ef4444) 12%, #fff);
-  border-color: color-mix(in srgb, var(--danger, #ef4444) 40%, var(--border-color));
-  color: var(--danger, #ef4444);
+  background: color-mix(in srgb, var(--danger) 16%, var(--surface-elevated));
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border-color));
+  color: var(--danger);
 }
 
 .list-toolbar__chip--warn.list-toolbar__chip--active {
-  background: color-mix(in srgb, var(--warn, #f59e0b) 14%, #fff);
-  border-color: color-mix(in srgb, var(--warn, #f59e0b) 40%, var(--border-color));
-  color: #b45309;
+  background: color-mix(in srgb, var(--warn) 16%, var(--surface-elevated));
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--border-color));
+  color: var(--warn);
 }
 
 .list-toolbar__chip--ok.list-toolbar__chip--active {
-  background: color-mix(in srgb, var(--ok, #10b981) 12%, #fff);
-  border-color: color-mix(in srgb, var(--ok, #10b981) 40%, var(--border-color));
-  color: #047857;
+  background: color-mix(in srgb, var(--ok) 16%, var(--surface-elevated));
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--border-color));
+  color: var(--ok);
 }
 
 .list-toolbar__chip-count {
@@ -212,8 +212,8 @@
 }
 
 .list-toolbar__chip--active .list-toolbar__chip-count {
-  background: color-mix(in srgb, var(--brand-blue, #3b82f6) 18%, #fff);
-  color: var(--brand-blue, #3b82f6);
+  background: color-mix(in srgb, var(--brand-blue) 22%, var(--surface-elevated));
+  color: var(--brand-blue);
 }
 
 .list-toolbar__summary {
@@ -236,8 +236,8 @@
   padding: 0.65rem 1rem 0.7rem;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--bg-subtle, #f8fafc) 88%, #fff) 0%,
-    var(--bg-subtle, #f8fafc) 100%
+    color-mix(in srgb, var(--bg-subtle) 88%, var(--surface-elevated)) 0%,
+    var(--bg-subtle) 100%
   );
 }
 

@@ -123,6 +123,11 @@ table.data tr.data-table__row--activate {
   right: 0;
   background: var(--bg-white);
   z-index: 3;
+  box-shadow: -1px 0 0 var(--border-light);
+}
+
+table.data tr:hover td.data-table__actions-cell {
+  background: color-mix(in srgb, var(--brand-blue) 4%, var(--bg-white));
 }
 
 .data-table__actions-col {
@@ -193,7 +198,7 @@ table.data tr.data-table__row--activate {
 
 .table-more__menu--portal {
   position: fixed;
-  z-index: 80;
+  z-index: 320;
   margin-top: 0;
 }
 
@@ -203,8 +208,12 @@ table.data tr.data-table__row--activate {
   background: var(--border-color);
 }
 
-.table-more__menu .btn--danger {
-  color: var(--color-danger, #b42318);
+.table-more__menu .btn--danger:not(.btn--ghost) {
+  color: #fff;
+}
+
+.table-more__menu .btn--ghost.btn--danger {
+  color: var(--danger);
 }
 
 table.data th,
@@ -232,8 +241,18 @@ table.data td {
   background: var(--bg-white);
 }
 
+.data-table--compact {
+  overflow: visible;
+}
+
+.data-table__card--activate {
+  cursor: pointer;
+}
+
 .data-table__card:last-child {
   border-bottom: none;
+  border-bottom-left-radius: var(--radius-md);
+  border-bottom-right-radius: var(--radius-md);
 }
 
 .data-table__card.is-selected {

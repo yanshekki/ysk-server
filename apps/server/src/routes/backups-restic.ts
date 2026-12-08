@@ -102,7 +102,17 @@ export async function handleBackupsResticRoutes(
           sendJson(res, 404, { ok: false, notes: [tl('notes.auto.n0687')] });
           return true;
         }
-        const { resticRestoreProject } = await import('ysk-server-core');
+        const { resticRestoreProject, isAllowedResticTargetDir } = await import('ysk-server-core');
+        if (!data.dryRun && data.targetDir?.trim() && !data.overwriteHome) {
+          if (!isAllowedResticTargetDir(p.home_dir, ctx.dataDir, data.targetDir, false)) {
+            sendJson(res, 403, {
+              ok: false,
+              blocked: true,
+              notes: [tl('notes.backup.targetOutside')],
+            });
+            return true;
+          }
+        }
         const r = await resticRestoreProject({
           host: ctx.host,
           db: ctx.db,

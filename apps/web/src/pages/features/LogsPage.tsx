@@ -16,6 +16,7 @@ import {
   FeaturePageLayout,
   Field,
   LogViewer,
+  ObservabilityWorkspaceBar,
   OpsResultPanel,
   PresetChips,
   PromptDialog,
@@ -944,6 +945,7 @@ export function LogsPage() {
         </div>
       }
     >
+      <ObservabilityWorkspaceBar />
       {loadErr ? <Alert variant="error">{loadErr}</Alert> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
       {/* Quick + bookmarks */}

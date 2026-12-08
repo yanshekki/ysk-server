@@ -256,4 +256,19 @@ describe('rbac-guard', () => {
       enforceMutatingRouteCaps(ctx, mockReq('tok'), 'POST', '/api/v1/projects'),
     ).toThrow(YskError);
   });
+
+  it('enforceMutatingRouteCaps gates /api/v1/auth/api-keys via users.self or security.api_keys.admin (SEC-16)', () => {
+    const denied = mockCtx({ caps: ['dashboard.read'] });
+    expect(() =>
+      enforceMutatingRouteCaps(denied, mockReq('tok'), 'POST', '/api/v1/auth/api-keys'),
+    ).toThrow(YskError);
+    expect(() =>
+      enforceMutatingRouteCaps(denied, mockReq(), 'POST', '/api/v1/auth/api-keys'),
+    ).toThrow(YskError);
+
+    const allowedSelf = mockCtx({ caps: ['users.self'] });
+    expect(() =>
+      enforceMutatingRouteCaps(allowedSelf, mockReq('tok'), 'POST', '/api/v1/auth/api-keys'),
+    ).not.toThrow();
+  });
 });

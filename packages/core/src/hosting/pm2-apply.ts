@@ -7,7 +7,31 @@ import { tl } from 'ysk-server-shared';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HostExecutor } from '../host/executor.js';
+import { shellQuote } from './project-user-run.js';
 import { resolveBin } from './software-probe/index.js';
+
+function buildPm2CommandArgv(
+  host: HostExecutor,
+  pm2Args: string[],
+  userCtx?: { linuxUser?: string; homeDir?: string },
+): string[] {
+  const user = userCtx?.linuxUser?.trim();
+  if (user && host.isRoot() && host.executeEnabled()) {
+    const home = userCtx?.homeDir?.trim() || `/home/${user}`;
+    return [
+      'runuser',
+      '-u',
+      user,
+      '--',
+      'env',
+      `HOME=${home}`,
+      `PM2_HOME=${join(home, '.pm2')}`,
+      'pm2',
+      ...pm2Args,
+    ];
+  }
+  return ['pm2', ...pm2Args];
+}
 
 export interface Pm2EcosystemResult {
   ecosystemPath: string;
@@ -168,9 +192,13 @@ export async function syncPm2EcosystemMemory(input: {
   }
 
   const appName = pm2AppName(input.linuxUser);
+  const userCtx = { linuxUser: input.linuxUser, homeDir: input.homeDir };
   let appListed = false;
   try {
-    const jlist = await input.host.runCommand(['pm2', 'jlist'], { timeoutMs: 15_000 });
+    const jlist = await input.host.runCommand(
+      buildPm2CommandArgv(input.host, ['jlist'], userCtx),
+      { timeoutMs: 15_000 },
+    );
     if (jlist.exitCode === 0 && jlist.stdout.trim()) {
       const { parsePm2Jlist } = await import('./pm2-status.js');
       const apps = parsePm2Jlist(jlist.stdout);
@@ -187,18 +215,24 @@ export async function syncPm2EcosystemMemory(input: {
     return { ok: true, written, reloaded: false, notes, ecosystemPath };
   }
 
-  const reload = await input.host.runCommand(['pm2', 'reload', appName], {
-    timeoutMs: 60_000,
-  });
+  const reload = await input.host.runCommand(
+    buildPm2CommandArgv(input.host, ['reload', appName], userCtx),
+    {
+      timeoutMs: 60_000,
+    },
+  );
   if (reload.exitCode === 0) {
     notes.push(`pm2 reload ${appName} ok (max_memory_restart=${maxMem})`);
     return { ok: true, written, reloaded: true, notes, ecosystemPath };
   }
 
   // reload can fail for fork mode in some pm2 versions — try restart
-  const restart = await input.host.runCommand(['pm2', 'restart', appName], {
-    timeoutMs: 60_000,
-  });
+  const restart = await input.host.runCommand(
+    buildPm2CommandArgv(input.host, ['restart', appName], userCtx),
+    {
+      timeoutMs: 60_000,
+    },
+  );
   if (restart.exitCode === 0) {
     notes.push(`pm2 restart ${appName} ok (max_memory_restart=${maxMem})`);
     return { ok: true, written, reloaded: true, notes, ecosystemPath };
@@ -290,20 +324,24 @@ export async function applyPm2Start(input: {
     };
   }
 
+  const userCtx = { linuxUser: input.linuxUser, homeDir: input.homeDir };
   // delete existing name if any (ignore failure)
-  const del = await input.host.runCommand(['pm2', 'delete', eco.appName], { timeoutMs: 30_000 });
+  const delArgv = buildPm2CommandArgv(input.host, ['delete', eco.appName], userCtx);
+  const del = await input.host.runCommand(delArgv, { timeoutMs: 30_000 });
   commandResults.push({
-    argv: ['pm2', 'delete', eco.appName],
+    argv: delArgv,
     exitCode: del.exitCode,
     stderr: del.stderr,
   });
 
-  const start = await input.host.runCommand(
-    ['pm2', 'start', eco.ecosystemPath, '--only', eco.appName],
-    { timeoutMs: 60_000 },
+  const startArgv = buildPm2CommandArgv(
+    input.host,
+    ['start', eco.ecosystemPath, '--only', eco.appName],
+    userCtx,
   );
+  const start = await input.host.runCommand(startArgv, { timeoutMs: 60_000 });
   commandResults.push({
-    argv: ['pm2', 'start', eco.ecosystemPath, '--only', eco.appName],
+    argv: startArgv,
     exitCode: start.exitCode,
     stderr: start.stderr,
   });
@@ -324,7 +362,7 @@ export async function applyPm2Start(input: {
   notes.push(tl('notes.auto.t0307', { v0: (eco.appName) }));
 
   // Wait for app to become online — start exit 0 can still mean crash loop / EADDRINUSE
-  const live = await waitPm2AppOnline(input.host, eco.appName, 10_000);
+  const live = await waitPm2AppOnline(input.host, eco.appName, 10_000, userCtx);
   notes.push(...live.notes);
   commandResults.push(...live.commandResults);
 
@@ -345,9 +383,10 @@ export async function applyPm2Start(input: {
   }
 
   // Persist process list for reboot survival (best-effort)
-  const save = await input.host.runCommand(['pm2', 'save'], { timeoutMs: 30_000 });
+  const saveArgv = buildPm2CommandArgv(input.host, ['save'], userCtx);
+  const save = await input.host.runCommand(saveArgv, { timeoutMs: 30_000 });
   commandResults.push({
-    argv: ['pm2', 'save'],
+    argv: saveArgv,
     exitCode: save.exitCode,
     stderr: save.stderr,
   });
@@ -373,6 +412,7 @@ export async function waitPm2AppOnline(
   host: HostExecutor,
   appName: string,
   timeoutMs = 10_000,
+  userCtx?: { linuxUser?: string; homeDir?: string },
 ): Promise<{
   ok: boolean;
   status?: string;
@@ -385,11 +425,12 @@ export async function waitPm2AppOnline(
   const deadline = Date.now() + timeoutMs;
   let lastStatus = 'unknown';
   let pid: number | undefined;
+  const jlistArgv = buildPm2CommandArgv(host, ['jlist'], userCtx);
 
   while (Date.now() < deadline) {
-    const jlist = await host.runCommand(['pm2', 'jlist'], { timeoutMs: 15_000 });
+    const jlist = await host.runCommand(jlistArgv, { timeoutMs: 15_000 });
     commandResults.push({
-      argv: ['pm2', 'jlist'],
+      argv: jlistArgv,
       exitCode: jlist.exitCode,
       stderr: jlist.stderr,
     });
@@ -414,9 +455,9 @@ export async function waitPm2AppOnline(
           if (s === 'errored' || s === 'error' || s === 'stopped') {
             // brief grace: one more poll after short sleep for launching→online
             await new Promise((r) => setTimeout(r, 400));
-            const j2 = await host.runCommand(['pm2', 'jlist'], { timeoutMs: 15_000 });
+            const j2 = await host.runCommand(jlistArgv, { timeoutMs: 15_000 });
             commandResults.push({
-              argv: ['pm2', 'jlist'],
+              argv: jlistArgv,
               exitCode: j2.exitCode,
               stderr: j2.stderr,
             });
@@ -455,6 +496,7 @@ export async function waitPm2AppOnline(
 export async function applyPm2Stop(input: {
   host: HostExecutor;
   linuxUser: string;
+  homeDir?: string;
 }): Promise<{ ok: boolean; notes: string[]; requiresExecute: boolean }> {
   const appName = pm2AppName(input.linuxUser);
   const notes: string[] = [];
@@ -467,7 +509,11 @@ export async function applyPm2Stop(input: {
     notes.push(tl('notes.auto.n0854'));
     return { ok: true, notes, requiresExecute: false };
   }
-  const r = await input.host.runCommand(['pm2', 'delete', appName], { timeoutMs: 30_000 });
+  const delArgv = buildPm2CommandArgv(input.host, ['delete', appName], {
+    linuxUser: input.linuxUser,
+    homeDir: input.homeDir,
+  });
+  const r = await input.host.runCommand(delArgv, { timeoutMs: 30_000 });
   const err = `${r.stderr || ''} ${r.stdout || ''}`;
   const missing =
     r.exitCode !== 0 &&
@@ -521,7 +567,7 @@ export async function probePm2Startup(host: HostExecutor): Promise<Pm2StartupPro
   let dumpExists = false;
   for (const p of dumpCandidates) {
     const chk = await host.runCommand(
-      ['bash', '-c', `test -f ${JSON.stringify(p)} && echo yes || echo no`],
+      ['bash', '-c', `test -f ${shellQuote(p)} && echo yes || echo no`],
       { timeoutMs: 5_000 },
     );
     if ((chk.stdout || '').trim() === 'yes') {
@@ -691,6 +737,8 @@ export async function applyPm2AppAction(input: {
   /** Exact pm2 process name */
   appName: string;
   action: Pm2AppAction;
+  linuxUser?: string;
+  homeDir?: string;
 }): Promise<{
   ok: boolean;
   notes: string[];
@@ -738,7 +786,10 @@ export async function applyPm2AppAction(input: {
     };
   }
 
-  const argv = ['pm2', input.action, appName];
+  const userCtx = input.linuxUser
+    ? { linuxUser: input.linuxUser, homeDir: input.homeDir }
+    : undefined;
+  const argv = buildPm2CommandArgv(input.host, [input.action, appName], userCtx);
   const r = await input.host.runCommand(argv, { timeoutMs: 60_000 });
   notes.push(`pm2 ${input.action} ${appName} exit=${r.exitCode}`);
   if (r.exitCode !== 0) {
@@ -746,7 +797,10 @@ export async function applyPm2AppAction(input: {
     if (err) notes.push(err);
     // reload may fail on some fork apps — try restart once
     if (input.action === 'reload') {
-      const r2 = await input.host.runCommand(['pm2', 'restart', appName], { timeoutMs: 60_000 });
+      const r2 = await input.host.runCommand(
+        buildPm2CommandArgv(input.host, ['restart', appName], userCtx),
+        { timeoutMs: 60_000 },
+      );
       notes.push(`pm2 restart ${appName} (fallback) exit=${r2.exitCode}`);
       if (r2.exitCode === 0) {
         return {
@@ -770,7 +824,7 @@ export async function applyPm2AppAction(input: {
   }
 
   if (input.action === 'restart' || input.action === 'reload') {
-    const live = await waitPm2AppOnline(input.host, appName, 8_000);
+    const live = await waitPm2AppOnline(input.host, appName, 8_000, userCtx);
     notes.push(...live.notes);
     return {
       ok: live.ok,

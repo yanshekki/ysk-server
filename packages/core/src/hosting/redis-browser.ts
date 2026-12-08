@@ -5,11 +5,36 @@ import { tl } from 'ysk-server-shared';
  * Writes/deletes require executeEnabled.
  */
 
+import { existsSync, readFileSync } from 'node:fs';
 import type { HostExecutor } from '../host/executor.js';
 import { panelBlockMessage, type BlockReason } from './system-apply.js';
 import { installSoftware } from './software-install.js';
 import { probeEndpoint } from './db-client.js';
 import { HostSoftwareProbe, binPresent, unitIsActive } from './software-probe/index.js';
+
+export function resolveRedisAuthEnv(): Record<string, string> | undefined {
+  if (process.env.REDISCLI_AUTH) {
+    return { REDISCLI_AUTH: process.env.REDISCLI_AUTH };
+  }
+  for (const confPath of ['/etc/redis/redis.conf', '/etc/redis.conf']) {
+    try {
+      if (!existsSync(confPath)) continue;
+      const raw = readFileSync(confPath, 'utf8');
+      for (const line of raw.split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        const m = trimmed.match(/^requirepass\s+(.+)$/i);
+        if (m?.[1]) {
+          const pass = m[1].trim().replace(/^["']|["']$/g, '');
+          if (pass) return { REDISCLI_AUTH: pass };
+        }
+      }
+    } catch {
+      /* unreadable redis.conf when non-root */
+    }
+  }
+  return undefined;
+}
 
 const SAFE_KEY = /^[\w.:@/+\-[\]{}|=,~-]{1,512}$/;
 const SAFE_PATTERN = /^[\w.:@/+\-[\]{}|=,~*?-]{1,256}$/;
@@ -82,7 +107,10 @@ async function redisCli(
   args: string[],
   timeoutMs = 15_000,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
-  return host.runCommand(['redis-cli', ...args], { timeoutMs });
+  return host.runCommand(['redis-cli', ...args], {
+    timeoutMs,
+    env: resolveRedisAuthEnv(),
+  });
 }
 
 export async function probeRedisService(host: HostExecutor): Promise<RedisServiceStatus> {

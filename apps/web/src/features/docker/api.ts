@@ -69,6 +69,32 @@ export const dockerApi = {
     post(`/api/v1/docker/networks/${encodeURIComponent(id)}/remove`, { execute }),
   composeAction: (project: string, action: 'up' | 'down' | 'restart' | 'rm', execute = true) =>
     post(`/api/v1/docker/compose/${encodeURIComponent(project)}/${action}`, { execute }),
+  composeRead: (project: string) =>
+    api.requestRaw<{
+      ok?: boolean;
+      name?: string;
+      project?: string;
+      yaml?: string;
+      composeYaml?: string;
+      content?: string;
+      env?: string;
+      envText?: string;
+    }>(`/api/v1/docker/compose/${encodeURIComponent(project)}`),
+  composeSave: (
+    body: { name: string; yaml: string; env?: string; up?: boolean },
+    execute = true,
+  ) =>
+    post('/api/v1/docker/compose/save', {
+      name: body.name,
+      project: body.name,
+      yaml: body.yaml,
+      composeYaml: body.yaml,
+      content: body.yaml,
+      env: body.env ?? '',
+      envText: body.env ?? '',
+      up: Boolean(body.up),
+      execute,
+    }),
   composeLogs: (project: string) =>
     api.requestRaw<{ ok: boolean; lines: string[]; notes: string[] }>(
       `/api/v1/docker/compose/${encodeURIComponent(project)}/logs`,

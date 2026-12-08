@@ -82,8 +82,12 @@ export function setThemePreference(pref: ThemePreference): void {
   listeners.forEach((fn) => fn());
 }
 
+export const setMode = setThemePreference;
+
 export function toggleTheme(): void {
-  setThemePreference(currentResolved === 'dark' ? 'light' : 'dark');
+  const next: ThemePreference =
+    currentPref === 'system' ? 'dark' : currentPref === 'dark' ? 'light' : 'system';
+  setThemePreference(next);
 }
 
 function subscribe(cb: () => void): () => void {
@@ -112,6 +116,7 @@ export function useTheme() {
     preference: snap.preference,
     resolved: snap.resolved,
     setPreference: setThemePreference,
+    setMode: setThemePreference,
     toggle: toggleTheme,
   };
 }

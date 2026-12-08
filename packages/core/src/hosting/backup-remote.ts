@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { shellBinExists } from './software-probe/index.js';
 import { assertSafeOutboundUrl, isMetadataOrLoopbackHost } from '../net/ssrf.js';
 import { bashAnsiCQuote } from '../security/ssh-identity/ops.js';
+import { shellQuote } from './project-user-run.js';
 
 export type BackupRemoteSettings = {
   enabled: boolean;
@@ -161,7 +162,7 @@ export async function testBackupRemote(input: {
       [
         'bash',
         '-c',
-        `mkdir -p ${JSON.stringify(remote.path)} && test -w ${JSON.stringify(remote.path)}`,
+        `mkdir -p ${shellQuote(remote.path)} && test -w ${shellQuote(remote.path)}`,
       ],
       { timeoutMs: 15_000 },
     );
@@ -181,25 +182,14 @@ export async function testBackupRemote(input: {
     const dest = bucket.startsWith('s3://')
       ? bucket.replace(/\/$/, '')
       : `s3://${bucket.replace(/^s3:\/\//, '').replace(/\/$/, '')}`;
-    const region = remote.s3Region || 'us-east-1';
-    const env: string[] = [`AWS_DEFAULT_REGION=${JSON.stringify(region)}`];
-    if (remote.awsAccessKeyId) {
-      env.push(`AWS_ACCESS_KEY_ID=${JSON.stringify(remote.awsAccessKeyId)}`);
-    }
-    if (remote.awsSecretAccessKey) {
-      env.push(`AWS_SECRET_ACCESS_KEY=${JSON.stringify(remote.awsSecretAccessKey)}`);
-    }
-    if (remote.s3Endpoint) {
-      env.push(`AWS_ENDPOINT_URL=${JSON.stringify(remote.s3Endpoint)}`);
-    }
-    const envPrefix = env.map((e) => `export ${e}`).join('; ') + ';';
+    const awsEnv = buildAwsEnv(remote);
     const r = await input.host.runCommand(
       [
         'bash',
         '-c',
-        `${envPrefix} if ${shellBinExists('aws')}; then aws s3 ls ${JSON.stringify(dest)} 2>&1; else echo NEED_AWS_CLI; fi`,
+        `if ${shellBinExists('aws')}; then aws s3 ls ${shellQuote(dest)} 2>&1; else echo NEED_AWS_CLI; fi`,
       ],
-      { timeoutMs: 30_000 },
+      { timeoutMs: 30_000, env: awsEnv },
     );
     const out = (r.stdout || '') + (r.stderr || '');
     if (out.includes('NEED_AWS_CLI')) {
@@ -224,12 +214,22 @@ export async function testBackupRemote(input: {
   });
 }
 
-function sftpPasswordArgv(input: {
+function buildAwsEnv(remote: BackupRemoteSettings): Record<string, string> {
+  const env: Record<string, string> = {
+    AWS_DEFAULT_REGION: remote.s3Region || 'us-east-1',
+  };
+  if (remote.awsAccessKeyId) env.AWS_ACCESS_KEY_ID = remote.awsAccessKeyId;
+  if (remote.awsSecretAccessKey) env.AWS_SECRET_ACCESS_KEY = remote.awsSecretAccessKey;
+  if (remote.s3Endpoint) env.AWS_ENDPOINT_URL = remote.s3Endpoint;
+  return env;
+}
+
+function sftpPasswordCommand(input: {
   password: string;
   port: number;
   spec: string;
   batch: string;
-}): string[] {
+}): { argv: string[]; env: Record<string, string> } {
   const sftp = [
     'sftp',
     '-o',
@@ -242,11 +242,14 @@ function sftpPasswordArgv(input: {
     '-',
     input.spec,
   ];
-  return [
-    'bash',
-    '-c',
-    `if ${shellBinExists('sshpass')}; then printf %s ${bashAnsiCQuote(input.batch.endsWith('\n') ? input.batch : `${input.batch}\n`)} | sshpass -p ${JSON.stringify(input.password)} ${sftp.map((a) => JSON.stringify(a)).join(' ')}; else echo NEED_SSHPASS; fi`,
-  ];
+  return {
+    argv: [
+      'bash',
+      '-c',
+      `if ${shellBinExists('sshpass')}; then printf %s ${bashAnsiCQuote(input.batch.endsWith('\n') ? input.batch : `${input.batch}\n`)} | sshpass -e ${sftp.map((a) => shellQuote(a)).join(' ')}; else echo NEED_SSHPASS; fi`,
+    ],
+    env: { SSHPASS: input.password },
+  };
 }
 
 async function probeSftpRemote(input: {
@@ -307,10 +310,8 @@ async function probeSftpRemote(input: {
       notes: [...input.notesPrefix, tl('notes.auto.n1572')],
     };
   }
-  const r = await input.host.runCommand(
-    sftpPasswordArgv({ password: input.remote.password, port, spec, batch: 'pwd\n' }),
-    { timeoutMs: 20_000 },
-  );
+  const cmd = sftpPasswordCommand({ password: input.remote.password, port, spec, batch: 'pwd\n' });
+  const r = await input.host.runCommand(cmd.argv, { timeoutMs: 20_000, env: cmd.env });
   const out = (r.stdout || '') + (r.stderr || '');
   if (out.includes('NEED_SSHPASS')) {
     return { ok: false, kind: 'sftp', notes: [...input.notesPrefix, tl('notes.auto.n1572')] };
@@ -370,15 +371,13 @@ async function ensureRemoteSftpDir(input: {
     return { ok: true, notes: [] };
   }
   if (input.remote.password) {
-    const r = await input.host.runCommand(
-      sftpPasswordArgv({
-        password: input.remote.password,
-        port: input.port,
-        spec: input.spec,
-        batch,
-      }),
-      { timeoutMs: 20_000 },
-    );
+    const cmd = sftpPasswordCommand({
+      password: input.remote.password,
+      port: input.port,
+      spec: input.spec,
+      batch,
+    });
+    const r = await input.host.runCommand(cmd.argv, { timeoutMs: 20_000, env: cmd.env });
     const out = (r.stdout || '') + (r.stderr || '');
     if (out.includes('NEED_SSHPASS')) return { ok: false, notes: [tl('notes.auto.n1572')] };
     if (r.exitCode !== 0) {
@@ -455,7 +454,7 @@ export async function pushBackupRemote(input: {
   }
   if (remote.kind === 'local' && remote.path) {
     const r = await input.host.runCommand(
-      ['bash', '-c', `mkdir -p ${JSON.stringify(remote.path)} && cp ${JSON.stringify(input.localArchivePath)} ${JSON.stringify(remote.path)}/`],
+      ['bash', '-c', `mkdir -p ${shellQuote(remote.path)} && cp ${shellQuote(input.localArchivePath)} ${shellQuote(remote.path)}/`],
       { timeoutMs: 120_000 },
     );
     return {
@@ -530,15 +529,13 @@ export async function pushBackupRemote(input: {
   if (remote.password) {
     const notes: string[] = [];
     for (const file of putFiles) {
-      const r = await input.host.runCommand(
-        sftpPasswordArgv({
-          password: remote.password,
-          port,
-          spec,
-          batch: sftpPutBatch(file, remoteDir),
-        }),
-        { timeoutMs: 180_000 },
-      );
+      const cmd = sftpPasswordCommand({
+        password: remote.password,
+        port,
+        spec,
+        batch: sftpPutBatch(file, remoteDir),
+      });
+      const r = await input.host.runCommand(cmd.argv, { timeoutMs: 180_000, env: cmd.env });
       const out = (r.stdout || '') + (r.stderr || '');
       if (out.includes('NEED_SSHPASS')) {
         return { ok: false, notes: [tl('notes.auto.n1572')] };
@@ -596,31 +593,18 @@ async function pushBackupS3(
   if (!bucket) {
     return { ok: false, notes: [tl('notes.auto.n0179')] };
   }
-  const region = remote.s3Region || 'us-east-1';
   const dest = bucket.startsWith('s3://')
     ? `${bucket.replace(/\/$/, '')}/`
     : `s3://${bucket.replace(/^s3:\/\//, '').replace(/\/$/, '')}/`;
-  const env: string[] = [
-    `AWS_DEFAULT_REGION=${JSON.stringify(region)}`,
-  ];
-  if (remote.awsAccessKeyId) {
-    env.push(`AWS_ACCESS_KEY_ID=${JSON.stringify(remote.awsAccessKeyId)}`);
-  }
-  if (remote.awsSecretAccessKey) {
-    env.push(`AWS_SECRET_ACCESS_KEY=${JSON.stringify(remote.awsSecretAccessKey)}`);
-  }
-  if (remote.s3Endpoint) {
-    env.push(`AWS_ENDPOINT_URL=${JSON.stringify(remote.s3Endpoint)}`);
-  }
-  const envPrefix = env.map((e) => `export ${e}`).join('; ') + ';';
+  const awsEnv = buildAwsEnv(remote);
   // Prefer aws cli; fallback restic-less message
   const r = await host.runCommand(
     [
       'bash',
       '-c',
-      `${envPrefix} if ${shellBinExists('aws')}; then aws s3 cp ${JSON.stringify(localPath)} ${JSON.stringify(dest)} 2>&1; else echo NEED_AWS_CLI; fi`,
+      `if ${shellBinExists('aws')}; then aws s3 cp ${shellQuote(localPath)} ${shellQuote(dest)} 2>&1; else echo NEED_AWS_CLI; fi`,
     ],
-    { timeoutMs: 300_000 },
+    { timeoutMs: 300_000, env: awsEnv },
   );
   const out = (r.stdout || '') + (r.stderr || '');
   if (out.includes('NEED_AWS_CLI')) {

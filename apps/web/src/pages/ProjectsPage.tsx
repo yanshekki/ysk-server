@@ -75,9 +75,12 @@ export function ProjectsPage() {
             : t('projects.noProjectsShort'),
           tone: total ? 'ok' : 'warn' },
         items: [
-          { label: t('projects.statTotal'), value: total },
-          { label: t('projects.statRunning'), value: stats.running, tone: 'ok' },
-          { label: t('projects.statDegraded'), value: stats.degraded, tone: 'warn' },
+          ...(total ? [] : [{ label: t('projects.statTotal'), value: total }]),
+          { label: t('projects.statRunning'), value: stats.running, tone: 'ok' as const },
+          {
+            label: t('projects.statDegraded'),
+            value: stats.degraded,
+            tone: stats.degraded > 0 ? 'warn' : 'neutral' },
           {
             label: t('projects.statPendingOs'),
             value: stats.pendingOs,
@@ -85,7 +88,7 @@ export function ProjectsPage() {
           {
             label: t('projects.statUnhealthy'),
             value: stats.unhealthy,
-            tone: 'danger' },
+            tone: stats.unhealthy > 0 ? 'danger' : 'ok' },
           { label: t('projects.statStoppedOnly'), value: stats.stopped },
           { label: t('projects.statReadyOnly'), value: stats.ready },
         ] }}
@@ -106,7 +109,6 @@ export function ProjectsPage() {
         {list.error ? <Alert variant="error">{list.error}</Alert> : null}
 
         <ListPanel
-          title={t('nav.projects', { defaultValue: t('common.project') })}
           description={t('projects.listDesc', { defaultValue: t('projects.searchPlaceholder') })}
           toolbar={
             <ActionBar>

@@ -56,6 +56,7 @@ import {
 import { parseSsListenHosts } from '../panel-tls.js';
 import { composeFilePath, composeProjectName } from '../validators/compose-runner.js';
 import { listValidatorInstances } from '../validators/store.js';
+import { SAFE_COMPOSE_STACK_SLUG, scanManagedComposeStacks } from '../docker-ops.js';
 
 export type DockerCtx = {
   host: HostExecutor;
@@ -266,7 +267,10 @@ export async function listDockerComposeProjects(input: {
   host: HostExecutor;
   dataDir: string;
 }): Promise<DockerComposeProject[]> {
-  const fromDisk = scanValidatorCompose(input.dataDir);
+  const fromDisk = [
+    ...scanValidatorCompose(input.dataDir),
+    ...scanManagedComposeStacks(input.dataDir),
+  ];
   const r = await docker(input.host, ['compose', 'ls', '--format', 'json']);
   const live = r.exitCode === 0 ? parseComposeLs(r.stdout) : [];
   const byName = new Map<string, DockerComposeProject>();
@@ -697,6 +701,10 @@ export async function dockerRemoveNetwork(input: DockerCtx & { id: string }): Pr
 }
 
 function composeFileFor(dataDir: string, project: string): string | null {
+  if (SAFE_COMPOSE_STACK_SLUG.test(project)) {
+    const managed = join(dataDir, 'compose', project, 'docker-compose.yml');
+    if (existsSync(managed)) return managed;
+  }
   const fromName = validatorIdFromComposeProject(project);
   if (fromName) {
     const p = composeFilePath(join(dataDir, 'validators', fromName));

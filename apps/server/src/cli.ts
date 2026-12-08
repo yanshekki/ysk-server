@@ -15,6 +15,7 @@ import {
   cliLocale,
   cliPositionals,
   getOpt,
+  getOptAll,
   hasFlag,
   parseCliArgv,
   resolveCliDataDir,
@@ -40,6 +41,7 @@ import { runUpdate } from './cli/update.js';
 import { loadConfigFile } from './config-loader.js';
 import { VERSION } from './version.js';
 import { resolveWebRoot } from './http/static.js';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -207,19 +209,226 @@ export function printCliError(err: unknown, json: boolean): number {
   return 1;
 }
 
-function openCliContext(args: string[]) {
-  const configPath = getOpt(args, '--config');
-  const dataDir = resolveCliDataDir({ flag: getOpt(args, '--data-dir') });
-  let config = configPath ? loadConfigFile(configPath) : undefined;
+function resolveContextConfig(args: string[]): {
+  configPath?: string;
+  dataDir?: string;
+  config?: ReturnType<typeof loadConfigFile>;
+} {
+  const configPathOpt = getOpt(args, '--config');
+  const dataDir = resolveCliDataDir(args);
+  const inferredConfigPath =
+    !configPathOpt && dataDir && existsSync(join(dataDir, 'config.json'))
+      ? join(dataDir, 'config.json')
+      : undefined;
+  const configPath = configPathOpt ?? inferredConfigPath;
+  let config: ReturnType<typeof loadConfigFile> | undefined;
+  if (configPathOpt) {
+    config = loadConfigFile(configPathOpt);
+  } else if (inferredConfigPath) {
+    try {
+      config = loadConfigFile(inferredConfigPath);
+    } catch {
+      config = undefined;
+    }
+  }
   if (dataDir) {
     config = config ? { ...config, dataDir } : ({ dataDir } as NonNullable<typeof config>);
   }
+  return { configPath, dataDir: dataDir ?? config?.dataDir, config };
+}
+
+function isHostExecuteEnvOn(): boolean {
+  return process.env.YSK_EXECUTE === '1' || process.env.YSK_EXECUTE === 'true';
+}
+
+function openCliContext(args: string[]) {
+  const { configPath, dataDir, config } = resolveContextConfig(args);
   return createAppContext({
     version: VERSION,
     config,
     configPath,
-    dataDir: dataDir ?? config?.dataDir,
-    executeEnabled: process.env.YSK_EXECUTE === '1' });
+    dataDir,
+    executeEnabled: isHostExecuteEnvOn() });
+}
+
+const KNOWN_CLI_COMMANDS = new Set<string>([
+  ...CLI_COMMANDS,
+  'ssh-keys',
+  'ssh2fa',
+]);
+
+function getCommandHelpUsage(command: string, subTokens: string[]): string {
+  const leaf = subTokens[0];
+  switch (command) {
+    case 'setup':
+      return 'Usage: ysk-server setup [--data-dir PATH] [--host 127.0.0.1] [--port 9287] [--admin-user admin] [--admin-password PASS] [--locale en|zh-HK|…] [--dry-run] [--force] [--non-interactive] [--json]';
+    case 'serve':
+      return 'Usage: ysk-server serve [--config PATH] [--data-dir PATH] [--host 127.0.0.1] [--port 9287] [--web-root PATH] [--json]';
+    case 'update':
+      return (
+        'Usage: ysk-server update [--check] [--apply] [--latest VER]\n' +
+        '  --check    Compare installed version to npm/GitHub (no overlay)\n' +
+        '  --apply    Overlay the running install onto the latest package\n' +
+        '  --latest   Override the target version\n' +
+        'Product overlay only — does not rewrite nginx, Apache, vsftpd, or Dovecot.'
+      );
+    case 'self-update-plan':
+      return 'Usage: ysk-server self-update-plan [--latest VER] [--json]';
+    case 'tools':
+      if (leaf === 'run') return `${tl('cli.usage.tools.run.--tool.name.--arg.cd327c')}`;
+      return 'Usage: ysk-server tools [list | run --tool NAME [--arg key=value] [--dry-run]] [--data-dir PATH] [--json]';
+    case 'ask':
+      return 'Usage: ysk-server ask "<prompt>" [--execute] [--data-dir PATH] [--config PATH] [--json]';
+    case 'templates':
+      return 'Usage: ysk-server templates [--json]';
+    case 'system':
+      return `${tl('cli.usage.system.unit-install.--enable.--data-dir.path.33daa1')}`;
+    case 'stack':
+      return `Usage: ${CLI_NAME} stack plans|bundles|status|scan|expand|install|uninstall [--plan recommended] [--bundles web,defense] [--dry-run|--yes] [--keep-data|--purge-data] [--data-dir PATH] [--json]`;
+    case 'health':
+      return 'Usage: ysk-server health [--url http://127.0.0.1:9287] [--data-dir PATH] [--json]';
+    case 'notifications':
+      return 'Usage: ysk-server notifications [list] [--data-dir PATH] [--json]';
+    case 'readiness':
+    case 'doctor':
+      return (
+        `Usage: ysk-server ${command} [--data-dir PATH] [--json]\n` +
+        '  Production readiness probe (honest). Does not change the host.'
+      );
+    case 'email':
+      if (leaf === 'send' || leaf === 'test-send') {
+        return 'Usage: ysk-server email send --from you@domain --to dest@domain [--subject TEXT] [--execute]';
+      }
+      return `${tl('cli.usage.email.sub.--data-dir.path.--json.73dad0')}`;
+    case 'backup':
+      if (leaf === 'restore') {
+        return 'Usage: ysk-server backup restore --project-id ID --name ARCHIVE [--mode full|web|dry-run] [--target DIR]';
+      }
+      if (leaf === 'settings') {
+        return 'Usage: ysk-server backup settings [get|set] [--from-json FILE] [--execute]';
+      }
+      if (leaf === 'run') {
+        return 'Usage: ysk-server backup run --project-id|--id ID [--data-dir PATH]';
+      }
+      return 'Usage: ysk-server backup list|status|run|all|restore|delete|schedule|settings|restic|control-plane [--project-id ID] [--data-dir PATH] [--json]';
+    case 'users':
+      if (leaf === 'delete' || leaf === 'rm' || leaf === 'remove') {
+        return 'Usage: ysk-server users delete --id ID|--user NAME';
+      }
+      return 'Usage: ysk-server users list|create|update|passwd|delete|totp|totp-clear|passkeys [--user NAME] [--id ID] [--json]';
+    case 'packages':
+      return 'Usage: ysk-server packages list|create|update|delete [--id ID] [--name NAME] [--max-projects N] [--max-domains N] [--max-dbs N] [--max-mailboxes N] [--quota-mb N] [--json]';
+    case 'rbac':
+      return 'Usage: ysk-server rbac list|show|set-policy|restore|audit [--role ROLE] [--capabilities cap1,cap2] [--all] [--json]';
+    case 'audit':
+      return 'Usage: ysk-server audit [list] [--q TEXT] [--limit N] [--json]';
+    case 'security':
+      return `${tl('cli.security.help')}`;
+    case 'projects':
+      if (leaf === 'delete' || leaf === 'rm' || leaf === 'remove') {
+        return 'Usage: ysk-server projects delete --id UUID [--execute]';
+      }
+      return 'Usage: ysk-server projects list|get|create|deploy|restart|stop|suspend|unsuspend|publish-nginx|env|quota|limits|backup|template|git|ftp|health|isolation|delete [--id UUID] [--json]';
+    case 'hosting':
+      return 'Usage: ysk-server hosting nginx|nginx-sync|leftovers|mysql-provision|postgres-provision|redis-provision|… [--execute]';
+    case 'dns':
+      return `Usage: ${CLI_NAME} dns zones|zone|dnssec|heal|health|lookup|records|ddns|cluster [--zone …] [--execute]`;
+    case 'db-cluster':
+      return 'Usage: ysk-server db-cluster list|get|create|delete|fleet|push|bundle|install-peers|import-sync [--id ID] [--execute]';
+    case 'ssh-key':
+    case 'ssh-keys':
+      return 'Usage: ysk-server ssh-key list|get|create|public|export|install|test|rotate|authorize|uninstall|delete [--id ID] [--execute]';
+    case 'ssh-2fa':
+    case 'ssh2fa':
+      return `${tl('cli.usage.cli.name.ssh-2fa.list.enroll.802ed0', { CLI_NAME })}`;
+    case 'nginx':
+      return 'Usage: ysk-server nginx status|list|sites|settings|purge-cache|test|sync|delete [--execute] [--json]';
+    case 'ssl':
+      if (leaf === 'issue') {
+        return 'Usage: ysk-server ssl issue --domain example.com --email you@example.com [--execute]';
+      }
+      if (leaf === 'panel-tls' || leaf === 'panel') {
+        return 'Usage: ysk-server ssl panel-tls status|enable|disable|issue [--domain …] [--cert PATH] [--key PATH] [--email …] [--execute]';
+      }
+      return 'Usage: ysk-server ssl list|get|issue|upload|delete|bootstrap|panel-tls [--domain D] [--email E] [--execute]';
+    case 'host':
+      return `${tl('cli.usage.cli.name.host.overview.metrics.93c828', { CLI_NAME })}`;
+    case 'logs':
+      return 'Usage: ysk-server logs sources|overview|units|journal|query|vacuum [--source SRC] [--unit UNIT] [--max-size 100M] [--execute]';
+    case 'services':
+      return `${tl('cli.usage.cli.name.services.matrix.start.4f3a35', { CLI_NAME })}`;
+    case 'defense':
+    case 'protection':
+      if (leaf === 'ban') {
+        return `${tl('cli.usage.cli.name.defense.ban.--ip.cc22de', { CLI_NAME })}`;
+      }
+      return 'Usage: ysk-server defense status|bans|suspects|ban|unban|whitelist|fail2ban|firewall|timeline|presets|stack-apply [--execute]';
+    case 'migrate':
+      return 'Usage: ysk-server migrate inventory|status|host|resume|post|orphan-homes [--target user@host] [--job ID] [--dry-run|--execute]';
+    case 'cron':
+      return `${tl('cli.usage.cron.sub.--data-dir.path.--json.0349e6')}`;
+    case 'files':
+      return `${tl('cli.usage.files.sub.--root.public.project.42ebd4')}`;
+    case 'store':
+      return `${tl('cli.usage.store.sub.--data-dir.path.--json.d580e4')}`;
+    case 'cdn':
+      return 'Usage: ysk-server cdn nodes|sites|apply|purge|dns-sync|health-loop|logs [--site-id ID] [--execute]';
+    case 'agents':
+      return `${tl('cli.usage.agents.runtimes.probe.fleet.list.261fa4')}`;
+    case 'fleet':
+      return 'Usage: ysk-server fleet list|commands|remove [--session ID] [--group G] [--json]';
+    case 'agent':
+      return `${tl('cli.usage.agent.run.--control-plane.url.--id.cfefbe')}`;
+    case 'vpn':
+      return 'Usage: ysk-server vpn status|monitor|ensure|stop|presets|peers|clients|firewall [--execute] [--json]';
+    case 'vnc':
+      return 'Usage: ysk-server vnc status|settings|accounts|connection|firewall|novnc|clients|share|session [--execute] [--json]';
+    case 'apache':
+      return 'Usage: ysk-server apache sites|settings [sub…] [--execute] [--json]';
+    case 'network':
+      return (
+        'Usage: ysk-server network ifaces [--name IFACE] [--limit N]\n' +
+        '       ysk-server network exposure list|get|put|sync\n' +
+        '       ysk-server network real-ip status|set|refresh'
+      );
+    case 'real-ip':
+      return 'Usage: ysk-server real-ip status|set|refresh [--provider …] [--execute]';
+    case 'updates':
+      return 'Usage: ysk-server updates hub|inventory|refresh|apply|apply-batch|summary|self [--refresh-runtimes] [--execute] [--json]';
+    case 'software':
+      return 'Usage: ysk-server software list|get|install|uninstall|uninstall-preview|upgrades|versions [--execute]';
+    case 'db':
+      return 'Usage: ysk-server db status|console|apply|lifecycle|install|sql-engine|databases|users|dump|dumps|import|temp-users|remote-hosts [--engine …] [--execute]';
+    case 'redis':
+      return 'Usage: ysk-server redis status|install|start|settings|keys|get|set|del [--execute] [--json]';
+    case 'ftp':
+      return 'Usage: ysk-server ftp status|settings|accounts|options|apply [--execute] [--json]';
+    case 'runtimes':
+      return 'Usage: ysk-server runtimes list|install|switch|uninstall [--kind node|php|python|go|rust|java|kotlin|bun] [--version VER] [--execute]';
+    case 'bt-tracker':
+      return 'Usage: ysk-server bt-tracker status|start|stop|settings|torrents|restore|jobs|inspect|add|library|pause|resume|remove|trackers [--execute] [--json]';
+    case 'validators':
+      return `${tl('validators.cli.usage')}`;
+    case 'docker':
+      return `${tl('docker.cli.usage')}`;
+    default:
+      return `Usage: ysk-server ${command} [--help] [--json]`;
+  }
+}
+
+function printCommandHelp(command: string, subTokens: string[], json: boolean): number {
+  const usage = getCommandHelpUsage(command, subTokens);
+  if (json) {
+    printJson({
+      ok: true,
+      command,
+      ...(subTokens.length ? { subcommand: subTokens.join(' ') } : {}),
+      usage,
+    });
+  } else {
+    process.stderr.write(`${usage}\n`);
+  }
+  return 0;
 }
 
 function printHelp(): void {
@@ -267,9 +476,13 @@ async function main(argv: string[]): Promise<number> {
   const args = argv.slice(2);
   const parsed = parseCliArgv(args);
   const locale = cliLocale(parsed.localeFlag);
-  return runWithLocaleAsync(locale, () =>
-    mainInner(args, parsed.json, parsed.command, parsed),
-  );
+  return runWithLocaleAsync(locale, async () => {
+    try {
+      return await mainInner(args, parsed.json, parsed.command, parsed);
+    } catch (err) {
+      return printCliError(err, parsed.json);
+    }
+  });
 }
 
 async function mainInner(
@@ -304,18 +517,13 @@ async function mainInner(
     }
     return 0;
   }
-  if (parsed.help) {
-    const stripped = args.filter((a) => a !== '--help' && a !== '-h');
-    const pos = cliPositionals(stripped);
-    const rest = pos.slice(1).filter((s) => s !== 'help');
-    const cmdIdx = stripped.findIndex((a) => a === command);
-    const withHelp =
-      cmdIdx >= 0
-        ? [...stripped.slice(0, cmdIdx + 1), 'help', ...stripped.slice(cmdIdx + 1)]
-        : [command, 'help', ...rest, ...stripped];
-    const code = await mainInner(withHelp, json, command, { ...parsed, help: false });
-    // Explicit --help is a successful no-op (never runs the action).
-    return code === 2 ? 0 : code;
+  const isExplicitSubHelp =
+    command === 'ask'
+      ? parsed.tokens[1] === 'help' && parsed.tokens.length === 2
+      : parsed.tokens[1] === 'help' || parsed.tokens[2] === 'help';
+  if ((parsed.help || isExplicitSubHelp) && KNOWN_CLI_COMMANDS.has(command)) {
+    const subTokens = parsed.tokens.slice(1).filter((t) => t !== 'help');
+    return printCommandHelp(command, subTokens, json);
   }
   if (/[\u3400-\u9fff]/.test(command)) {
     process.stderr.write(
@@ -327,7 +535,7 @@ async function mainInner(
 
   if (command === 'setup') {
     const result = runSetup({
-      dataDir: getOpt(args, '--data-dir'),
+      dataDir: resolveCliDataDir(args),
       listenHost: getOpt(args, '--host'),
       listenPort: getOpt(args, '--port') ? Number(getOpt(args, '--port')) : undefined,
       adminUsername: getOpt(args, '--admin-user') ?? getOpt(args, '--username'),
@@ -393,9 +601,14 @@ async function mainInner(
       }
       const { createAppContext, closeAppContext } = await import('./app-context.js');
       const { executeToolCall } = await import('ysk-server-core');
-      const configPath = getOpt(args, '--config');
-      const config = configPath ? (await import('./config-loader.js')).loadConfigFile(configPath) : undefined;
-      const ctx = createAppContext({ version: VERSION, config, configPath });
+      const { configPath, dataDir, config } = resolveContextConfig(args);
+      const ctx = createAppContext({
+        version: VERSION,
+        config,
+        configPath,
+        dataDir,
+        executeEnabled: isHostExecuteEnvOn(),
+      });
       try {
         const result = await executeToolCall(
           { tool, args: toolArgs, dryRun: hasFlag(args, '--dry-run') },
@@ -502,6 +715,25 @@ async function mainInner(
           });
           return 0;
         }
+        if (act === 'delete' || act === 'rm' || act === 'remove') {
+          if (!getOpt(args, '--id') && !getOpt(args, '--domain')) {
+            process.stderr.write(
+              'Usage: ysk-server email domains delete --id|--domain DOMAIN [--confirm-name DOMAIN] [--keep-data]\n',
+            );
+            return 2;
+          }
+          const row = resolveDomain();
+          if (!row) {
+            printJson({ ok: false, code: ErrorCodes.NOT_FOUND, message: 'email domain not found' });
+            return 4;
+          }
+          const result = await ctx.email.deleteDomain(row.id, 'cli', {
+            confirmName: getOpt(args, '--confirm-name') ?? row.domain,
+            removeData: !hasFlag(args, '--keep-data'),
+          });
+          printJson(result);
+          return exitFromResult(result);
+        }
         process.stderr.write(`${tl('cli.usage.email.domains.list.create.get.b94a62')}\n`);
         return 2;
       }
@@ -546,6 +778,44 @@ async function mainInner(
             provisionSystem: hasFlag(args, '--system'),
             actor: 'cli',
           });
+          printJson(result);
+          return exitFromResult(result);
+        }
+        if (act === 'delete' || act === 'rm' || act === 'remove') {
+          const wantMailbox =
+            getOpt(args, '--id') ?? getOpt(args, '--local') ?? getOpt(args, '--user');
+          const domainName = (getOpt(args, '--domain') ?? '').trim().toLowerCase();
+          if (!domainName || !wantMailbox) {
+            process.stderr.write(
+              'Usage: ysk-server email mailboxes delete --domain DOMAIN --id|--local MAILBOX\n',
+            );
+            return 2;
+          }
+          const row = ctx.email.list().find((d) => d.domain === domainName || d.id === domainName);
+          if (!row) {
+            printJson({ ok: false, code: ErrorCodes.NOT_FOUND, message: 'email domain not found' });
+            return 4;
+          }
+          const wantLower = wantMailbox.trim().toLowerCase();
+          const boxes = ctx.email.listMailboxes(row.id) as Array<{
+            id: string;
+            local_part?: string;
+            localPart?: string;
+            address?: string;
+          }>;
+          const target = boxes.find(
+            (m) =>
+              m.id === wantMailbox.trim() ||
+              (m.local_part ?? '').toLowerCase() === wantLower ||
+              (m.localPart ?? '').toLowerCase() === wantLower ||
+              (m.address ?? '').toLowerCase() === wantLower ||
+              (m.address ?? '').toLowerCase() === `${wantLower}@${row.domain}`,
+          );
+          if (!target) {
+            printJson({ ok: false, code: ErrorCodes.NOT_FOUND, message: 'mailbox not found' });
+            return 4;
+          }
+          const result = await ctx.email.deleteMailbox(row.id, target.id, 'cli');
           printJson(result);
           return exitFromResult(result);
         }
@@ -2002,7 +2272,12 @@ async function mainInner(
   }
 
   if (command === 'fleet') {
-    return mainInner(['agents', 'fleet', ...args.slice(1)], json, 'agents', parsed);
+    const idx = args.indexOf('fleet');
+    const rewritten =
+      idx >= 0
+        ? [...args.slice(0, idx), 'agents', 'fleet', ...args.slice(idx + 1)]
+        : ['agents', 'fleet', ...args];
+    return mainInner(rewritten, json, 'agents', parseCliArgv(rewritten));
   }
 
   if (command === 'agents') {
@@ -2071,9 +2346,13 @@ async function mainInner(
               process.stderr.write(`${tl('cli.usage.agents.fleet.remove.--session.session.1827fe')}\n`);
               return 2;
             }
-            const r = ctx.fleet.remove(sessionId);
-            printJson(r);
-            return 0;
+            try {
+              const r = ctx.fleet.remove(sessionId) as { ok?: boolean; id?: string };
+              printJson(r);
+              return r.ok === false ? 1 : 0;
+            } catch (e) {
+              return printCliError(e, true);
+            }
           }
         }
         if (sub === 'register') {
@@ -2100,18 +2379,14 @@ async function mainInner(
       }
     }
     if (sub === 'probe' || hasFlag(args, '--probe')) {
-      const configPath = getOpt(args, '--config');
-      const dataDir = getOpt(args, '--data-dir');
-      let config = configPath ? loadConfigFile(configPath) : undefined;
-      if (dataDir) {
-        config = config ? { ...config, dataDir } : ({ dataDir } as NonNullable<typeof config>);
-      }
+      const { configPath, dataDir, config } = resolveContextConfig(args);
       const { createAppContext, closeAppContext } = await import('./app-context.js');
       const { probeAllAgentRuntimes } = await import('ysk-server-core');
       const ctx = createAppContext({
         version: VERSION,
         config,
-        dataDir: dataDir ?? config?.dataDir });
+        configPath,
+        dataDir });
       try {
         printJson({ ok: true, items: await probeAllAgentRuntimes(ctx.host) });
         return 0;
@@ -2183,9 +2458,7 @@ async function mainInner(
               at: new Date().toISOString() };
           }
           const dataDir =
-            getOpt(args, '--data-dir') ??
-            process.env.YSK_DATA_DIR ??
-            join(process.cwd(), '.ysk');
+            resolveCliDataDir(args) ?? join(process.cwd(), '.ysk');
           const ctxCdn = openCliContext([
             ...args.filter((a) => a.startsWith('--')),
             '--data-dir',
@@ -2206,9 +2479,7 @@ async function mainInner(
         if (payload?.op === 'clusterSync' && payload.cluster) {
           const { importDbClusterSync } = await import('ysk-server-core');
           const dataDir =
-            getOpt(args, '--data-dir') ??
-            process.env.YSK_DATA_DIR ??
-            join(process.cwd(), '.ysk');
+            resolveCliDataDir(args) ?? join(process.cwd(), '.ysk');
           const ctxSync = openCliContext([
             ...args.filter((a) => a.startsWith('--')),
             '--data-dir',
@@ -2281,10 +2552,15 @@ async function mainInner(
       process.stderr.write(`${tl('cli.usage.ask.check.system.info.b0c781')}\n`);
       return 2;
     }
-    const configPath = getOpt(args, '--config');
-    const config = configPath ? loadConfigFile(configPath) : undefined;
+    const { configPath, dataDir, config } = resolveContextConfig(args);
     const { createAppContext, closeAppContext } = await import('./app-context.js');
-    const ctx = createAppContext({ version: VERSION, config, configPath });
+    const ctx = createAppContext({
+      version: VERSION,
+      config,
+      configPath,
+      dataDir,
+      executeEnabled: isHostExecuteEnvOn() && wantsHostExecute(args),
+    });
     try {
       const task = await ctx.ai.create(prompt, 'cli', false);
       if (hasFlag(args, '--execute')) {
@@ -2308,12 +2584,7 @@ async function mainInner(
 
   if (command === 'backup') {
     const sub = cliPositionals(args).slice(1)[0] ?? 'help';
-    const configPath = getOpt(args, '--config');
-    const dataDir = getOpt(args, '--data-dir');
-    let config = configPath ? loadConfigFile(configPath) : undefined;
-    if (dataDir) {
-      config = config ? { ...config, dataDir } : ({ dataDir } as NonNullable<typeof config>);
-    }
+    const { configPath, dataDir, config } = resolveContextConfig(args);
     const { createAppContext, closeAppContext } = await import('./app-context.js');
     const {
       backupAllProjects,
@@ -2342,8 +2613,8 @@ async function mainInner(
       version: VERSION,
       config,
       configPath,
-      dataDir: dataDir ?? config?.dataDir,
-      executeEnabled: process.env.YSK_EXECUTE === '1',
+      dataDir,
+      executeEnabled: isHostExecuteEnvOn(),
     });
     try {
       if (sub === 'help' || sub === '--help') {
@@ -2678,6 +2949,47 @@ async function mainInner(
         return 2;
       }
 
+      if (sub === 'run') {
+        const projectId =
+          getOpt(args, '--project-id') ??
+          getOpt(args, '--id') ??
+          cliPositionals(args).slice(2)[0];
+        if (!projectId) {
+          process.stderr.write('Usage: ysk-server backup run --project-id|--id ID\n');
+          return 2;
+        }
+        const project = ctx.db.snapshot.projects.find((p) => p.id === projectId);
+        if (!project) {
+          printJson({ ok: false, code: ErrorCodes.NOT_FOUND, notes: [tl('notes.auto.n0028')] });
+          return 4;
+        }
+        const result = await ctx.projectOps.backup(projectId, 'cli');
+        if (result.ok) {
+          ctx.settings.setJson('last_backup_run', {
+            at: new Date().toISOString(),
+            ok: true,
+            source: 'backup.run',
+            projectId,
+            archivePath: result.archivePath,
+            includesDatabase: Boolean(result.includesDatabase),
+            results: [
+              {
+                projectId,
+                ok: true,
+                archivePath: result.archivePath,
+                notes: result.notes ?? [],
+              },
+            ],
+          });
+        }
+        printJson({
+          ...result,
+          projectId,
+          includesDatabase: Boolean(result.includesDatabase),
+        });
+        return exitFromResult(result);
+      }
+
       if (sub === 'all') {
         const projects = ctx.db.snapshot.projects.map((p) => ({
           id: p.id,
@@ -2809,12 +3121,7 @@ async function mainInner(
       );
       return 0;
     }
-    const configPath = getOpt(args, '--config');
-    const dataDir = resolveCliDataDir({ flag: getOpt(args, '--data-dir') });
-    let config = configPath ? loadConfigFile(configPath) : undefined;
-    if (dataDir) {
-      config = config ? { ...config, dataDir } : ({ dataDir } as NonNullable<typeof config>);
-    }
+    const { configPath, dataDir, config } = resolveContextConfig(args);
     const { createAppContext, closeAppContext } = await import('./app-context.js');
     const { applyListQuery } = await import('ysk-server-core');
     const { parseListQuery } = await import('ysk-server-shared');
@@ -2822,8 +3129,8 @@ async function mainInner(
       version: VERSION,
       config,
       configPath,
-      dataDir: dataDir ?? config?.dataDir,
-      executeEnabled: process.env.YSK_EXECUTE === '1',
+      dataDir,
+      executeEnabled: isHostExecuteEnvOn(),
     });
     try {
       if (command === 'users') {
@@ -2870,6 +3177,167 @@ async function mainInner(
           });
           printJson({ ok: true, user: created });
           return 0;
+        }
+        if (sub === 'update' || sub === 'set' || sub === 'edit') {
+          const name =
+            getOpt(args, '--id') ??
+            getOpt(args, '--user') ??
+            getOpt(args, '--username') ??
+            cliPositionals(args).slice(2)[0];
+          if (!name?.trim()) {
+            process.stderr.write(
+              'Usage: ysk-server users update --id|--user U [--role R] [--package-id P] [--suspend|--unsuspend] [--locale L]\n',
+            );
+            return 2;
+          }
+          const target = ctx.usersAdmin
+            .listUsers()
+            .find((u) => u.id === name.trim() || u.username === name.trim());
+          if (!target) {
+            printJson({ ok: false, code: 'YSK_NOT_FOUND', message: 'user not found' });
+            return 4;
+          }
+          const patch: {
+            roles?: Array<'admin' | 'operator' | 'viewer' | 'agent'>;
+            packageId?: string | null;
+            suspended?: boolean;
+            password?: string;
+            locale?: string;
+          } = {};
+          const roleOpt = getOpt(args, '--role');
+          if (roleOpt != null) {
+            const roles = roleOpt
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+            const validRoles = new Set(['admin', 'operator', 'viewer', 'agent']);
+            if (!roles.length || roles.some((r) => !validRoles.has(r))) {
+              process.stderr.write('--role must be admin|operator|viewer|agent\n');
+              return 2;
+            }
+            patch.roles = roles as Array<'admin' | 'operator' | 'viewer' | 'agent'>;
+          }
+          const pkgOpt = getOpt(args, '--package-id') ?? getOpt(args, '--package');
+          if (pkgOpt !== undefined) {
+            const trimmed = pkgOpt.trim();
+            patch.packageId =
+              !trimmed || trimmed === 'none' || trimmed === 'null' ? null : trimmed;
+          }
+          if (hasFlag(args, '--suspend')) patch.suspended = true;
+          if (hasFlag(args, '--unsuspend')) patch.suspended = false;
+          const localeOpt = getOpt(args, '--locale');
+          if (localeOpt != null) patch.locale = localeOpt;
+          const pwOpt = getOpt(args, '--password');
+          if (pwOpt != null) patch.password = pwOpt;
+          if (Object.keys(patch).length === 0) {
+            process.stderr.write(
+              'Usage: ysk-server users update --id|--user U [--role R] [--package-id P] [--suspend|--unsuspend] [--locale L]\n',
+            );
+            return 2;
+          }
+          const actor =
+            ctx.db.snapshot.users.find((u) => !u.suspended && u.roles.includes('admin'))
+              ?.username ?? 'cli';
+          try {
+            const updated = ctx.usersAdmin.updateUser(target.id, patch, actor);
+            const view =
+              ctx.usersAdmin.listUsers().find((u) => u.id === updated.id) ?? updated;
+            printJson({ ok: true, user: view });
+            return 0;
+          } catch (e) {
+            return printCliError(e, true);
+          }
+        }
+        if (sub === 'passwd' || sub === 'password') {
+          const name =
+            getOpt(args, '--id') ??
+            getOpt(args, '--user') ??
+            getOpt(args, '--username') ??
+            cliPositionals(args).slice(2)[0];
+          const password = getOpt(args, '--password');
+          if (!name?.trim() || !password) {
+            process.stderr.write(
+              'Usage: ysk-server users passwd --id|--user U --password P\n',
+            );
+            return 2;
+          }
+          const target = ctx.usersAdmin
+            .listUsers()
+            .find((u) => u.id === name.trim() || u.username === name.trim());
+          if (!target) {
+            printJson({ ok: false, code: 'YSK_NOT_FOUND', message: 'user not found' });
+            return 4;
+          }
+          const actor =
+            ctx.db.snapshot.users.find((u) => !u.suspended && u.roles.includes('admin'))
+              ?.username ?? 'cli';
+          try {
+            const updated = ctx.usersAdmin.updateUser(target.id, { password }, actor);
+            const view =
+              ctx.usersAdmin.listUsers().find((u) => u.id === updated.id) ?? updated;
+            printJson({ ok: true, user: view });
+            return 0;
+          } catch (e) {
+            return printCliError(e, true);
+          }
+        }
+        if (sub === 'passkeys' || sub === 'passkey' || sub === 'webauthn') {
+          const act = cliPositionals(args).slice(2)[0] ?? 'list';
+          const userRef =
+            getOpt(args, '--user') ??
+            getOpt(args, '--username') ??
+            getOpt(args, '--user-id') ??
+            (act === 'list' || act === 'ls' ? getOpt(args, '--id') : undefined);
+          if (!userRef?.trim()) {
+            process.stderr.write(
+              'Usage: ysk-server users passkeys list|delete --user U [--id CRED_ID]\n',
+            );
+            return 2;
+          }
+          const target = ctx.usersAdmin
+            .listUsers()
+            .find((u) => u.id === userRef.trim() || u.username === userRef.trim());
+          if (!target) {
+            printJson({ ok: false, code: 'YSK_NOT_FOUND', message: 'user not found' });
+            return 4;
+          }
+          const { listWebAuthnCredentials, deleteWebAuthnCredential } = await import(
+            'ysk-server-core'
+          );
+          if (act === 'list' || act === 'ls') {
+            const items = listWebAuthnCredentials(ctx.db, target.id);
+            printJson({
+              ok: true,
+              userId: target.id,
+              username: target.username,
+              items,
+            });
+            return 0;
+          }
+          if (act === 'delete' || act === 'rm' || act === 'remove') {
+            const credId =
+              getOpt(args, '--id') ??
+              getOpt(args, '--cred-id') ??
+              cliPositionals(args).slice(3)[0];
+            if (!credId?.trim()) {
+              process.stderr.write(
+                'Usage: ysk-server users passkeys delete --user U --id CRED_ID\n',
+              );
+              return 2;
+            }
+            const ok = deleteWebAuthnCredential(ctx.db, target.id, credId.trim());
+            printJson({
+              ok,
+              userId: target.id,
+              username: target.username,
+              credentialId: credId.trim(),
+            });
+            return ok ? 0 : 4;
+          }
+          process.stderr.write(
+            'Usage: ysk-server users passkeys list|delete --user U [--id CRED_ID]\n',
+          );
+          return 2;
         }
         if (sub === 'totp' || sub === '2fa') {
           const name = getOpt(args, '--user') ?? getOpt(args, '--username') ?? getOpt(args, '--id');
@@ -2948,6 +3416,9 @@ async function mainInner(
         return 2;
       }
       if (command === 'packages') {
+        const actor =
+          ctx.db.snapshot.users.find((u) => !u.suspended && u.roles.includes('admin'))
+            ?.username ?? 'cli';
         if (sub === 'list') {
           const all = ctx.usersAdmin.listPackages();
           const q = getOpt(args, '--q') ?? '';
@@ -2960,10 +3431,148 @@ async function mainInner(
           printJson({ ok: true, items, meta });
           return 0;
         }
+        if (sub === 'create' || sub === 'add') {
+          const name = (getOpt(args, '--name') ?? cliPositionals(args).slice(2)[0] ?? '').trim();
+          if (!name) {
+            process.stderr.write(
+              'Usage: ysk-server packages create --name N [--max-projects N] [--max-domains N] [--max-dbs N] [--max-mailboxes N] [--quota-mb N]\n',
+            );
+            return 2;
+          }
+          const maxProjectsRaw = getOpt(args, '--max-projects');
+          const maxDomainsRaw = getOpt(args, '--max-domains');
+          const maxDbsRaw = getOpt(args, '--max-dbs') ?? getOpt(args, '--max-databases');
+          const maxMailboxesRaw = getOpt(args, '--max-mailboxes');
+          const quotaMbRaw = getOpt(args, '--quota-mb') ?? getOpt(args, '--disk-mb');
+          const bandwidthMbRaw = getOpt(args, '--bandwidth-mb');
+          try {
+            const pkg = ctx.usersAdmin.createPackage(
+              {
+                name,
+                ...(maxProjectsRaw != null ? { maxProjects: Number(maxProjectsRaw) } : {}),
+                ...(maxDbsRaw != null ? { maxDatabases: Number(maxDbsRaw) } : {}),
+                ...(maxMailboxesRaw != null ? { maxMailboxes: Number(maxMailboxesRaw) } : {}),
+                ...(quotaMbRaw != null ? { diskMb: Number(quotaMbRaw) } : {}),
+                ...(bandwidthMbRaw != null ? { bandwidthMb: Number(bandwidthMbRaw) } : {}),
+                ...(getOpt(args, '--notes') != null ? { notes: getOpt(args, '--notes') } : {}),
+              },
+              actor,
+            );
+            let maxDomains: number | undefined;
+            if (maxDomainsRaw != null) {
+              maxDomains = Number(maxDomainsRaw);
+              const row = ctx.db.snapshot.packages.find((p) => p.id === pkg.id) as
+                | (Record<string, unknown> & { id: string })
+                | undefined;
+              if (row) {
+                row.max_domains = maxDomains;
+                ctx.db.persist();
+              }
+            }
+            printJson({
+              ok: true,
+              package: maxDomains != null ? { ...pkg, maxDomains } : pkg,
+            });
+            return 0;
+          } catch (e) {
+            return printCliError(e, true);
+          }
+        }
+        if (sub === 'update' || sub === 'set' || sub === 'edit') {
+          const id = (getOpt(args, '--id') ?? cliPositionals(args).slice(2)[0] ?? '').trim();
+          if (!id) {
+            process.stderr.write(
+              'Usage: ysk-server packages update --id ID [--name N] [--max-projects N] [--max-domains N] [--max-dbs N] [--max-mailboxes N] [--quota-mb N]\n',
+            );
+            return 2;
+          }
+          const patch: {
+            name?: string;
+            max_projects?: number;
+            max_mailboxes?: number;
+            max_databases?: number;
+            disk_mb?: number;
+            bandwidth_mb?: number;
+            notes?: string;
+          } = {};
+          const nameOpt = getOpt(args, '--name');
+          if (nameOpt != null) patch.name = nameOpt;
+          const maxProjectsRaw = getOpt(args, '--max-projects');
+          if (maxProjectsRaw != null) patch.max_projects = Number(maxProjectsRaw);
+          const maxDomainsRaw = getOpt(args, '--max-domains');
+          const maxDbsRaw = getOpt(args, '--max-dbs') ?? getOpt(args, '--max-databases');
+          if (maxDbsRaw != null) patch.max_databases = Number(maxDbsRaw);
+          const maxMailboxesRaw = getOpt(args, '--max-mailboxes');
+          if (maxMailboxesRaw != null) patch.max_mailboxes = Number(maxMailboxesRaw);
+          const quotaMbRaw = getOpt(args, '--quota-mb') ?? getOpt(args, '--disk-mb');
+          if (quotaMbRaw != null) patch.disk_mb = Number(quotaMbRaw);
+          const bandwidthMbRaw = getOpt(args, '--bandwidth-mb');
+          if (bandwidthMbRaw != null) patch.bandwidth_mb = Number(bandwidthMbRaw);
+          const notesOpt = getOpt(args, '--notes');
+          if (notesOpt != null) patch.notes = notesOpt;
+          if (Object.keys(patch).length === 0 && maxDomainsRaw == null) {
+            process.stderr.write(
+              'Usage: ysk-server packages update --id ID [--name N] [--max-projects N] [--max-domains N] [--max-dbs N] [--max-mailboxes N] [--quota-mb N]\n',
+            );
+            return 2;
+          }
+          try {
+            const pkg = ctx.usersAdmin.updatePackage(id, patch, actor);
+            let maxDomains: number | undefined;
+            if (maxDomainsRaw != null) {
+              maxDomains = Number(maxDomainsRaw);
+              const row = ctx.db.snapshot.packages.find((p) => p.id === pkg.id) as
+                | (Record<string, unknown> & { id: string })
+                | undefined;
+              if (row) {
+                row.max_domains = maxDomains;
+                ctx.db.persist();
+              }
+            }
+            printJson({
+              ok: true,
+              package: maxDomains != null ? { ...pkg, maxDomains } : pkg,
+            });
+            return 0;
+          } catch (e) {
+            return printCliError(e, true);
+          }
+        }
+        if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+          const id = (getOpt(args, '--id') ?? cliPositionals(args).slice(2)[0] ?? '').trim();
+          if (!id) {
+            process.stderr.write('Usage: ysk-server packages delete --id ID\n');
+            return 2;
+          }
+          try {
+            const ok = ctx.usersAdmin.deletePackage(id, actor);
+            if (!ok) {
+              printJson({ ok: false, code: 'YSK_NOT_FOUND', id });
+              return 4;
+            }
+            printJson({ ok: true, id });
+            return 0;
+          } catch (e) {
+            return printCliError(e, true);
+          }
+        }
         process.stderr.write(`${tl('cli.usage.packages.list.--q.text.b8e16b')}\n`);
         return 2;
       }
       if (command === 'rbac') {
+        const resolveActorUser = () => {
+          const raw =
+            ctx.db.snapshot.users.find((u) => !u.suspended && u.roles.includes('admin')) ??
+            ctx.db.snapshot.users[0];
+          if (!raw) return null;
+          return {
+            id: raw.id,
+            username: raw.username,
+            roles: raw.roles,
+            capability_grants: raw.capability_grants,
+            capability_revokes: raw.capability_revokes,
+          };
+        };
         if (sub === 'list' || sub === 'policies') {
           printJson({ ok: true, items: ctx.rbac.listPolicies() });
           return 0;
@@ -2980,6 +3589,106 @@ async function mainInner(
             policy: ctx.rbac.getEffectivePolicy(role),
           });
           return 0;
+        }
+        if (sub === 'set-policy' || sub === 'set') {
+          const roleRaw = getOpt(args, '--role');
+          const capsCsv = getOpt(args, '--capabilities');
+          const maxLevelRaw = getOpt(args, '--max-level');
+          if (
+            (roleRaw !== 'admin' &&
+              roleRaw !== 'operator' &&
+              roleRaw !== 'viewer' &&
+              roleRaw !== 'agent') ||
+            (capsCsv == null && maxLevelRaw == null)
+          ) {
+            process.stderr.write(
+              'Usage: ysk-server rbac set-policy --role operator|viewer|agent --capabilities cap1,cap2 [--max-level 0..3]\n',
+            );
+            return 2;
+          }
+          const actorUser = resolveActorUser();
+          if (!actorUser) {
+            printJson({ ok: false, message: 'no actor user' });
+            return 1;
+          }
+          const capabilities =
+            capsCsv != null
+              ? (capsCsv
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean) as never[])
+              : undefined;
+          const validLevels = new Set([
+            'read',
+            'write-low',
+            'write-high',
+            'destructive',
+            'privilege',
+          ]);
+          if (maxLevelRaw != null && !validLevels.has(maxLevelRaw)) {
+            process.stderr.write(
+              '--max-level must be read|write-low|write-high|destructive|privilege\n',
+            );
+            return 2;
+          }
+          const maxLevel =
+            maxLevelRaw != null
+              ? (maxLevelRaw as
+                  | 'read'
+                  | 'write-low'
+                  | 'write-high'
+                  | 'destructive'
+                  | 'privilege')
+              : undefined;
+          try {
+            const policy = ctx.rbac.setRolePolicy(
+              roleRaw,
+              { capabilities, maxLevel },
+              actorUser,
+            );
+            printJson({ ok: true, policy });
+            return 0;
+          } catch (e) {
+            return printCliError(e, true);
+          }
+        }
+        if (sub === 'restore' || sub === 'reset') {
+          const roleRaw = getOpt(args, '--role');
+          const all = hasFlag(args, '--all');
+          if (!all && !roleRaw) {
+            process.stderr.write(
+              'Usage: ysk-server rbac restore --role operator|viewer|agent | --all\n',
+            );
+            return 2;
+          }
+          const actorUser = resolveActorUser();
+          if (!actorUser) {
+            printJson({ ok: false, message: 'no actor user' });
+            return 1;
+          }
+          try {
+            if (all) {
+              const items = ctx.rbac.restoreAllRoles(actorUser);
+              printJson({ ok: true, items });
+              return 0;
+            }
+            if (
+              roleRaw !== 'admin' &&
+              roleRaw !== 'operator' &&
+              roleRaw !== 'viewer' &&
+              roleRaw !== 'agent'
+            ) {
+              process.stderr.write(
+                'Usage: ysk-server rbac restore --role operator|viewer|agent | --all\n',
+              );
+              return 2;
+            }
+            const policy = ctx.rbac.restoreRole(roleRaw, actorUser);
+            printJson({ ok: true, policy });
+            return 0;
+          } catch (e) {
+            return printCliError(e, true);
+          }
         }
         if (sub === 'audit' || sub === 'routes') {
           const { matchMutatingRouteCap, MUTATING_ROUTE_CAP_RULES } = await import(
@@ -3033,9 +3742,14 @@ async function mainInner(
         return 0;
       }
       if (command === 'security') {
-        const resolveUserId = (): { id: string; username: string } | null => {
+        const resolveUserId = (
+          allowIdFlag = false,
+        ): { id: string; username: string } | null => {
           const want =
-            getOpt(args, '--user') ?? getOpt(args, '--username') ?? getOpt(args, '--user-id');
+            getOpt(args, '--user') ??
+            getOpt(args, '--username') ??
+            getOpt(args, '--user-id') ??
+            (allowIdFlag ? getOpt(args, '--id') : undefined);
           const all = ctx.usersAdmin.listUsers();
           if (want) {
             const byId = all.find((u) => u.id === want);
@@ -3084,7 +3798,18 @@ async function mainInner(
 
         if (sub === 'sessions') {
           const action = cliPositionals(args).slice(2)[0] ?? 'list';
-          const target = resolveUserId();
+          if (action === 'revoke-others' || action === 'revoke-all') {
+            if (
+              !getOpt(args, '--user') &&
+              !getOpt(args, '--username') &&
+              !getOpt(args, '--user-id') &&
+              !getOpt(args, '--id')
+            ) {
+              process.stderr.write(`${tl('cli.security.sessionsHelp')}\n`);
+              return 2;
+            }
+          }
+          const target = resolveUserId(action !== 'revoke');
           if (!target) {
             process.stderr.write(`${tl('cli.security.noUser')}\n`);
             return 4;
@@ -3105,10 +3830,6 @@ async function mainInner(
             return ok ? 0 : 4;
           }
           if (action === 'revoke-others' || action === 'revoke-all') {
-            if (!getOpt(args, '--user') && !getOpt(args, '--username') && !getOpt(args, '--id')) {
-              process.stderr.write(`${tl('cli.security.sessionsHelp')}\n`);
-              return 2;
-            }
             // CLI has no live Bearer — optional --keep-token; empty keeps none (full wipe for user)
             const keep = getOpt(args, '--keep-token') ?? '';
             const n = ctx.auth.revokeOtherSessions(target.id, keep);
@@ -3215,19 +3936,14 @@ async function mainInner(
       process.stderr.write(`${tl('cli.usage.projects.list.get.create.deploy.253b48')}\n`);
       return 0;
     }
-    const configPath = getOpt(args, '--config');
-    const dataDir = resolveCliDataDir({ flag: getOpt(args, '--data-dir') });
-    let config = configPath ? loadConfigFile(configPath) : undefined;
-    if (dataDir) {
-      config = config ? { ...config, dataDir } : ({ dataDir } as NonNullable<typeof config>);
-    }
+    const { configPath, dataDir, config } = resolveContextConfig(args);
     const { createAppContext, closeAppContext } = await import('./app-context.js');
     const ctx = createAppContext({
       version: VERSION,
       config,
       configPath,
-      dataDir: dataDir ?? config?.dataDir,
-      executeEnabled: process.env.YSK_EXECUTE === '1' });
+      dataDir,
+      executeEnabled: isHostExecuteEnvOn() });
     try {
       if (sub === 'list') {
         printJson({ ok: true, items: ctx.projects.list() });
@@ -3318,15 +4034,24 @@ async function mainInner(
           return 2;
         }
         const runtimeRaw = getOpt(args, '--runtime') ?? 'node';
-        const runtime =
-          runtimeRaw === 'php' ||
-          runtimeRaw === 'static' ||
-          runtimeRaw === 'node' ||
-          runtimeRaw === 'python' ||
-          runtimeRaw === 'go' ||
-          runtimeRaw === 'rust'
-            ? runtimeRaw
-            : 'node';
+        const validRuntimes = [
+          'php',
+          'static',
+          'node',
+          'python',
+          'go',
+          'rust',
+          'java',
+          'kotlin',
+          'bun',
+        ] as const;
+        if (!(validRuntimes as readonly string[]).includes(runtimeRaw)) {
+          process.stderr.write(
+            'Invalid --runtime. Expected one of: php|static|node|python|go|rust|java|kotlin|bun\n',
+          );
+          return 2;
+        }
+        const runtime = runtimeRaw as (typeof validRuntimes)[number];
         const gitUrl = getOpt(args, '--git-url') ?? getOpt(args, '--url');
         if (gitUrl) {
           const { assertGitUrl } = await import('ysk-server-core');
@@ -3553,6 +4278,284 @@ async function mainInner(
         printJson(result);
         return exitFromResult(result);
       }
+      if (sub === 'restart') {
+        const id = getOpt(args, '--id') ?? getOpt(args, '--project-id');
+        if (!id) {
+          process.stderr.write('Usage: ysk-server projects restart --id PROJECTID\n');
+          return 2;
+        }
+        let proj;
+        try {
+          proj = ctx.projects.get(id);
+        } catch (e) {
+          return printCliError(e, true);
+        }
+        const stopped = await ctx.projectOps.stopNode(id, 'cli');
+        const entry = getOpt(args, '--entry') ?? proj.deployEntry;
+        const portRaw = getOpt(args, '--port');
+        const port = portRaw ? Number(portRaw) : (proj.port ?? proj.preferredPort);
+        const result =
+          proj.runtime === 'php'
+            ? await ctx.projectOps.deployPhp(id, {
+                actor: 'cli',
+                preferFpm: hasFlag(args, '--fpm'),
+                forceBuiltin: hasFlag(args, '--builtin'),
+                port: Number.isFinite(port) ? port : undefined,
+              })
+            : proj.runtime === 'static'
+              ? await ctx.projectOps.deployStatic(id, {
+                  actor: 'cli',
+                  reload: hasFlag(args, '--reload'),
+                })
+              : proj.runtime === 'python' ||
+                  proj.runtime === 'go' ||
+                  proj.runtime === 'rust' ||
+                  proj.runtime === 'java' ||
+                  proj.runtime === 'kotlin' ||
+                  proj.runtime === 'bun'
+                ? await ctx.projectOps.deployProcess(id, {
+                    actor: 'cli',
+                    entry,
+                    port: Number.isFinite(port) ? port : undefined,
+                  })
+                : await ctx.projectOps.deployNode(id, {
+                    actor: 'cli',
+                    entry,
+                    port: Number.isFinite(port) ? port : undefined,
+                  });
+        printJson({
+          ...result,
+          stopped: stopped.ok,
+          notes: [...(stopped.notes ?? []), ...(result.notes ?? [])],
+        });
+        return exitFromResult(result);
+      }
+      if (sub === 'suspend' || sub === 'unsuspend') {
+        const id = getOpt(args, '--id') ?? getOpt(args, '--project-id');
+        if (!id) {
+          process.stderr.write(`Usage: ysk-server projects ${sub} --id PROJECTID\n`);
+          return 2;
+        }
+        try {
+          const result =
+            sub === 'suspend'
+              ? await ctx.projectOps.suspend(id, 'cli')
+              : await ctx.projectOps.unsuspend(id, 'cli');
+          printJson(result);
+          return exitFromResult(result);
+        } catch (e) {
+          return printCliError(e, true);
+        }
+      }
+      if (sub === 'publish-nginx') {
+        const id = getOpt(args, '--id') ?? getOpt(args, '--project-id');
+        if (!id) {
+          process.stderr.write(
+            'Usage: ysk-server projects publish-nginx --id PROJECTID [--ssl|--no-ssl] [--force-https] [--hsts] [--reload]\n',
+          );
+          return 2;
+        }
+        try {
+          const result = await ctx.projectOps.publishNginx(id, {
+            actor: 'cli',
+            ssl: hasFlag(args, '--ssl')
+              ? true
+              : hasFlag(args, '--no-ssl')
+                ? false
+                : undefined,
+            reload: hasFlag(args, '--reload') || wantsHostExecute(args),
+            forceHttps: hasFlag(args, '--force-https')
+              ? true
+              : hasFlag(args, '--no-force-https')
+                ? false
+                : undefined,
+            hsts: hasFlag(args, '--hsts')
+              ? true
+              : hasFlag(args, '--no-hsts')
+                ? false
+                : undefined,
+          });
+          printJson(result);
+          return exitFromResult(result);
+        } catch (e) {
+          return printCliError(e, true);
+        }
+      }
+      if (sub === 'env') {
+        const act = cliPositionals(args).slice(2)[0] ?? 'list';
+        const id = getOpt(args, '--id') ?? getOpt(args, '--project-id');
+        if (!id) {
+          process.stderr.write(
+            'Usage: ysk-server projects env list|get|set|unset --id PROJECTID [--key K] [--value V]\n',
+          );
+          return 2;
+        }
+        try {
+          ctx.projects.get(id);
+        } catch (e) {
+          return printCliError(e, true);
+        }
+        const row = ctx.db.snapshot.projects.find((p) => p.id === id);
+        const current = { ...(row?.env_vars ?? {}) };
+        if (act === 'list' || act === 'ls') {
+          printJson({
+            ok: true,
+            projectId: id,
+            env: current,
+            keys: Object.keys(current),
+          });
+          return 0;
+        }
+        if (act === 'get') {
+          const key = getOpt(args, '--key') ?? cliPositionals(args).slice(3)[0];
+          if (!key) {
+            process.stderr.write('Usage: ysk-server projects env get --id PROJECTID --key KEY\n');
+            return 2;
+          }
+          if (!(key in current)) {
+            printJson({ ok: false, code: ErrorCodes.NOT_FOUND, projectId: id, key });
+            return 4;
+          }
+          printJson({ ok: true, projectId: id, key, value: current[key] });
+          return 0;
+        }
+        if (act === 'set') {
+          const patch: Record<string, string> = {};
+          const key = getOpt(args, '--key');
+          const value = getOpt(args, '--value');
+          if (key != null) {
+            if (value == null) {
+              process.stderr.write(
+                'Usage: ysk-server projects env set --id PROJECTID --key KEY --value VAL\n',
+              );
+              return 2;
+            }
+            patch[key] = value;
+          }
+          for (const pair of getOptAll(args, '--env', '-e')) {
+            const eq = pair.indexOf('=');
+            if (eq > 0) patch[pair.slice(0, eq)] = pair.slice(eq + 1);
+          }
+          if (Object.keys(patch).length === 0) {
+            process.stderr.write(
+              'Usage: ysk-server projects env set --id PROJECTID --key KEY --value VAL\n',
+            );
+            return 2;
+          }
+          try {
+            const r = await ctx.projectOps.setEnv(id, patch, 'cli');
+            printJson({ ...r, projectId: id });
+            return exitFromResult(r);
+          } catch (e) {
+            return printCliError(e, true);
+          }
+        }
+        if (act === 'unset' || act === 'delete' || act === 'rm') {
+          const key = getOpt(args, '--key') ?? cliPositionals(args).slice(3)[0];
+          if (!key) {
+            process.stderr.write('Usage: ysk-server projects env unset --id PROJECTID --key KEY\n');
+            return 2;
+          }
+          try {
+            const r = await ctx.projectOps.setEnv(id, { [key]: '' }, 'cli');
+            printJson({ ...r, projectId: id, unset: key });
+            return exitFromResult(r);
+          } catch (e) {
+            return printCliError(e, true);
+          }
+        }
+        process.stderr.write(
+          'Usage: ysk-server projects env list|get|set|unset --id PROJECTID [--key K] [--value V]\n',
+        );
+        return 2;
+      }
+      if (sub === 'quota') {
+        const id = getOpt(args, '--id') ?? getOpt(args, '--project-id');
+        if (!id) {
+          process.stderr.write(
+            'Usage: ysk-server projects quota --id PROJECTID [--quota-mb N]\n',
+          );
+          return 2;
+        }
+        const quotaRaw = getOpt(args, '--quota-mb') ?? getOpt(args, '--disk-mb');
+        try {
+          if (quotaRaw == null) {
+            const r = await ctx.projectOps.quotaStatus(id);
+            printJson({ ok: true, ...r });
+            return 0;
+          }
+          const r = await ctx.projectOps.setQuota(id, Number(quotaRaw), 'cli');
+          printJson({ ...r, projectId: id });
+          return exitFromResult(r);
+        } catch (e) {
+          return printCliError(e, true);
+        }
+      }
+      if (sub === 'limits') {
+        const id = getOpt(args, '--id') ?? getOpt(args, '--project-id');
+        if (!id) {
+          process.stderr.write(
+            'Usage: ysk-server projects limits --id PROJECTID [--memory-max 512M] [--cpu-quota 100]\n',
+          );
+          return 2;
+        }
+        try {
+          ctx.projects.get(id);
+        } catch (e) {
+          return printCliError(e, true);
+        }
+        const row = ctx.db.snapshot.projects.find((p) => p.id === id);
+        const memRaw = getOpt(args, '--memory-max') ?? getOpt(args, '--memory');
+        const cpuRaw = getOpt(args, '--cpu-quota');
+        const tasksRaw = getOpt(args, '--tasks-max');
+        const nofileRaw = getOpt(args, '--limit-nofile');
+        if (
+          memRaw === undefined &&
+          cpuRaw === undefined &&
+          tasksRaw === undefined &&
+          nofileRaw === undefined
+        ) {
+          printJson({
+            ok: true,
+            projectId: id,
+            limits: {
+              memoryMax: row?.memory_max ?? null,
+              cpuQuotaPercent: row?.cpu_quota_percent ?? null,
+              tasksMax: row?.tasks_max ?? null,
+              limitNofile: row?.limit_nofile ?? null,
+            },
+          });
+          return 0;
+        }
+        try {
+          const r = ctx.projectOps.setResources(
+            id,
+            {
+              memoryMax: memRaw !== undefined ? memRaw : row?.memory_max,
+              cpuQuotaPercent: cpuRaw !== undefined ? Number(cpuRaw) : row?.cpu_quota_percent,
+              tasksMax: tasksRaw !== undefined ? Number(tasksRaw) : row?.tasks_max,
+              limitNofile: nofileRaw !== undefined ? Number(nofileRaw) : row?.limit_nofile,
+            },
+            'cli',
+          );
+          const notes = [...r.notes];
+          let appliedOs: boolean | undefined;
+          if (wantsHostExecute(args) && ctx.host.executeEnabled()) {
+            const osRes = await ctx.projectOps.applyOsLimits(id, 'cli');
+            appliedOs = osRes.ok;
+            notes.push(...osRes.notes);
+          }
+          printJson({
+            ...r,
+            projectId: id,
+            ...(appliedOs !== undefined ? { appliedOs } : {}),
+            notes,
+          });
+          return exitFromResult(r);
+        } catch (e) {
+          return printCliError(e, true);
+        }
+      }
       if (sub === 'backup') {
         const id = getOpt(args, '--id');
         if (!id) {
@@ -3588,8 +4591,19 @@ async function mainInner(
           process.stderr.write(`${tl('cli.usage.projects.template.--id.projectid.--template.591ce4')}\n`);
           return 2;
         }
-        printJson(ctx.projects.applyTemplate(id, templateId, 'cli', hasFlag(args, '--force')));
-        return 0;
+        try {
+          const r = ctx.projects.applyTemplate(
+            id,
+            templateId,
+            'cli',
+            hasFlag(args, '--force'),
+          ) as { ok?: boolean; project: unknown; scaffold?: { ok?: boolean } };
+          const ok = r.ok !== false && r.scaffold?.ok !== false;
+          printJson({ ...r, ok });
+          return ok ? 0 : 1;
+        } catch (e) {
+          return printCliError(e, true);
+        }
       }
       if (sub === 'ftp') {
         const id = getOpt(args, '--id');
@@ -3670,12 +4684,7 @@ async function mainInner(
 
   if (command === 'hosting') {
     const sub = cliPositionals(args).slice(1)[0] ?? 'nginx';
-    const configPath = getOpt(args, '--config');
-    const dataDir = getOpt(args, '--data-dir');
-    let config = configPath ? loadConfigFile(configPath) : undefined;
-    if (dataDir) {
-      config = config ? { ...config, dataDir } : ({ dataDir } as NonNullable<typeof config>);
-    }
+    const { configPath, dataDir, config } = resolveContextConfig(args);
     const { createAppContext, closeAppContext } = await import('./app-context.js');
     const {
       listManagedNginxConfs,
@@ -3694,9 +4703,8 @@ async function mainInner(
       version: VERSION,
       config,
       configPath,
-      dataDir: dataDir ?? config?.dataDir,
-      executeEnabled:
-        process.env.YSK_EXECUTE === '1' || wantsHostExecute(args),
+      dataDir,
+      executeEnabled: isHostExecuteEnvOn() && wantsHostExecute(args),
     });
     try {
       if (sub === 'help' || sub === '--help') {
@@ -4381,12 +5389,13 @@ async function mainInner(
           return 0;
         }
         if (act === 'generate' || act === 'create' || act === 'sign') {
-          if (!wantsHostExecute(args)) {
+          if (!wantsHostExecute(args) || !ctx.host.executeEnabled()) {
             printJson({
               ok: false,
               blocked: true,
               dryRun: true,
-              notes: ['Pass --execute to run dnssec-keygen on the host.'],
+              requiresExecute: true,
+              notes: ['Pass --execute (with YSK_EXECUTE=1) to run dnssec-keygen on the host.'],
             });
             return 3;
           }
@@ -4404,12 +5413,13 @@ async function mainInner(
         return 2;
       }
       if (sub === 'heal') {
-        if (!wantsHostExecute(args)) {
+        if (!wantsHostExecute(args) || !ctx.host.executeEnabled()) {
           printJson({
             ok: false,
             blocked: true,
             dryRun: true,
-            notes: ['Pass --execute to heal PowerDNS listener on the host.'],
+            requiresExecute: true,
+            notes: ['Pass --execute (with YSK_EXECUTE=1) to heal PowerDNS listener on the host.'],
           });
           return 3;
         }
@@ -4470,6 +5480,131 @@ async function mainInner(
           });
           printJson(r);
           return r.ok ? 0 : 1;
+        }
+        if (
+          sub === 'records' &&
+          (recAct === 'delete' || recAct === 'rm' || recAct === 'remove')
+        ) {
+          const { listResources, deleteResource } = await import('ysk-server-core');
+          const recId = getOpt(args, '--id');
+          if (recId?.trim()) {
+            const ok = deleteResource(ctx.db, 'dns_records', recId.trim());
+            if (!ok) {
+              printJson({
+                ok: false,
+                code: ErrorCodes.NOT_FOUND,
+                id: recId.trim(),
+                notes: ['DNS record not found'],
+              });
+              return 4;
+            }
+            printJson({ ok: true, id: recId.trim(), notes: ['deleted dns_records entry'] });
+            return 0;
+          }
+          const zoneRaw = (getOpt(args, '--zone') ?? '').trim().toLowerCase().replace(/\.$/, '');
+          const type = (getOpt(args, '--type') ?? '').trim().toUpperCase();
+          const nameRaw = (getOpt(args, '--name') ?? '@').trim() || '@';
+          const wantData = getOpt(args, '--data') ?? getOpt(args, '--value');
+          if (!zoneRaw || !type) {
+            process.stderr.write(
+              'Usage: ysk-server dns records delete (--id ID | --zone example.com [--name @] --type TXT [--data VALUE])\n',
+            );
+            return 2;
+          }
+          const owner =
+            nameRaw === '@' || nameRaw.toLowerCase() === zoneRaw || nameRaw.toLowerCase() === `${zoneRaw}.`
+              ? '@'
+              : nameRaw.toLowerCase().endsWith(`.${zoneRaw}`)
+                ? nameRaw.slice(0, -(zoneRaw.length + 1))
+                : nameRaw.replace(/\.$/, '');
+          let removedCount = 0;
+          for (const row of listResources(ctx.db, 'dns_records')) {
+            const rZone = String(row.zone ?? row.domain ?? '')
+              .trim()
+              .toLowerCase()
+              .replace(/\.$/, '');
+            const rType = String(row.type ?? '').trim().toUpperCase();
+            const rNameRaw = String(row.name ?? '@').trim() || '@';
+            const rOwner =
+              rNameRaw === '@' || rNameRaw.toLowerCase() === zoneRaw || rNameRaw.toLowerCase() === `${zoneRaw}.`
+                ? '@'
+                : rNameRaw.toLowerCase().endsWith(`.${zoneRaw}`)
+                  ? rNameRaw.slice(0, -(zoneRaw.length + 1))
+                  : rNameRaw.replace(/\.$/, '');
+            const rVal = String(row.value ?? row.data ?? '').trim();
+            if (
+              rZone === zoneRaw &&
+              rType === type &&
+              rOwner.toLowerCase() === owner.toLowerCase() &&
+              (wantData == null || rVal === wantData.trim())
+            ) {
+              if (deleteResource(ctx.db, 'dns_records', String(row.id))) {
+                removedCount += 1;
+              }
+            }
+          }
+          const zonePath = join(ctx.dataDir, 'dns', 'zones', `${zoneRaw}.zone`);
+          if (existsSync(zonePath)) {
+            const { readFileSync, writeFileSync } = await import('node:fs');
+            const prev = readFileSync(zonePath, 'utf8');
+            const lines = prev.split('\n');
+            const kept: string[] = [];
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed || trimmed.startsWith(';') || trimmed.startsWith('$')) {
+                kept.push(line);
+                continue;
+              }
+              const m = line.match(/^(\S+)\s+(?:(\d+)\s+)?IN\s+([A-Za-z0-9]+)\s+(.+)$/);
+              if (!m) {
+                kept.push(line);
+                continue;
+              }
+              const lineOwner = m[1]!;
+              const lineType = m[3]!.toUpperCase();
+              const lineValRaw = m[4]!.trim();
+              const lineValUnquoted =
+                lineValRaw.startsWith('"') && lineValRaw.endsWith('"')
+                  ? lineValRaw.slice(1, -1).replace(/\\"/g, '"')
+                  : lineValRaw.replace(/\.$/, '');
+              const wantNorm = wantData?.trim().replace(/\.$/, '');
+              if (
+                lineOwner.toLowerCase() === owner.toLowerCase() &&
+                lineType === type &&
+                (wantNorm == null ||
+                  lineValRaw === wantData!.trim() ||
+                  lineValUnquoted === wantNorm)
+              ) {
+                removedCount += 1;
+                continue;
+              }
+              kept.push(line);
+            }
+            if (kept.length !== lines.length) {
+              writeFileSync(zonePath, kept.join('\n'), 'utf8');
+            }
+          }
+          if (removedCount === 0) {
+            printJson({
+              ok: false,
+              code: ErrorCodes.NOT_FOUND,
+              zone: zoneRaw,
+              name: owner,
+              type,
+              notes: ['no matching DNS record found'],
+            });
+            return 4;
+          }
+          printJson({
+            ok: true,
+            zone: zoneRaw,
+            name: owner,
+            type,
+            removed: removedCount,
+            ...(existsSync(zonePath) ? { zonePath } : {}),
+            notes: [`removed ${removedCount} DNS record(s)`],
+          });
+          return 0;
         }
         // Validate record set from --json file or inline JSON
         const jsonPath = getOpt(args, '--file');
@@ -5289,8 +6424,9 @@ async function mainInner(
           process.stderr.write(`${tl('cli.usage.cli.name.ssh-2fa.reveal.--id.a6c27f', { CLI_NAME })}\n`);
           return 2;
         }
-        printJson(revealSsh2faSecret(ctx.dataDir, id));
-        return 0;
+        const r = revealSsh2faSecret(ctx.dataDir, id);
+        printJson(r);
+        return r.ok === false ? 1 : 0;
       }
       if (sub === 'retire' || sub === 'delete' || sub === 'rm') {
         const id = getOpt(args, '--id');
@@ -5305,8 +6441,9 @@ async function mainInner(
             apply: true,
             retire: true });
         }
-        printJson(retireSsh2fa(ctx.dataDir, id));
-        return 0;
+        const r = retireSsh2fa(ctx.dataDir, id);
+        printJson(r);
+        return r.ok === false ? 1 : 0;
       }
       process.stderr.write(`${tl('cli.usage.cli.name.ssh-2fa.list.enroll.802ed0', { CLI_NAME })}\n`);
       return 2;
@@ -5332,6 +6469,228 @@ async function mainInner(
           files: listManagedNginxConfs(ctx.dataDir),
           dataDir: ctx.dataDir });
         return 0;
+      }
+      if (sub === 'sites' || sub === 'site') {
+        const act = cliPositionals(args).slice(2)[0] ?? 'list';
+        const {
+          listMergedNginxSites,
+          listResources,
+          createResource,
+          revokeManagedNginxSite,
+          applyManagedNginxSite,
+        } = await import('ysk-server-core');
+        if (act === 'list' || act === 'ls') {
+          const projects = ctx.projects
+            .list()
+            .map((p) => ({ ...p }) as Record<string, unknown>);
+          let items = listMergedNginxSites({ db: ctx.db, projects });
+          const q = (getOpt(args, '--q') ?? getOpt(args, '--query') ?? '')
+            .trim()
+            .toLowerCase();
+          if (q) {
+            items = items.filter((r) =>
+              JSON.stringify(r).toLowerCase().includes(q),
+            );
+          }
+          const limited = applyLimit(items, args);
+          printJson({
+            ok: true,
+            items: limited.items,
+            managed: listResources(ctx.db, 'nginx_sites'),
+            meta: limited.meta,
+          });
+          return 0;
+        }
+        if (act === 'create' || act === 'add') {
+          const serverName = (
+            getOpt(args, '--server-name') ??
+            getOpt(args, '--domain') ??
+            cliPositionals(args).slice(3)[0] ??
+            ''
+          ).trim();
+          if (!serverName) {
+            process.stderr.write(
+              'Usage: ysk-server nginx sites create --server-name|--domain HOST [--kind proxy|static|php] [--upstream URL] [--root DIR] [--ssl] [--force-https] [--hsts]\n',
+            );
+            return 2;
+          }
+          const kindRaw = getOpt(args, '--kind') ?? 'proxy';
+          const kind =
+            kindRaw === 'static' || kindRaw === 'php' || kindRaw === 'proxy'
+              ? kindRaw
+              : null;
+          if (!kind) {
+            process.stderr.write('--kind must be proxy|static|php\n');
+            return 2;
+          }
+          const site = createResource(ctx.db, 'nginx_sites', {
+            serverName,
+            kind,
+            upstream: getOpt(args, '--upstream') ?? (kind === 'proxy' ? 'http://127.0.0.1:3000' : undefined),
+            root: getOpt(args, '--root') ?? (kind !== 'proxy' ? `${ctx.dataDir}/www/${serverName}` : undefined),
+            ssl: hasFlag(args, '--ssl'),
+            forceHttps: hasFlag(args, '--force-https'),
+            hsts: hasFlag(args, '--hsts'),
+          });
+          printJson({ ok: true, site });
+          return 0;
+        }
+        if (act === 'delete' || act === 'rm' || act === 'remove') {
+          const want = (
+            getOpt(args, '--id') ??
+            getOpt(args, '--server-name') ??
+            getOpt(args, '--domain') ??
+            cliPositionals(args).slice(3)[0] ??
+            ''
+          ).trim();
+          if (!want) {
+            process.stderr.write(
+              'Usage: ysk-server nginx sites delete --id|--domain ID_OR_HOST\n',
+            );
+            return 2;
+          }
+          const all = listResources(ctx.db, 'nginx_sites');
+          const hit = all.find(
+            (r) =>
+              String(r.id) === want ||
+              String(r.serverName ?? '').toLowerCase() === want.toLowerCase(),
+          );
+          if (!hit) {
+            printJson({ ok: false, code: 'YSK_NOT_FOUND', notes: ['managed nginx site not found'] });
+            return 4;
+          }
+          const r = revokeManagedNginxSite(ctx.db, String(hit.id));
+          printJson({ ...r, id: hit.id });
+          return r.ok ? 0 : 4;
+        }
+        if (act === 'apply') {
+          const want = (
+            getOpt(args, '--id') ??
+            getOpt(args, '--server-name') ??
+            getOpt(args, '--domain') ??
+            cliPositionals(args).slice(3)[0] ??
+            ''
+          ).trim();
+          if (!want) {
+            process.stderr.write(
+              'Usage: ysk-server nginx sites apply --id|--domain ID_OR_HOST [--execute]\n',
+            );
+            return 2;
+          }
+          const all = listResources(ctx.db, 'nginx_sites');
+          const hit = all.find(
+            (r) =>
+              String(r.id) === want ||
+              String(r.serverName ?? '').toLowerCase() === want.toLowerCase(),
+          );
+          if (!hit) {
+            printJson({ ok: false, code: 'YSK_NOT_FOUND', notes: ['managed nginx site not found'] });
+            return 4;
+          }
+          if (wantsHostExecute(args) && !ctx.host.executeEnabled()) {
+            printJson({
+              ok: false,
+              blocked: true,
+              dryRun: true,
+              requiresExecute: true,
+              notes: ['Set YSK_EXECUTE=1 with --execute to apply nginx site on the host.'],
+            });
+            return 3;
+          }
+          const r = await applyManagedNginxSite(
+            ctx.db,
+            ctx.dataDir,
+            String(hit.id),
+            {
+              host: ctx.host,
+              execute: wantsHostExecute(args) && ctx.host.executeEnabled(),
+            },
+          );
+          printJson(r);
+          return exitFromResult(r);
+        }
+        process.stderr.write(
+          'Usage: ysk-server nginx sites list|create|delete|apply [--server-name HOST] [--id ID] [--execute]\n',
+        );
+        return 2;
+      }
+      if (sub === 'settings') {
+        const act = cliPositionals(args).slice(2)[0] ?? 'get';
+        const {
+          loadNginxSettings,
+          saveNginxSettings,
+          applyNginxSettings,
+        } = await import('ysk-server-core');
+        if (act === 'get' || act === 'show') {
+          printJson({ ok: true, settings: loadNginxSettings(ctx.dataDir) });
+          return 0;
+        }
+        const buildPatch = () => {
+          const patch: Record<string, unknown> = {};
+          if (hasFlag(args, '--gzip')) patch.gzip = true;
+          if (hasFlag(args, '--no-gzip')) patch.gzip = false;
+          if (hasFlag(args, '--server-tokens')) patch.serverTokens = true;
+          if (hasFlag(args, '--no-server-tokens')) patch.serverTokens = false;
+          if (hasFlag(args, '--http2')) patch.http2 = true;
+          if (hasFlag(args, '--no-http2')) patch.http2 = false;
+          const body = getOpt(args, '--client-max-body');
+          if (body != null) patch.clientMaxBody = body;
+          const ka = getOpt(args, '--keepalive');
+          if (ka != null) patch.keepalive = ka;
+          const accessLog = getOpt(args, '--access-log');
+          if (accessLog != null) patch.accessLog = accessLog;
+          return patch;
+        };
+        if (act === 'set' || act === 'patch') {
+          const patch = buildPatch();
+          if (Object.keys(patch).length === 0) {
+            process.stderr.write(
+              'Usage: ysk-server nginx settings set [--gzip|--no-gzip] [--server-tokens|--no-server-tokens] [--http2|--no-http2] [--client-max-body 1m|10m|50m|100m|500m] [--keepalive 15|65|120] [--access-log on|off|buffered]\n',
+            );
+            return 2;
+          }
+          const settings = saveNginxSettings(ctx.dataDir, patch);
+          printJson({ ok: true, settings });
+          return 0;
+        }
+        if (act === 'apply') {
+          if (!wantsHostExecute(args) || !ctx.host.executeEnabled()) {
+            printJson({
+              ok: false,
+              blocked: true,
+              dryRun: true,
+              requiresExecute: true,
+              notes: ['Pass --execute (with YSK_EXECUTE=1) to apply nginx settings on the host.'],
+            });
+            return 3;
+          }
+          const patch = buildPatch();
+          const r = await applyNginxSettings({
+            dataDir: ctx.dataDir,
+            host: ctx.host,
+            ...(Object.keys(patch).length ? { patch } : {}),
+          });
+          printJson(r);
+          return exitFromResult(r);
+        }
+        process.stderr.write('Usage: ysk-server nginx settings get|set|apply [--execute]\n');
+        return 2;
+      }
+      if (sub === 'purge-cache') {
+        if (!wantsHostExecute(args) || !ctx.host.executeEnabled()) {
+          printJson({
+            ok: false,
+            blocked: true,
+            dryRun: true,
+            requiresExecute: true,
+            notes: ['Pass --execute (with YSK_EXECUTE=1) to purge nginx cache on the host.'],
+          });
+          return 3;
+        }
+        const { purgeNginxCache } = await import('ysk-server-core');
+        const r = await purgeNginxCache({ host: ctx.host });
+        printJson(r);
+        return exitFromResult(r);
       }
       if (sub === 'test' || sub === 'check') {
         {
@@ -5556,7 +6915,7 @@ async function mainInner(
           );
           return 2;
         }
-        const { planLetsEncrypt } = await import('ysk-server-core');
+        const { planLetsEncrypt, upsertLetsEncryptRecord } = await import('ysk-server-core');
         const plan = planLetsEncrypt({
           domain,
           email,
@@ -5580,8 +6939,78 @@ async function mainInner(
           notes.push(r.exitCode === 0 ? cmd : `${cmd} failed: ${(r.stderr || r.stdout).slice(0, 240)}`);
           if (r.exitCode !== 0) ok = false;
         }
-        printJson({ ok, domain, notes, commands: plan.commands });
+        const certificate = upsertLetsEncryptRecord({
+          db: ctx.db,
+          domain,
+          email,
+          actor: 'cli',
+          ok,
+          run: true,
+          executed: ok,
+          commands: plan.commands,
+          notes,
+        });
+        printJson({ ok, domain, certificate, notes, commands: plan.commands });
         return ok ? 0 : 1;
+      }
+      if (sub === 'upload' || sub === 'import') {
+        const domain = (getOpt(args, '--domain') ?? '').trim().toLowerCase();
+        const certFile =
+          getOpt(args, '--cert-file') ??
+          getOpt(args, '--fullchain') ??
+          getOpt(args, '--cert');
+        const keyFile =
+          getOpt(args, '--key-file') ??
+          getOpt(args, '--privkey') ??
+          getOpt(args, '--key');
+        if (!domain || !certFile || !keyFile) {
+          process.stderr.write(
+            'Usage: ysk-server ssl upload --domain example.com --cert-file|--fullchain FILE --key-file|--privkey FILE\n',
+          );
+          return 2;
+        }
+        if (!existsSync(certFile) || !existsSync(keyFile)) {
+          printJson({
+            ok: false,
+            code: ErrorCodes.NOT_FOUND,
+            message: !existsSync(certFile)
+              ? `cert file not found: ${certFile}`
+              : `key file not found: ${keyFile}`,
+          });
+          return 4;
+        }
+        const { readFileSync } = await import('node:fs');
+        const { uploadCertificate } = await import('ysk-server-core');
+        try {
+          const certificate = uploadCertificate({
+            db: ctx.db,
+            dataDir: ctx.dataDir,
+            domain,
+            fullchainPem: readFileSync(certFile, 'utf8'),
+            privkeyPem: readFileSync(keyFile, 'utf8'),
+            actor: 'cli',
+          });
+          printJson({ ok: true, certificate });
+          return 0;
+        } catch (e) {
+          return printCliError(e, true);
+        }
+      }
+      if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+        const idOrDomain = (
+          getOpt(args, '--id') ??
+          getOpt(args, '--domain') ??
+          cliPositionals(args).slice(2)[0] ??
+          ''
+        ).trim();
+        if (!idOrDomain) {
+          process.stderr.write('Usage: ysk-server ssl delete --id|--domain ID_OR_DOMAIN\n');
+          return 2;
+        }
+        const { deleteCertificate } = await import('ysk-server-core');
+        const r = deleteCertificate(ctx.db, ctx.dataDir, idOrDomain);
+        printJson(r);
+        return r.ok ? 0 : 4;
       }
       if (sub === 'panel-tls' || sub === 'panel') {
         const helpers = {
@@ -5722,6 +7151,28 @@ async function mainInner(
           since: getOpt(args, '--since'),
           priority: getOpt(args, '--priority'),
           grep: getOpt(args, '--grep') });
+        printJson(r);
+        return exitFromResult(r);
+      }
+      if (sub === 'vacuum') {
+        const timeOpt = getOpt(args, '--time') ?? (getOpt(args, '--days') ? `${getOpt(args, '--days')}d` : undefined);
+        const sizeOpt = getOpt(args, '--max-size') ?? getOpt(args, '--size') ?? (timeOpt ? undefined : '100M');
+        const mode: 'time' | 'size' = timeOpt ? 'time' : 'size';
+        const value = (timeOpt ?? sizeOpt ?? '100M').trim();
+        if (!wantsHostExecute(args) || !ctx.host.executeEnabled()) {
+          printJson({
+            ok: false,
+            blocked: true,
+            dryRun: true,
+            requiresExecute: true,
+            mode,
+            value,
+            notes: ['Pass --execute (with YSK_EXECUTE=1 as root) to vacuum systemd journal.'],
+          });
+          return 3;
+        }
+        const { vacuumJournal } = await import('ysk-server-core');
+        const r = await vacuumJournal(ctx.host, mode, value);
         printJson(r);
         return exitFromResult(r);
       }
@@ -5941,17 +7392,104 @@ async function mainInner(
         return 0;
       }
       if (sub === 'firewall' || sub === 'ufw') {
-        const fw = await probeFirewallDeep(ctx.host);
-        printJson({
-          ok: true,
-          active: fw.active,
-          activeLabel: fw.activeLabel,
-          allowCount: fw.allowCount,
-          denyCount: fw.denyCount,
-          denyFromIps: fw.denyFromIps,
-          notes: fw.notes ?? [],
-        });
-        return 0;
+        const fwAct = cliPositionals(args).slice(2)[0] ?? 'status';
+        if (fwAct === 'status' || fwAct === 'list') {
+          const fw = await probeFirewallDeep(ctx.host);
+          printJson({
+            ok: true,
+            active: fw.active,
+            activeLabel: fw.activeLabel,
+            allowCount: fw.allowCount,
+            denyCount: fw.denyCount,
+            denyFromIps: fw.denyFromIps,
+            notes: fw.notes ?? [],
+          });
+          return 0;
+        }
+        if (fwAct === 'allow' || fwAct === 'deny') {
+          const protoRaw = (getOpt(args, '--proto') ?? 'tcp').trim().toLowerCase();
+          if (protoRaw !== 'tcp' && protoRaw !== 'udp' && protoRaw !== 'both') {
+            process.stderr.write('--proto must be tcp|udp|both\n');
+            return 2;
+          }
+          const proto = protoRaw as 'tcp' | 'udp' | 'both';
+          const port = getOpt(args, '--port') ?? cliPositionals(args).slice(3)[0];
+          const ip = getOpt(args, '--ip');
+          if (!port && !(fwAct === 'deny' && ip)) {
+            process.stderr.write(
+              `Usage: ysk-server defense firewall ${fwAct} --port PORT [--proto tcp|udp|both] [--from CIDR] --execute\n`,
+            );
+            return 2;
+          }
+          const { parsePortSpec, ufwPortTarget } = await import('ysk-server-shared');
+          if (port && !parsePortSpec(port)) {
+            process.stderr.write(`Invalid --port specification: ${port}\n`);
+            return 2;
+          }
+          if (!wantsHostExecute(args) || !ctx.host.executeEnabled()) {
+            printJson({
+              ok: false,
+              blocked: true,
+              dryRun: true,
+              requiresExecute: true,
+              notes: [`Pass --execute (with YSK_EXECUTE=1 as root) to ${fwAct} firewall rule in UFW.`],
+            });
+            return 3;
+          }
+          if (fwAct === 'allow') {
+            const { firewallAllowPort } = await import('ysk-server-core');
+            const r = await firewallAllowPort(
+              ctx.host,
+              port!,
+              proto,
+              getOpt(args, '--from'),
+              getOpt(args, '--comment'),
+            );
+            printJson(r);
+            return exitFromResult(r);
+          }
+          if (!port && ip) {
+            const { firewallDenyIp } = await import('ysk-server-core');
+            const r = await firewallDenyIp(ctx.host, ip);
+            printJson(r);
+            return exitFromResult(r);
+          }
+          if (!ctx.host.isRoot()) {
+            printJson({
+              ok: false,
+              blocked: true,
+              requiresRoot: true,
+              notes: ['Root privileges required to modify UFW rules.'],
+            });
+            return 3;
+          }
+          const protos: Array<'tcp' | 'udp'> =
+            proto === 'both' ? ['tcp', 'udp'] : [proto === 'udp' ? 'udp' : 'tcp'];
+          const notes: string[] = [];
+          let okAll = true;
+          for (const p of protos) {
+            const target = ufwPortTarget(port!, p);
+            if (!target) {
+              printJson({ ok: false, notes: [`invalid port target: ${port}/${p}`] });
+              return 2;
+            }
+            const r = await ctx.host.runCommand(['ufw', 'deny', target], {
+              timeoutMs: 12_000,
+            });
+            if (r.exitCode === 0) {
+              notes.push(`ufw deny ${target}`);
+            } else {
+              okAll = false;
+              notes.push((r.stderr || r.stdout || `ufw deny ${target} failed`).trim().slice(0, 300));
+            }
+          }
+          printJson({ ok: okAll, notes });
+          return okAll ? 0 : 1;
+        }
+        process.stderr.write(
+          'Usage: ysk-server defense firewall [status | allow|deny --port PORT [--proto tcp|udp|both] --execute]\n',
+        );
+        return 2;
       }
       if (sub === 'timeline') {
         const { listDefenseTimeline } = await import('ysk-server-core');
@@ -5999,14 +7537,7 @@ async function mainInner(
 
   if (command === 'migrate') {
     const sub = cliPositionals(args).slice(1)[0] ?? 'help';
-    const configPath = getOpt(args, '--config');
-    const dataDirOpt = getOpt(args, '--data-dir');
-    let config = configPath ? loadConfigFile(configPath) : undefined;
-    if (dataDirOpt) {
-      config = config
-        ? { ...config, dataDir: dataDirOpt }
-        : ({ dataDir: dataDirOpt } as NonNullable<typeof config>);
-    }
+    const { configPath, dataDir, config } = resolveContextConfig(args);
     const { createAppContext, closeAppContext } = await import('./app-context.js');
     const {
       migrateInventory,
@@ -6019,8 +7550,8 @@ async function mainInner(
       version: VERSION,
       config,
       configPath,
-      dataDir: dataDirOpt ?? config?.dataDir,
-      executeEnabled: process.env.YSK_EXECUTE === '1' });
+      dataDir,
+      executeEnabled: isHostExecuteEnvOn() });
     try {
       if (sub === 'inventory') {
         const r = await migrateInventory({
@@ -6182,13 +7713,16 @@ async function mainInner(
   if (command === 'system') {
     const sub = cliPositionals(args)[1];
     if (sub === 'unit-install') {
-      const dataDir = getOpt(args, '--data-dir') ?? join(process.cwd(), '.ysk');
+      const { configPath, dataDir: resolvedDir, config } = resolveContextConfig(args);
+      const dataDir = resolvedDir ?? join(process.cwd(), '.ysk');
       const enable = hasFlag(args, '--enable');
       const cliPath = resolveDistCliPath();
       const ctx = createAppContext({
         version: VERSION,
+        config,
+        configPath,
         dataDir,
-        executeEnabled: process.env.YSK_EXECUTE === '1' });
+        executeEnabled: isHostExecuteEnvOn() });
       try {
         const result = await installControlPlaneSystemd({
           dataDir,
@@ -6216,11 +7750,14 @@ async function mainInner(
 
   if (command === 'stack') {
     const sub = cliPositionals(args)[1] ?? 'status';
-    const dataDir = resolveCliDataDir({ flag: getOpt(args, '--data-dir') }) ?? join(process.cwd(), '.ysk');
+    const { configPath, dataDir: resolvedDir, config } = resolveContextConfig(args);
+    const dataDir = resolvedDir ?? join(process.cwd(), '.ysk');
     const ctx = createAppContext({
       version: VERSION,
+      config,
+      configPath,
       dataDir,
-      executeEnabled: process.env.YSK_EXECUTE === '1',
+      executeEnabled: isHostExecuteEnvOn(),
     });
     try {
       if (sub === 'plans') {
@@ -6386,12 +7923,7 @@ async function mainInner(
   }
 
   if (command === 'serve') {
-    const configPath = getOpt(args, '--config');
-    let config = configPath ? loadConfigFile(configPath) : undefined;
-    const dataDirOpt = getOpt(args, '--data-dir');
-    if (dataDirOpt) {
-      config = config ? { ...config, dataDir: dataDirOpt } : ({ dataDir: dataDirOpt } as NonNullable<typeof config>);
-    }
+    const { configPath, dataDir: resolvedDir, config } = resolveContextConfig(args);
     const host = getOpt(args, '--host') ?? config?.listenHost ?? '127.0.0.1';
     const port = Number(
       getOpt(args, '--port') ?? process.env.PORT ?? config?.listenPort ?? 9287,
@@ -6401,7 +7933,8 @@ async function mainInner(
       version: VERSION,
       config,
       configPath,
-      dataDir: dataDirOpt ?? config?.dataDir,
+      dataDir: resolvedDir,
+      executeEnabled: isHostExecuteEnvOn(),
       adminPassword: process.env.YSK_ADMIN_PASSWORD,
       webRoot: webRoot ?? undefined });
     const { listenControlPlane } = await import('./http-server.js');
@@ -6593,12 +8126,14 @@ async function mainInner(
       return 0;
     }
     const { assessProductionReadiness, storeStatus } = await import('ysk-server-core');
-    const dataDir =
-      resolveCliDataDir({ flag: getOpt(args, '--data-dir') }) ?? join(process.cwd(), '.ysk');
+    const { configPath, dataDir: resolvedDir, config } = resolveContextConfig(args);
+    const dataDir = resolvedDir ?? join(process.cwd(), '.ysk');
     const ctx = createAppContext({
       version: VERSION,
+      config,
+      configPath,
       dataDir,
-      executeEnabled: process.env.YSK_EXECUTE === '1' });
+      executeEnabled: isHostExecuteEnvOn() });
     try {
       const store = storeStatus(ctx.db, join(ctx.dataDir, 'ysk.json'));
       // last_backup_run may live in SettingsRepository not only settings map
@@ -6661,22 +8196,14 @@ async function mainInner(
     command === 'validators' ||
     command === 'docker'
   ) {
-    // Honour --execute together with YSK_EXECUTE for host mutations
-    const configPath = getOpt(args, '--config');
-    const dataDirOpt = getOpt(args, '--data-dir');
-    let config = configPath ? loadConfigFile(configPath) : undefined;
-    if (dataDirOpt) {
-      config = config
-        ? { ...config, dataDir: dataDirOpt }
-        : ({ dataDir: dataDirOpt } as NonNullable<typeof config>);
-    }
+    // Honour --execute together with YSK_EXECUTE=1 for host mutations
+    const { configPath, dataDir, config } = resolveContextConfig(args);
     const ctx = createAppContext({
       version: VERSION,
       config,
       configPath,
-      dataDir: dataDirOpt ?? config?.dataDir,
-      executeEnabled:
-        process.env.YSK_EXECUTE === '1' || wantsHostExecute(args),
+      dataDir,
+      executeEnabled: isHostExecuteEnvOn() && wantsHostExecute(args),
     });
     try {
       const helpers = {
@@ -6808,12 +8335,13 @@ async function mainInner(
           return exitFromResult(result);
         }
         if (act === 'switch') {
-          if (!wantsHostExecute(args)) {
+          if (!wantsHostExecute(args) || !ctx.host.executeEnabled()) {
             printJson({
               ok: false,
               blocked: true,
               dryRun: true,
-              notes: ['Pass --execute to switch default runtime version.'],
+              requiresExecute: true,
+              notes: ['Pass --execute (with YSK_EXECUTE=1) to switch default runtime version.'],
             });
             return 3;
           }
@@ -6833,12 +8361,13 @@ async function mainInner(
           return exitFromResult(result);
         }
         if (act === 'uninstall' || act === 'remove') {
-          if (!wantsHostExecute(args)) {
+          if (!wantsHostExecute(args) || !ctx.host.executeEnabled()) {
             printJson({
               ok: false,
               blocked: true,
               dryRun: true,
-              notes: ['Pass --execute to uninstall a managed runtime version.'],
+              requiresExecute: true,
+              notes: ['Pass --execute (with YSK_EXECUTE=1) to uninstall a managed runtime version.'],
             });
             return 3;
           }

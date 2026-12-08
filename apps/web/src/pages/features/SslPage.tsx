@@ -332,10 +332,7 @@ export function SslPage() {
         stackContent={
           <>
             <SoftwareInstallBanner feature="ssl" title={t('ssl.certbotNotInstalled')} showReadyActions={false} />
-            <Alert variant="warn" className="u-mb-2">
-              {t('ssl.uninstallCertbotWarn')}
-            </Alert>
-            <SoftwareVersionBar softwareId="certbot" />
+            <SoftwareVersionBar softwareId="certbot" hideWhenNotInstalled />
           </>
         }
       >

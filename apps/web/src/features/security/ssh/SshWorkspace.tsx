@@ -45,9 +45,12 @@ export function SshWorkspace(props: {
   );
 
   const onFlash = useCallback((tone: 'ok' | 'error', text: string) => {
-    setFlash({ tone, text });
-    if (tone === 'ok') toast.ok(text);
-    else toast.error(text);
+    if (tone === 'ok') {
+      setFlash(null);
+      toast.ok(text);
+    } else {
+      setFlash({ tone, text });
+    }
   }, []);
 
   const refreshCounts = useCallback(async () => {

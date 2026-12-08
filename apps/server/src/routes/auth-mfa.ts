@@ -12,6 +12,26 @@ import {
   sendOpsResult,
 } from '../http/util.js';
 
+function webAuthnReqHeaders(req: IncomingMessage): {
+  origin?: string;
+  host?: string;
+  proto: 'http' | 'https';
+} {
+  const trustProxy =
+    process.env.YSK_TRUST_PROXY === '1' || process.env.YSK_TRUST_PROXY === 'true';
+  const xfProto = trustProxy
+    ? String(req.headers['x-forwarded-proto'] ?? '')
+        .split(',')[0]
+        ?.trim()
+        .toLowerCase()
+    : '';
+  const encrypted = Boolean((req.socket as { encrypted?: boolean } | undefined)?.encrypted);
+  const proto: 'http' | 'https' = encrypted || xfProto === 'https' ? 'https' : 'http';
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+  const host = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+  return { origin, host, proto };
+}
+
 export async function handleAuthMfaRoutes(
   ctx: AppContext,
   req: IncomingMessage,
@@ -85,19 +105,22 @@ export async function handleAuthMfaRoutes(
       }
       if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/register/begin') {
         const user = ctx.auth.authenticate(getBearer(req));
-        const origin = String(req.headers.origin ?? '');
+        const { origin, host, proto } = webAuthnReqHeaders(req);
         const { beginWebAuthnRegistration } = await import('ysk-server-core');
         const options = await beginWebAuthnRegistration({
           db: ctx.db,
           userId: user.id,
           username: user.username,
           origin,
+          host,
+          proto,
         });
         sendJson(res, 200, { ok: true, options });
         return true;
       }
       if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/register/finish') {
         const user = ctx.auth.authenticate(getBearer(req));
+        const { origin, host, proto } = webAuthnReqHeaders(req);
         const raw = await readBody(req);
         const data = JSON.parse(raw || '{}') as {
           response?: unknown;
@@ -108,7 +131,9 @@ export async function handleAuthMfaRoutes(
           db: ctx.db,
           userId: user.id,
           response: data.response as never,
-          origin: String(req.headers.origin ?? ''),
+          origin,
+          host,
+          proto,
           name: data.name,
         });
         ctx.audit.append({
@@ -121,6 +146,7 @@ export async function handleAuthMfaRoutes(
         return true;
       }
       if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/login/begin') {
+        const { origin, host, proto } = webAuthnReqHeaders(req);
         const raw = await readBody(req).catch(() => '{}');
         let data: { username?: string } = {};
         try {
@@ -132,12 +158,15 @@ export async function handleAuthMfaRoutes(
         const r = await beginWebAuthnLogin({
           db: ctx.db,
           username: data.username,
-          origin: String(req.headers.origin ?? ''),
+          origin,
+          host,
+          proto,
         });
         sendOpsResult(res, r);
         return true;
       }
       if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/login/finish') {
+        const { origin, host, proto } = webAuthnReqHeaders(req);
         const raw = await readBody(req);
         let data: { challengeId?: string; response?: unknown } = {};
         try {
@@ -151,7 +180,9 @@ export async function handleAuthMfaRoutes(
           db: ctx.db,
           challengeId: String(data.challengeId ?? ''),
           response: data.response as never,
-          origin: String(req.headers.origin ?? ''),
+          origin,
+          host,
+          proto,
         });
         if (!r.ok || !r.userId) {
           sendOpsResult(res, r);
@@ -166,17 +197,21 @@ export async function handleAuthMfaRoutes(
       }
       if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/authenticate/begin') {
         const user = ctx.auth.authenticate(getBearer(req));
+        const { origin, host, proto } = webAuthnReqHeaders(req);
         const { beginWebAuthnAuthentication } = await import('ysk-server-core');
         const r = await beginWebAuthnAuthentication({
           db: ctx.db,
           userId: user.id,
-          origin: String(req.headers.origin ?? ''),
+          origin,
+          host,
+          proto,
         });
         sendOpsResult(res, r);
         return true;
       }
       if (method === 'POST' && url.pathname === '/api/v1/auth/webauthn/authenticate/finish') {
         const user = ctx.auth.authenticate(getBearer(req));
+        const { origin, host, proto } = webAuthnReqHeaders(req);
         const raw = await readBody(req);
         const data = JSON.parse(raw || '{}') as { response?: unknown };
         const { finishWebAuthnAuthentication, markTotpStepUp } = await import('ysk-server-core');
@@ -184,7 +219,9 @@ export async function handleAuthMfaRoutes(
           db: ctx.db,
           userId: user.id,
           response: data.response as never,
-          origin: String(req.headers.origin ?? ''),
+          origin,
+          host,
+          proto,
         });
         if (r.ok) markTotpStepUp(user.id);
         ctx.audit.append({
@@ -251,9 +288,16 @@ export async function handleAuthMfaRoutes(
       // WebAuthn credential delete (moved from misc)
       if (method === 'DELETE' && url.pathname.match(/^\/api\/v1\/auth\/webauthn\/credentials\/[^/]+$/)) {
         const user = ctx.auth.authenticate(getBearer(req));
-        const id = url.pathname.split('/')[6] ?? '';
+        const id = decodeURIComponent(url.pathname.split('/')[6] ?? '');
         const { deleteWebAuthnCredential } = await import('ysk-server-core');
         const ok = deleteWebAuthnCredential(ctx.db, user.id, id);
+        ctx.audit.append({
+          actor: user.username,
+          action: 'auth.webauthn.credential.delete',
+          resource: id,
+          detail: { ok },
+          ok,
+        });
         sendJson(res, ok ? 200 : 404, { ok });
         return true;
       }

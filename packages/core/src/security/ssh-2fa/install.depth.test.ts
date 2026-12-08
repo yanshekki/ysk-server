@@ -139,9 +139,61 @@ describe('ssh-2fa install depth', () => {
     });
     expect(noExec.blocked).toBe(true);
 
+    // OPS-18: Refuses when pam_google_authenticator.so is missing on host
+    const missingPamModule = await applySshdStrictSnippet({
+      dataDir,
+      host: mockHost({ run: () => ({ exitCode: 0, stdout: '' }) }),
+      linuxUsers: ['alice'],
+      apply: true,
+      executeEnabled: true,
+    });
+    expect(missingPamModule.ok).toBe(false);
+    expect(missingPamModule.applied).toBe(false);
+    expect(missingPamModule.blocked).toBe(true);
+    expect(
+      missingPamModule.notes.some((n) => /libpam-google-authenticator|pam_google_authenticator\.so/i.test(n)),
+    ).toBe(true);
+
+    // OPS-18: Refuses when /etc/pam.d/sshd does not reference pam_google_authenticator.so
+    const missingPamConfig = await applySshdStrictSnippet({
+      dataDir,
+      host: mockHost({
+        run: (argv) => {
+          const cmd = argv.join(' ');
+          if (cmd.includes('/security/pam_google_authenticator.so')) {
+            return { exitCode: 0, stdout: '/lib/x86_64-linux-gnu/security/pam_google_authenticator.so\n' };
+          }
+          return { exitCode: 0, stdout: '' };
+        },
+      }),
+      linuxUsers: ['alice'],
+      apply: true,
+      executeEnabled: true,
+    });
+    expect(missingPamConfig.ok).toBe(false);
+    expect(missingPamConfig.applied).toBe(false);
+    expect(missingPamConfig.blocked).toBe(true);
+    expect(missingPamConfig.notes.some((n) => /\/etc\/pam\.d\/sshd/i.test(n))).toBe(true);
+
+    const pamReadyRun = (sshdTestExit = 0) => (argv: string[]) => {
+      const cmd = argv.join(' ');
+      if (cmd.includes('/security/pam_google_authenticator.so')) {
+        return { exitCode: 0, stdout: '/lib/x86_64-linux-gnu/security/pam_google_authenticator.so\n' };
+      }
+      if (cmd.includes('/etc/pam.d/sshd')) {
+        return { exitCode: 0, stdout: 'auth required pam_google_authenticator.so nullok\n' };
+      }
+      if (argv[0] === 'sshd' && argv[1] === '-t') {
+        return sshdTestExit === 0
+          ? { exitCode: 0, stdout: '' }
+          : { exitCode: sshdTestExit, stderr: 'sshd -t fail' };
+      }
+      return { exitCode: 0, stdout: 'ok' };
+    };
+
     const applied = await applySshdStrictSnippet({
       dataDir,
-      host: mockHost({ run: () => ({ exitCode: 0, stdout: 'ok' }) }),
+      host: mockHost({ run: pamReadyRun(0) }),
       linuxUsers: ['alice'],
       apply: true,
       executeEnabled: true,
@@ -152,12 +204,13 @@ describe('ssh-2fa install depth', () => {
 
     const fail = await applySshdStrictSnippet({
       dataDir,
-      host: mockHost({ run: () => ({ exitCode: 1, stderr: 'sshd -t fail' }) }),
+      host: mockHost({ run: pamReadyRun(1) }),
       linuxUsers: ['alice'],
       apply: true,
       executeEnabled: true,
     });
     expect(fail.ok).toBe(false);
+    expect(fail.applied).toBe(false);
   });
 
   it('installSsh2faFile not found / blocked execute / host chown path', async () => {

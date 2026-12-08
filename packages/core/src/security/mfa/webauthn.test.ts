@@ -23,6 +23,7 @@ import {
   beginWebAuthnAuthentication,
   finishWebAuthnAuthentication,
   deleteWebAuthnCredential,
+  resolveWebAuthnContext,
 } from './webauthn.js';
 
 describe('webauthn', () => {
@@ -217,5 +218,69 @@ describe('webauthn', () => {
     expect(deleteWebAuthnCredential(db, 'u5', 'nope')).toBe(false);
     expect(deleteWebAuthnCredential(db, 'u5', id)).toBe(true);
     expect(listWebAuthnCredentials(db, 'u5')).toHaveLength(0);
+  });
+
+  it('rejects mismatched Origin vs Host headers and returns clean passkey metadata (SEC-13)', async () => {
+    expect(() =>
+      resolveWebAuthnContext({
+        origin: 'https://evil.example',
+        host: 'panel.victim.com:9173',
+        proto: 'https',
+      }),
+    ).toThrow(/match|Origin/i);
+
+    expect(
+      resolveWebAuthnContext({
+        origin: 'https://panel.victim.com:9173',
+        host: 'panel.victim.com:9173',
+        proto: 'https',
+      }),
+    ).toEqual({
+      origin: 'https://panel.victim.com:9173',
+      rpID: 'panel.victim.com',
+    });
+
+    await beginWebAuthnRegistration({
+      db,
+      userId: 'u6',
+      username: 'f',
+      origin: 'https://panel.victim.com',
+      host: 'panel.victim.com',
+      proto: 'https',
+    });
+    const fin = await finishWebAuthnRegistration({
+      db,
+      userId: 'u6',
+      response: { id: 'cred-abc' } as never,
+      origin: 'https://panel.victim.com',
+      host: 'panel.victim.com',
+      proto: 'https',
+    });
+    expect(fin.ok).toBe(true);
+    const items = listWebAuthnCredentials(db, 'u6');
+    expect(items[0]).toMatchObject({
+      name: 'Passkey',
+      lastUsedAt: null,
+      deviceType: 'singleDevice',
+    });
+    expect(typeof items[0]!.createdAt).toBe('string');
+
+    await beginWebAuthnAuthentication({
+      db,
+      userId: 'u6',
+      origin: 'https://panel.victim.com',
+      host: 'panel.victim.com',
+      proto: 'https',
+    });
+    const authRes = await finishWebAuthnAuthentication({
+      db,
+      userId: 'u6',
+      response: { id: 'cred-abc' } as never,
+      origin: 'https://panel.victim.com',
+      host: 'panel.victim.com',
+      proto: 'https',
+    });
+    expect(authRes.ok).toBe(true);
+    expect(typeof listWebAuthnCredentials(db, 'u6')[0]!.lastUsedAt).toBe('string');
   });
 });

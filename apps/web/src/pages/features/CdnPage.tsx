@@ -351,6 +351,32 @@ export function buildCdnNodeBody(input: {
     fleetAgentId: emptyToUndefined(input.fleetAgentId) };
 }
 
+const CDN_SSL_EMAIL_KEY = 'ysk-cdn-ssl-emails';
+
+function readSavedCdnSslEmails(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(CDN_SSL_EMAIL_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeSavedCdnSslEmail(key: string, email: string): void {
+  if (typeof window === 'undefined' || !key) return;
+  try {
+    const map = readSavedCdnSslEmails();
+    if (email.trim()) map[key] = email.trim();
+    else delete map[key];
+    window.localStorage.setItem(CDN_SSL_EMAIL_KEY, JSON.stringify(map));
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Build POST body fields for site create/update (ssl mode + geo already resolved). */
 export function buildCdnSiteBody(input: {
   id?: string;
@@ -367,7 +393,9 @@ export function buildCdnSiteBody(input: {
   geoMap?: Record<string, string[]>;
   geoSubdomains: boolean;
   sslMode: 'off' | 'upload' | 'le_http01' | 'le_dns01';
+  sslEmail?: string;
 }): Record<string, unknown> {
+  const email = emptyToUndefined(input.sslEmail);
   return {
     id: input.id,
     name: input.name.trim(),
@@ -390,7 +418,7 @@ export function buildCdnSiteBody(input: {
       minHealthyEdges: 1,
       geoMap: input.geoMap,
       geoSubdomains: input.geoSubdomains },
-    ssl: { mode: input.sslMode } };
+    ssl: email ? { mode: input.sslMode, email } : { mode: input.sslMode } };
 }
 
 export function CdnPage() {
@@ -606,6 +634,14 @@ export function CdnPage() {
     setDnsStrategy(s.dns?.strategy ?? 'multi_a');
     setDnsZoneId(s.dns?.zoneId ?? '');
     setSslMode(s.ssl?.mode ?? 'off');
+    const savedMap = readSavedCdnSslEmails();
+    const persistedEmail =
+      (s.ssl as { email?: string } | undefined)?.email ||
+      savedMap[s.id] ||
+      savedMap[s.name] ||
+      savedMap.__default__ ||
+      '';
+    setSslEmail(persistedEmail);
     setShieldId(s.originShieldNodeId ?? '');
     setGeoMapText(stringifyGeoMap(s.dns?.geoMap));
     setGeoSubdomains(Boolean(s.dns?.geoSubdomains));
@@ -662,7 +698,7 @@ export function CdnPage() {
         }
         geoMap = parsed as Record<string, string[]>;
       }
-      await api.requestRaw('/api/v1/cdn/sites', {
+      const savedRes = await api.requestRaw<{ site?: CdnSiteDto }>('/api/v1/cdn/sites', {
         method: 'POST',
         body: JSON.stringify(
           buildCdnSiteBody({
@@ -679,8 +715,13 @@ export function CdnPage() {
             dnsZoneId,
             geoMap,
             geoSubdomains,
-            sslMode }),
+            sslMode,
+            sslEmail }),
         ) });
+      const savedId = savedRes?.site?.id || editSite?.id || siteName.trim();
+      writeSavedCdnSslEmail(savedId, sslEmail);
+      if (siteName.trim()) writeSavedCdnSslEmail(siteName.trim(), sslEmail);
+      if (sslEmail.trim()) writeSavedCdnSslEmail('__default__', sslEmail);
       setSiteOpen(false);
       resetSiteForm();
       setMsg(editSite ? t('cdn.siteUpdated') : t('cdn.siteCreated'));
@@ -924,8 +965,8 @@ export function CdnPage() {
         <Card>
           <CardSection title={t('cdn.recentNotes')}>
             <ul className="notes-list">
-              {notes.map((n) => (
-                <li key={n} className="muted u-text-sm">
+              {Array.from(new Set(notes.map((n) => n.trim()).filter(Boolean))).map((n, idx) => (
+                <li key={`${idx}-${n}`} className="muted u-text-sm">
                   {n}
                 </li>
               ))}
@@ -1410,18 +1451,27 @@ export function CdnPage() {
                         size="sm"
                         loading={busy}
                         title={t('cdn.leIssueTitle')}
-                        onClick={() =>
+                        onClick={() => {
+                          const savedMap = readSavedCdnSslEmails();
+                          const resolvedEmail = (
+                            (s.ssl as { email?: string } | undefined)?.email ||
+                            savedMap[s.id] ||
+                            savedMap[s.name] ||
+                            sslEmail ||
+                            savedMap.__default__ ||
+                            ''
+                          ).trim();
                           setSiteOp({
                             id: s.id,
                             name: String(s.name || s.id),
                             action: 'ssl/issue',
                             body: {
-                              email: sslEmail.trim(),
+                              email: resolvedEmail || undefined,
                               run: true,
                               distribute: true,
                             },
-                          })
-                        }
+                          });
+                        }}
                       >
                         {t('cdn.leIssue')}
                       </Button>
@@ -1627,8 +1677,10 @@ export function CdnPage() {
               <Card>
                 <CardSection title={t('cdn.dashboardNotes')}>
                   <ul className="notes-list">
-                    {dashboard.notes.map((n) => (
-                      <li key={n} className="muted u-text-sm">
+                    {Array.from(
+                      new Set(dashboard.notes.map((n) => n.trim()).filter(Boolean)),
+                    ).map((n, idx) => (
+                      <li key={`${idx}-${n}`} className="muted u-text-sm">
                         {n}
                       </li>
                     ))}

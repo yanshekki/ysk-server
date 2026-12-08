@@ -51,9 +51,38 @@ on_err() {
   fi
 }
 
+redact_install_args() {
+  local out=()
+  local skip_next=0
+  local arg
+  for arg in "$@"; do
+    if [[ "$skip_next" -eq 1 ]]; then
+      out+=("[REDACTED]")
+      skip_next=0
+      continue
+    fi
+    case "$arg" in
+      --admin-password)
+        out+=("$arg")
+        skip_next=1
+        ;;
+      --admin-password=*)
+        out+=("--admin-password=[REDACTED]")
+        ;;
+      *)
+        out+=("$arg")
+        ;;
+    esac
+  done
+  printf '%s' "${out[*]:-}"
+}
+
 setup_logging() {
   local kind="${1:-install}"
   local extra="${2:-}"
+  if [[ -n "$extra" ]]; then
+    extra="$(printf '%s' "$extra" | sed -E 's/(--admin-password[=[:space:]]+)[^[:space:]]+/\1[REDACTED]/g')"
+  fi
   local ts
   ts="$(date +%Y%m%d-%H%M%S 2>/dev/null || echo unknown)"
   if [[ "$(id -u)" -eq 0 ]]; then
@@ -66,6 +95,8 @@ setup_logging() {
     mkdir -p "$LOG_DIR"
   }
   INSTALL_LOG="${LOG_DIR}/${kind}-${ts}.log"
+  touch "$INSTALL_LOG" 2>/dev/null || true
+  chmod 600 "$INSTALL_LOG" 2>/dev/null || true
   exec > >(tee -a "$INSTALL_LOG") 2>&1
   log "Log file: $INSTALL_LOG"
   log "Started at $(date -Is 2>/dev/null || date) uid=$(id -u) user=$(id -un 2>/dev/null || echo '?')"

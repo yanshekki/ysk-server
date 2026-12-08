@@ -15,6 +15,7 @@ import {
   LoadingBlock,
   OpsResultPanel,
   PageTabs,
+  SystemWorkspaceBar,
   buttonClassName } from '../../shared/components/ui';
 import type { OpsResultLike } from '../../shared/components/ui';
 import { systemApi } from '../../features/system';
@@ -280,6 +281,7 @@ export function SystemdUnitPage() {
         </ActionBar>
       }
     >
+      <SystemWorkspaceBar />
       {loadError ? <Alert variant="error">{loadError}</Alert> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
       {loading && !status ? (

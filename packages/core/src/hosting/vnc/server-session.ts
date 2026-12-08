@@ -158,7 +158,7 @@ export async function writeXstartupFile(input: {
     `mkdir -p ${shellQuote(home + '/.vnc')}`,
     `echo ${shellQuote(b64)} | base64 -d > ${shellQuote(path)}`,
     `chmod 755 ${shellQuote(path)}`,
-    `chown -R ${shellQuote(linuxUser)}:${shellQuote(linuxUser)} ${shellQuote(home + '/.vnc')}`,
+    `chown -hR ${shellQuote(linuxUser)}:${shellQuote(linuxUser)} ${shellQuote(home + '/.vnc')}`,
     // Verify script is executable and non-empty (every host)
     `test -s ${shellQuote(path)} && test -x ${shellQuote(path)}`,
   ].join(' && ');

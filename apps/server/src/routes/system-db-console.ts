@@ -114,9 +114,6 @@ export async function handleSystemDbConsoleRoutes(
         if (exp.needsExposureDecision) {
           (result as { needsExposureDecision?: boolean }).needsExposureDecision = true;
         }
-        if (exp.blocked) {
-          result.notes.push(...(exp.notes ?? []).slice(0, 2));
-        }
       } catch {
         /* non-fatal */
       }

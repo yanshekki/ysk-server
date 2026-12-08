@@ -105,8 +105,22 @@ export async function handleVpnRoutes(
         customCidrs: data.customCidrs,
       });
       const notes = [...(result.notes ?? [])];
-      // Auto-open VPN listen port via service exposure (ysk-svc)
-      if (result.ok && data.listenPort) {
+      // Auto-open VPN listen port via service exposure (ysk-svc), even when data.listenPort was omitted
+      let effectivePort = Number(data.listenPort) || 0;
+      if (!effectivePort) {
+        try {
+          const st = await vpn.status();
+          const engRow = st.engines.find((e) => e.engine === engine);
+          if (engRow?.serverPort) effectivePort = Number(engRow.serverPort) || 0;
+        } catch {
+          /* best-effort */
+        }
+      }
+      if (!effectivePort) {
+        const presets = vpn.portPresets(engine);
+        effectivePort = Number(presets[0]?.port) || 0;
+      }
+      if (result.ok && effectivePort > 0) {
         try {
           const { syncServiceExposure, vpnPortBindings } = await import('ysk-server-core');
           const proto =
@@ -121,7 +135,7 @@ export async function handleVpnRoutes(
             host: ctx.host,
             dataDir: ctx.dataDir,
             serviceId: engine,
-            ports: vpnPortBindings(Number(data.listenPort), proto),
+            ports: vpnPortBindings(effectivePort, proto),
             reason: 'start',
             requireDecision: false,
           });
@@ -133,7 +147,7 @@ export async function handleVpnRoutes(
       ctx.audit.append({
         actor: user.username,
         action: 'vpn.server.ensure',
-        detail: { engine, port: data.listenPort, ok: result.ok },
+        detail: { engine, port: effectivePort || data.listenPort, ok: result.ok },
         ok: result.ok,
       });
       sendOpsResult(res, {

@@ -55,6 +55,17 @@ export class UsersAdminService {
     if (roles.includes('admin') === false && roles.length === 0) {
       roles.push('operator');
     }
+    if (roles.includes('admin')) {
+      const actorUser = this.users.findByUsername(input.actor);
+      const isBootstrapSystem = input.actor === 'system' && this.users.count() === 0;
+      if (!isBootstrapSystem && (!actorUser || !actorUser.roles.includes('admin'))) {
+        throw new YskError(
+          ErrorCodes.FORBIDDEN,
+          'Only an admin may grant the admin role',
+          { httpStatus: 403, details: { reason: 'cannot_grant_admin' } },
+        );
+      }
+    }
     const salt = randomBytes(16).toString('hex');
     const now = new Date().toISOString();
     const user = {
@@ -103,6 +114,14 @@ export class UsersAdminService {
     const wasAdmin = existing.roles.includes('admin');
     const adminCount = this.users.list().filter((x) => x.roles.includes('admin')).length;
     const nextRoles = patch.roles ?? existing.roles;
+    const grantingAdmin = !wasAdmin && nextRoles.includes('admin');
+    if (grantingAdmin && (!actorUser || !actorUser.roles.includes('admin'))) {
+      throw new YskError(
+        ErrorCodes.FORBIDDEN,
+        'Only an admin may grant the admin role',
+        { httpStatus: 403, details: { reason: 'cannot_grant_admin' } },
+      );
+    }
     const demoting = wasAdmin && !nextRoles.includes('admin');
     const suspending = patch.suspended === true && !existing.suspended;
     if (isSelf && (demoting || suspending)) {
@@ -116,6 +135,13 @@ export class UsersAdminService {
         httpStatus: 400,
         details: { reason: 'last_admin' },
       });
+    }
+    if (wasAdmin && (!actorUser || !actorUser.roles.includes('admin'))) {
+      throw new YskError(
+        ErrorCodes.FORBIDDEN,
+        'Only an admin may modify an admin account',
+        { httpStatus: 403, details: { reason: 'cannot_modify_admin' } },
+      );
     }
     const upd: Parameters<UserRepository['update']>[1] = {};
     if (patch.roles) upd.roles = patch.roles;
@@ -134,6 +160,9 @@ export class UsersAdminService {
     }
     const u = this.users.update(id, upd);
     if (!u) throw new YskError(ErrorCodes.NOT_FOUND, tl('notes.auto.n0002'), { httpStatus: 404 });
+    if (patch.suspended === true) {
+      this.sessions.deleteOthers(id, '');
+    }
     this.audit?.append({
       actor,
       action: 'users.update',

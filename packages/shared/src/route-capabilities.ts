@@ -291,6 +291,7 @@ export const MUTATING_ROUTE_CAP_RULES: readonly RouteCapRule[] = [
     methods: ['POST', 'DELETE'],
     pattern: /^\/api\/v1\/auth\/api-keys/,
     cap: 'security.api_keys.admin',
+    anyOf: ['users.self', 'security.api_keys.admin'],
   },
 
   // —— B1 audit fill: previously unlisted mutating surfaces ——
@@ -513,6 +514,22 @@ export const GET_ROUTE_CAP_RULES: readonly GetRouteCapRule[] = [
   {
     pattern: /^\/api\/v1\/settings\/security$/,
     caps: ['security.policy', 'users.self'],
+  },
+  {
+    pattern: /^\/api\/v1\/approvals(\/|$)/,
+    caps: ['approvals.respond'],
+  },
+  {
+    pattern: /^\/api\/v1\/files(\/|$)/,
+    caps: ['files.project'],
+  },
+  {
+    pattern: /^\/api\/v1\/cron(\/|$)/,
+    caps: ['cron.manage'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/migrate(\/|$)/,
+    caps: ['settings.system'],
   },
 ];
 

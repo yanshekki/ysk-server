@@ -166,7 +166,11 @@ describe('auth + protection (persistent)', () => {
     auth.ensureAdmin('admin', 'secret-long-ok1', 'zh-HK');
     expect(() => auth.login({ username: '', password: '' })).toThrow();
     const admin = users.findByUsername('admin')!;
+    const preToken = auth.login({ username: 'admin', password: 'secret-long-ok1' }).token;
+    expect(auth.authenticate(preToken).username).toBe('admin');
     users.update(admin.id, { suspended: true });
+    // SEC-17: existing session token must be rejected and purged once user is suspended
+    expect(() => auth.authenticate(preToken)).toThrow();
     expect(() =>
       auth.login({ username: 'admin', password: 'secret-long-ok1' }),
     ).toThrow();

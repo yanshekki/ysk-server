@@ -22,6 +22,7 @@ import {
   SegRadio,
   ConfirmDialog,
   PageTabs,
+  RuntimeWorkspaceBar,
   buttonClassName } from '../../shared/components/ui';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { OpsResultLike } from '../../shared/components/ui';
@@ -99,11 +100,12 @@ const META: Record<
     installLabelKey: 'runtime.installBunLabel',
     bannerTitle: i18n.t('runtime.bunMissing') } };
 
-const RT_TABS_BASE = ['overview', 'software', 'tuning', 'about'] as const;
-const RT_TABS_PROCESS = ['overview', 'software', 'processes', 'tuning', 'about'] as const;
-
 export function runtimeTabsForKind(kind: HostingRuntimeKind): readonly string[] {
-  return kind === 'node' || kind === 'bun' ? RT_TABS_PROCESS : RT_TABS_BASE;
+  const list: string[] = ['overview', 'software'];
+  if (kind === 'node' || kind === 'bun') list.push('processes');
+  if (isTuningKind(kind)) list.push('tuning');
+  list.push('about');
+  return list;
 }
 
 type TuningGroup = {
@@ -229,7 +231,8 @@ export function GenericRuntimePage({ kind }: { kind: HostingRuntimeKind }) {
   useEffect(() => {
     setPlugins([]);
     setVersionStatus(null);
-  }, [kind]);
+    if (!tabs.includes(tab)) setTab('overview');
+  }, [kind, tabs, tab, setTab]);
 
   // Dynamic upstream versions (no hardcoded chip list)
   useEffect(() => {
@@ -573,16 +576,6 @@ export function GenericRuntimePage({ kind }: { kind: HostingRuntimeKind }) {
           return { label: t('runtime.notDetected'), tone: 'warn' as const };
         })(),
         items: [
-          ...(showTargetMissing
-            ? [
-                {
-                  label: t('runtime.targetMissing'),
-                  value: version,
-                  tone: 'warn' as const,
-                  hint: t('runtime.targetMissingHint', { version }),
-                },
-              ]
-            : []),
           {
             label: t('runtime.installedLabel'),
             value: !probeReady
@@ -595,14 +588,19 @@ export function GenericRuntimePage({ kind }: { kind: HostingRuntimeKind }) {
           {
             label: t('common.target'),
             value: version || '—',
-            hint: t('runtime.targetHint'),
+            tone: showTargetMissing ? ('warn' as const) : undefined,
+            hint: showTargetMissing
+              ? t('runtime.targetMissingHint', { version })
+              : t('runtime.targetHint'),
           },
           {
             label: t('runtime.panelDefaultLabel'),
             value: panelDefault || t('runtime.panelDefaultNone'),
             hint: t('runtime.panelDefaultHint'),
           },
-          { label: t('runtime.tune'), value: tuningLoaded ? t('runtime.loadedShort') : '—' },
+          ...(isTuningKind(kind)
+            ? [{ label: t('runtime.tune'), value: tuningLoaded ? t('runtime.loadedShort') : '—' }]
+            : []),
           {
             label: t('common.host'),
             value: hostDisplay || '—',
@@ -638,6 +636,7 @@ export function GenericRuntimePage({ kind }: { kind: HostingRuntimeKind }) {
         </>
       }
     >
+      <RuntimeWorkspaceBar />
       {error ? <Alert variant="error">{error}</Alert> : null}
       {nodePathSafety?.kind === 'unsafe' ? (
         <Alert variant="warn">
@@ -735,7 +734,7 @@ export function GenericRuntimePage({ kind }: { kind: HostingRuntimeKind }) {
           ...(kind === 'node' || kind === 'bun'
             ? [{ id: 'processes', label: t('runtime.tabProcesses') }]
             : []),
-          { id: 'tuning', label: t('runtime.tabTune') },
+          ...(isTuningKind(kind) ? [{ id: 'tuning', label: t('runtime.tabTune') }] : []),
           { id: 'about', label: t('common.about') },
         ]}
         active={tab}
@@ -924,7 +923,7 @@ export function GenericRuntimePage({ kind }: { kind: HostingRuntimeKind }) {
           />
         ) : null}
 
-        {tab === 'tuning' ? (
+        {tab === 'tuning' && isTuningKind(kind) ? (
           <div className="tab-panel">
             <Card>
               <CardSection

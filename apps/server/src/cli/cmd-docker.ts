@@ -6,11 +6,16 @@ import {
   dockerComposeLogs,
   dockerContainerAction,
   dockerContainerLogs,
+  dockerCreateNetwork,
+  dockerCreateVolume,
   dockerEngineControl,
   dockerEngineStatus,
   dockerPrune,
   dockerPull,
   dockerExec,
+  dockerRemoveImage,
+  dockerRemoveNetwork,
+  dockerRemoveVolume,
   dockerRun,
   dockerSystemDf,
   getDockerDaemonSettings,
@@ -26,9 +31,36 @@ import {
   isDockerContainerAction,
   isDockerEngineAction,
   tl,
+  type DockerRestartPolicy,
+  type DockerRunRequest,
 } from 'ysk-server-shared';
+import { cliPositionals, getOptAll } from '../cli-argv.js';
 import type { AppContext } from '../app-context.js';
 import type { CliHelpers } from './cmd-vpn.js';
+
+function parseDockerPortSpec(raw: string): NonNullable<DockerRunRequest['ports']>[number] {
+  let body = raw.trim();
+  let proto: 'tcp' | 'udp' = 'tcp';
+  if (body.endsWith('/udp')) {
+    proto = 'udp';
+    body = body.slice(0, -4);
+  } else if (body.endsWith('/tcp')) {
+    body = body.slice(0, -4);
+  }
+  const parts = body.split(':');
+  if (parts.length === 2) {
+    return { host: Number(parts[0]), container: Number(parts[1]), proto };
+  }
+  if (parts.length === 3) {
+    return {
+      bind: parts[0] as '127.0.0.1' | '0.0.0.0',
+      host: Number(parts[1]),
+      container: Number(parts[2]),
+      proto,
+    };
+  }
+  return { host: 0, container: 0, proto };
+}
 
 export async function runDockerCommand(
   ctx: AppContext,
@@ -37,8 +69,17 @@ export async function runDockerCommand(
   h: CliHelpers,
 ): Promise<number> {
   void _json;
-  const tokens = args.filter((a) => !a.startsWith('-'));
+  const tokens = cliPositionals(args);
   const sub = tokens[1] ?? 'status';
+  if (sub === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    const usage = `${tl('docker.cli.usage')}`;
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'docker', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
   const execute = h.wantsHostExecute(args) && ctx.host.executeEnabled();
   const base = { host: ctx.host, dataDir: ctx.dataDir, execute };
 
@@ -60,19 +101,89 @@ export async function runDockerCommand(
     return 0;
   }
 
-  if (sub === 'images') {
-    h.printJson({ ok: true, items: await listDockerImages(ctx.host) });
-    return 0;
+  if (sub === 'images' || sub === 'rmi') {
+    const act = sub === 'rmi' ? 'rm' : (tokens[2] ?? 'ls');
+    if (act === 'ls' || act === 'list') {
+      h.printJson({ ok: true, items: await listDockerImages(ctx.host) });
+      return 0;
+    }
+    if (act === 'rm' || act === 'remove' || act === 'delete' || act === 'rmi') {
+      const id =
+        h.getOpt(args, '--id') ??
+        h.getOpt(args, '--image') ??
+        h.getOpt(args, '--name') ??
+        (sub === 'rmi' ? tokens[2] : tokens[3]) ??
+        '';
+      if (!id) {
+        process.stderr.write('Usage: ysk-server docker images rm --id|--image IMAGE_OR_ID [--execute]\n');
+        return 2;
+      }
+      const result = await dockerRemoveImage({ ...base, id });
+      h.printJson(result);
+      return h.exitFromResult(result);
+    }
+    process.stderr.write('Usage: ysk-server docker images [ls|rm --id IMAGE_OR_ID] [--execute]\n');
+    return 2;
   }
 
   if (sub === 'volumes') {
-    h.printJson({ ok: true, items: await listDockerVolumes({ host: ctx.host }) });
-    return 0;
+    const act = tokens[2] ?? 'ls';
+    if (act === 'ls' || act === 'list') {
+      h.printJson({ ok: true, items: await listDockerVolumes({ host: ctx.host }) });
+      return 0;
+    }
+    if (act === 'create' || act === 'add') {
+      const name = h.getOpt(args, '--name') ?? tokens[3] ?? '';
+      if (!name) {
+        process.stderr.write('Usage: ysk-server docker volumes create --name NAME [--execute]\n');
+        return 2;
+      }
+      const result = await dockerCreateVolume({ ...base, name });
+      h.printJson(result);
+      return h.exitFromResult(result);
+    }
+    if (act === 'rm' || act === 'remove' || act === 'delete') {
+      const name = h.getOpt(args, '--name') ?? h.getOpt(args, '--id') ?? tokens[3] ?? '';
+      if (!name) {
+        process.stderr.write('Usage: ysk-server docker volumes rm --name NAME [--execute]\n');
+        return 2;
+      }
+      const result = await dockerRemoveVolume({ ...base, name });
+      h.printJson(result);
+      return h.exitFromResult(result);
+    }
+    process.stderr.write('Usage: ysk-server docker volumes [ls|create|rm] [--name NAME] [--execute]\n');
+    return 2;
   }
 
   if (sub === 'networks') {
-    h.printJson({ ok: true, items: await listDockerNetworks({ host: ctx.host }) });
-    return 0;
+    const act = tokens[2] ?? 'ls';
+    if (act === 'ls' || act === 'list') {
+      h.printJson({ ok: true, items: await listDockerNetworks({ host: ctx.host }) });
+      return 0;
+    }
+    if (act === 'create' || act === 'add') {
+      const name = h.getOpt(args, '--name') ?? tokens[3] ?? '';
+      if (!name) {
+        process.stderr.write('Usage: ysk-server docker networks create --name NAME [--execute]\n');
+        return 2;
+      }
+      const result = await dockerCreateNetwork({ ...base, name });
+      h.printJson(result);
+      return h.exitFromResult(result);
+    }
+    if (act === 'rm' || act === 'remove' || act === 'delete') {
+      const id = h.getOpt(args, '--name') ?? h.getOpt(args, '--id') ?? tokens[3] ?? '';
+      if (!id) {
+        process.stderr.write('Usage: ysk-server docker networks rm --name|--id NAME_OR_ID [--execute]\n');
+        return 2;
+      }
+      const result = await dockerRemoveNetwork({ ...base, id });
+      h.printJson(result);
+      return h.exitFromResult(result);
+    }
+    process.stderr.write('Usage: ysk-server docker networks [ls|create|rm] [--name NAME] [--execute]\n');
+    return 2;
   }
 
   if (sub === 'df') {
@@ -157,11 +268,39 @@ export async function runDockerCommand(
   }
 
   if (sub === 'run') {
+    const portSpecs = getOptAll(args, '--port', '-p');
+    const envSpecs = getOptAll(args, '--env', '-e');
+    const volSpecs = getOptAll(args, '--volume', '-v');
+    const ports = portSpecs.length ? portSpecs.map(parseDockerPortSpec) : undefined;
+    let env: Record<string, string> | undefined;
+    if (envSpecs.length) {
+      env = {};
+      for (const pair of envSpecs) {
+        const eq = pair.indexOf('=');
+        if (eq > 0) env[pair.slice(0, eq)] = pair.slice(eq + 1);
+        else env[pair] = '';
+      }
+    }
+    const volumes = volSpecs.length
+      ? volSpecs.map((spec) => {
+          const colon = spec.indexOf(':');
+          return colon > 0
+            ? { name: spec.slice(0, colon), dest: spec.slice(colon + 1) }
+            : { name: spec, dest: '' };
+        })
+      : undefined;
+    const restart = h.getOpt(args, '--restart') as DockerRestartPolicy | undefined;
+    const network = h.getOpt(args, '--network');
     const result = await dockerRun({
       ...base,
       req: {
         image: h.getOpt(args, '--image') ?? tokens[2] ?? '',
         name: h.getOpt(args, '--name'),
+        ...(ports ? { ports } : {}),
+        ...(env ? { env } : {}),
+        ...(volumes ? { volumes } : {}),
+        ...(restart ? { restart } : {}),
+        ...(network ? { network } : {}),
       },
     });
     h.printJson(result);

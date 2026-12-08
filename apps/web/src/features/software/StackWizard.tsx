@@ -363,12 +363,18 @@ export function StackWizard() {
           <OpsResultPanel result={result as OpsResultLike} />
           {result.steps?.length ? (
             <ul className="stack-wizard__scroll-list stack-wizard__scroll-list--steps list-plain u-text-sm">
-              {result.steps.slice(0, 50).map((s, i) => (
-                <li key={`${s.name}-${i}`}>
-                  [{s.status}] {s.name}
-                  {s.detail ? ` — ${s.detail}` : ''}
-                </li>
-              ))}
+              {result.steps.slice(0, 50).map((s, i) => {
+                const dupDetail =
+                  s.detail &&
+                  (s.detail.trim() === result.blockMessage?.trim() ||
+                    result.notes?.some((n) => n.trim() === s.detail?.trim()));
+                return (
+                  <li key={`${s.name}-${i}`}>
+                    [{s.status}] {s.name}
+                    {s.detail && !dupDetail ? ` — ${s.detail}` : ''}
+                  </li>
+                );
+              })}
             </ul>
           ) : null}
         </div>

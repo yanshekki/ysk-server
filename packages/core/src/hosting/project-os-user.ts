@@ -331,7 +331,7 @@ export async function chownHomeNow(
     [
       'bash',
       '-c',
-      `chown -R ${shellQuote(row.linux_user)}:${shellQuote(row.linux_group || row.linux_user)} ${shellQuote(row.home_dir)} && chmod 750 ${shellQuote(row.home_dir)}`,
+      `chown -hR ${shellQuote(row.linux_user)}:${shellQuote(row.linux_group || row.linux_user)} ${shellQuote(row.home_dir)} && chmod 750 ${shellQuote(row.home_dir)}`,
     ],
     { timeoutMs: 60_000 },
   );

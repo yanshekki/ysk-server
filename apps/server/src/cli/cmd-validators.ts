@@ -42,6 +42,7 @@ import {
   patchNearValidatorAccountId,
 } from 'ysk-server-core';
 import { isValidatorInstanceId, tl } from 'ysk-server-shared';
+import { cliPositionals } from '../cli-argv.js';
 import type { AppContext } from '../app-context.js';
 import type { CliHelpers } from './cmd-vpn.js';
 
@@ -52,8 +53,17 @@ export async function runValidatorsCommand(
   h: CliHelpers,
 ): Promise<number> {
   void _json;
-  const tokens = args.filter((a) => !a.startsWith('-'));
+  const tokens = cliPositionals(args);
   const sub = tokens[1] ?? 'list';
+  if (sub === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    const usage = `${tl('validators.cli.usage')}`;
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'validators', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
   const execute = h.wantsHostExecute(args) && ctx.host.executeEnabled();
 
   if (sub === 'list') {
@@ -405,8 +415,9 @@ export async function runValidatorsCommand(
       process.stderr.write(`${tl('validators.cli.usage')}\n`);
       return 2;
     }
-    h.printJson(readValidatorCompose(ctx.dataDir, id));
-    return 0;
+    const r = readValidatorCompose(ctx.dataDir, id);
+    h.printJson(r);
+    return r.ok ? 0 : 1;
   }
 
   if (sub === 'compose-write' || sub === 'save-compose') {

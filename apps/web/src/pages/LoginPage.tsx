@@ -26,7 +26,7 @@ import {
 export function LoginPage() {
   const { t, i18n } = useTranslation();
   const { login } = useAuth();
-  const { resolved: themeResolved, toggle: toggleTheme } = useTheme();
+  const { preference: themePref, resolved: themeResolved, toggle: toggleTheme } = useTheme();
   const nav = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -43,6 +43,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [mustChange, setMustChange] = useState(false);
+  const [passkeySession, setPasskeySession] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [newPassword2, setNewPassword2] = useState('');
   const [passkeyBusy, setPasskeyBusy] = useState(false);
@@ -104,6 +105,7 @@ export function LoginPage() {
         return;
       }
       if (finish.mustChangePassword || finish.user.mustChangePassword) {
+        setPasskeySession(true);
         setMustChange(true);
         return;
       }
@@ -136,6 +138,7 @@ export function LoginPage() {
         return;
       }
       if (res.mustChangePassword || res.user?.mustChangePassword) {
+        setPasskeySession(false);
         setMustChange(true);
         setError(null);
         return;
@@ -166,14 +169,11 @@ export function LoginPage() {
         // Wrong/missing code after the field is visible still shows a single error.
         if (!needsTotp && !totp.trim()) {
           setError(null);
-          toast.info(t('login.totpRequired'));
         } else {
           setError(msg);
-          toast.error(msg);
         }
       } else {
         setError(msg);
-        toast.error(msg);
       }
     } finally {
       setLoading(false);
@@ -190,12 +190,16 @@ export function LoginPage() {
     setLoading(true);
     try {
       await api.changePassword(password, newPassword);
+      const curToken = authStore.getToken();
+      const curUser = authStore.getUser();
+      if (curToken && curUser) {
+        authStore.setSession(curToken, { ...curUser, mustChangePassword: false });
+      }
       toast.ok(t('login.passwordChanged'));
       nav(from === '/login' ? '/' : from, { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : t('login.failed');
       setError(msg);
-      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -231,10 +235,25 @@ export function LoginPage() {
               type="button"
               className="theme-btn"
               onClick={toggleTheme}
-              title={t('nav.themeToggle')}
+              title={`${t('nav.themeToggle')} (${t(
+                themePref === 'system'
+                  ? 'nav.themeSystem'
+                  : themePref === 'dark'
+                    ? 'nav.themeDark'
+                    : 'nav.themeLight',
+              )})`}
               aria-label={t('nav.themeToggle')}
             >
-              <FeatureIcon name={themeResolved === 'dark' ? 'sun' : 'moon'} size={16} />
+              <FeatureIcon
+                name={
+                  themePref === 'system'
+                    ? 'themeSystem'
+                    : themeResolved === 'dark'
+                      ? 'moon'
+                      : 'sun'
+                }
+                size={16}
+              />
             </button>
           </div>
         </div>
@@ -251,6 +270,16 @@ export function LoginPage() {
         <form className="login-card__form" onSubmit={(e) => void onChangePassword(e)}>
           <Alert variant="info">{t('errors.auth.mustChangePassword')}</Alert>
           <FormLayout>
+            {passkeySession ? (
+              <Field label={t('security.currentPassword')} htmlFor="current-password" flush>
+                <PasswordInput
+                  id="current-password"
+                  value={password}
+                  onChange={bindInput(setPassword)}
+                  autoComplete="current-password"
+                />
+              </Field>
+            ) : null}
             <Field label={t('login.newPassword')} htmlFor="new-password" flush required>
               <PasswordInput
                 id="new-password"

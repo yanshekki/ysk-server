@@ -462,8 +462,8 @@ export function AgentsPage() {
           >
             {t('common.refresh')}
           </Button>
-          <Link to="/ai" className={buttonClassName({ variant: 'ghost', size: 'sm' })}>
-            {t('agents.aiTasks')}
+          <Link to="/security" className={buttonClassName({ variant: 'ghost', size: 'sm' })}>
+            {t('nav.security')}
           </Link>
           
         </ActionBar>

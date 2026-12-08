@@ -208,7 +208,12 @@ main() {
     fi
   fi
 
-  if [[ -f "$mpath" ]] || [[ ${#UN_COMPONENT_LIST[@]} -gt 0 ]]; then
+  if [[ "$REMOVE_PRODUCT" -eq 1 && "$DATA_POLICY" == "purge" ]]; then
+    if [[ -n "$DATA_DIR" && "$DATA_DIR" != "/" && -d "$DATA_DIR" ]]; then
+      # shellcheck disable=SC2086
+      $SUDO rm -rf "$DATA_DIR" || true
+    fi
+  elif [[ -f "$mpath" ]] || [[ ${#UN_COMPONENT_LIST[@]} -gt 0 ]]; then
     manifest_save "$mpath" || true
   fi
 

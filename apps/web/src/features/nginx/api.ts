@@ -17,6 +17,9 @@ export type NginxSiteRow = {
   ssl: boolean;
   forceHttps?: boolean;
   hsts?: boolean;
+  clientMaxBody?: NginxBodySize | 'inherit';
+  cloudflareRealIp?: boolean;
+  indexes?: boolean;
   confPath?: string | null;
   apply_status?: string | null;
   runtime?: string | null;

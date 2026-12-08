@@ -490,12 +490,13 @@
 
 .def-ban-list li {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: var(--space-2);
   align-items: center;
   padding: 0.55rem 0;
   border-bottom: 1px solid var(--border-light);
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .def-ban-list li:last-child {
@@ -597,9 +598,16 @@
 
 .def-timeline li {
   display: grid;
-  grid-template-columns: 5.5rem 1fr;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
   gap: var(--space-3);
   font-size: var(--text-sm);
+}
+
+@media (max-width: 480px) {
+  .def-timeline li {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
 }
 
 .def-timeline__time {
@@ -762,6 +770,10 @@
 @media (max-width: 960px) {
   .rdy-grid {
     grid-template-columns: 1fr;
+  }
+
+  .rdy-side {
+    position: static;
   }
 }
 
@@ -976,7 +988,7 @@
   height: 1.25rem;
   padding: 0 0.3rem;
   border-radius: var(--radius-full);
-  background: var(--text-main);
+  background: var(--brand-blue);
   color: #fff;
   font-size: 0.7rem;
   font-weight: 800;
@@ -1099,8 +1111,8 @@
 }
 
 .rdy-chip--active {
-  background: var(--text-main);
-  border-color: var(--text-main);
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
   color: #fff;
 }
 
@@ -1722,7 +1734,7 @@
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 50%;
-  background: var(--text-main);
+  background: var(--brand-blue);
   color: #fff;
   font-size: 0.8rem;
   font-weight: 800;
@@ -1887,13 +1899,23 @@
 
 .sdu-step {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: start;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   border: 1px solid var(--border-light);
   background: var(--bg-subtle);
+}
+
+@media (max-width: 560px) {
+  .sdu-step {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sdu-step > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
 }
 
 .sdu-step--done {
@@ -1909,7 +1931,7 @@
   place-items: center;
   font-size: 0.75rem;
   font-weight: 800;
-  background: var(--text-main);
+  background: var(--brand-blue);
   color: #fff;
   flex-shrink: 0;
 }
@@ -2420,8 +2442,8 @@
 }
 
 .upd-chip--active {
-  background: var(--text-main);
-  border-color: var(--text-main);
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
   color: #fff;
 }
 
@@ -2800,13 +2822,16 @@
 /* —— DNS about tab —— */
 .dns-about {
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-white);
-  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-xs);
 }
 
 .dns-about--guide {
-  background: var(--bg-subtle, var(--bg-white));
+  background:
+    linear-gradient(135deg, rgba(59, 130, 246, 0.06), transparent 60%),
+    var(--surface-elevated);
 }
 
 .dns-about__head {
@@ -2815,15 +2840,17 @@
 
 .dns-about__title {
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: 700;
+  font-size: var(--text-lg);
+  font-weight: 750;
+  color: var(--text-main);
 }
 
 .dns-about__sub {
   margin: var(--space-1) 0 0;
   font-size: var(--text-sm);
-  color: var(--text-muted);
-  max-width: 40rem;
+  color: var(--text-sub);
+  max-width: 44rem;
+  line-height: 1.5;
 }
 
 .dns-about__list {
@@ -2840,9 +2867,9 @@
   gap: var(--space-3);
   align-items: flex-start;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-light, var(--border-color));
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  background: var(--bg-white);
+  background: var(--bg-subtle);
 }
 
 .dns-about__n {
@@ -2853,10 +2880,10 @@
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: var(--bg-subtle);
+  background: var(--brand-blue-soft);
   font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--text-muted);
+  font-weight: 800;
+  color: var(--brand-blue);
 }
 
 .dns-about__body {
@@ -2866,15 +2893,16 @@
 
 .dns-about__item-title {
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: 750;
+  color: var(--text-main);
   margin-bottom: var(--space-1);
 }
 
 .dns-about__text {
   margin: 0 0 var(--space-1);
   font-size: var(--text-sm);
-  color: var(--text-secondary, var(--text-muted));
-  line-height: 1.5;
+  color: var(--text-sub);
+  line-height: 1.55;
 }
 
 .dns-about__text:last-child {

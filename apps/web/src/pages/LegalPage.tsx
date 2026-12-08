@@ -21,6 +21,8 @@ import {
   type LegalBodyLocale,
   type LegalDocId,
 } from 'ysk-server-shared';
+import { FeatureIcon } from '../shared/components/ui';
+import { useTheme } from '../shared/stores/theme-store';
 import {
   LOCALES,
   LOCALE_LABELS,
@@ -46,6 +48,7 @@ function BlockView({ block }: { block: LegalBlock }) {
 
 export function LegalPage() {
   const { t, i18n } = useTranslation();
+  const { preference: themePref, resolved: themeResolved, toggle: toggleTheme } = useTheme();
   const { docId: rawDoc } = useParams<{ docId?: string }>();
   const [params, setParams] = useSearchParams();
   const uiLocale = normalizeLocale(i18n.language);
@@ -75,6 +78,30 @@ export function LegalPage() {
           <span>{LEGAL_PRODUCT}</span>
         </Link>
         <div className="legal-page__top-actions">
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={toggleTheme}
+            title={`${t('nav.themeToggle')} (${t(
+              themePref === 'system'
+                ? 'nav.themeSystem'
+                : themePref === 'dark'
+                  ? 'nav.themeDark'
+                  : 'nav.themeLight',
+            )})`}
+            aria-label={t('nav.themeToggle')}
+          >
+            <FeatureIcon
+              name={
+                themePref === 'system'
+                  ? 'themeSystem'
+                  : themeResolved === 'dark'
+                    ? 'moon'
+                    : 'sun'
+              }
+              size={16}
+            />
+          </button>
           <label className="legal-page__lang">
             <span className="sr-only">{t('common.language')}</span>
             <select

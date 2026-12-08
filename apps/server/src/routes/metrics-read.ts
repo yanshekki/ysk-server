@@ -5,6 +5,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AppContext } from '../app-context.js';
 import { getBearer, sendJson, sendOpsResult } from '../http/util.js';
+import { handleMonitoringAlertsRoutes } from './monitoring-alerts.js';
 
 export async function handleMetricsReadRoutes(
   ctx: AppContext,
@@ -13,6 +14,12 @@ export async function handleMetricsReadRoutes(
   url: URL,
   method: string,
 ): Promise<boolean> {
+  if (
+    url.pathname.startsWith('/api/v1/metrics/alerts') ||
+    url.pathname.startsWith('/api/v1/monitoring/alerts')
+  ) {
+    return handleMonitoringAlertsRoutes(ctx, req, res, url, method);
+  }
   if (method === 'GET' && url.pathname === '/api/v1/metrics') {
     ctx.auth.authenticate(getBearer(req));
     const { collectMetricsDeep } = await import('ysk-server-core');

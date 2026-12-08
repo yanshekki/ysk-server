@@ -21,6 +21,7 @@ import type { YskDatabase } from '../db/database.js';
 import { encryptPrivateKey, decryptPrivateKey, resolveMasterKey } from '../security/ssh-identity/crypto.js';
 import { planCronJob } from './extras.js';
 import { publicFilesRoot } from '../files/manager.js';
+import { shellQuote } from './project-user-run.js';
 import {
   findHostJobRaw,
   isInstallOwnedCronUser,
@@ -603,9 +604,30 @@ export async function restoreProjectBackup(input: {
   const destHome = resolveRestoreTargetDir(input.homeDir, input.dataDir, input.targetDir);
   if (!existsSync(destHome)) mkdirSync(destHome, { recursive: true });
 
-  if (mode === 'web' || input.targetDir) {
+  const extractToDest = Boolean(mode === 'web' || input.targetDir);
+  const homePrefix = input.homeDir.replace(/^\/+|\/+$/g, '');
+  const archiveCheck = await validateTarArchiveSafety(input.host, archivePath, {
+    checkMemberPrefix: homePrefix,
+  });
+  if (!archiveCheck.ok) {
+    if (archiveCheck.listingFailed) {
+      return {
+        ok: false,
+        archivePath,
+        notes: [tl('notes.auto.t0334', { v0: archiveCheck.reason ?? '' })],
+        commandResults: [{ argv: ['tar', '-tzf', archivePath], exitCode: 1, stderr: archiveCheck.reason ?? '' }],
+      };
+    }
+    throw new YskError(
+      ErrorCodes.SANDBOX_VIOLATION,
+      archiveCheck.reason ?? tl('notes.backup.targetOutside'),
+      { httpStatus: 403 },
+    );
+  }
+
+  if (extractToDest) {
     const r2 = await input.host.runCommand(
-      ['tar', '-xzf', archivePath, '-C', destHome],
+      ['tar', '--no-same-owner', '-xzf', archivePath, '-C', destHome],
       { timeoutMs: 180_000 },
     );
     const notes =
@@ -620,16 +642,18 @@ export async function restoreProjectBackup(input: {
       archivePath,
       notes,
       commandResults: [
-        { argv: ['tar', '-xzf', archivePath, '-C', destHome], exitCode: r2.exitCode, stderr: r2.stderr },
+        { argv: ['tar', '--no-same-owner', '-xzf', archivePath, '-C', destHome], exitCode: r2.exitCode, stderr: r2.stderr },
       ] };
   }
 
-  // full: Archives are created with -C / relative paths; extract the same way
-  const r = await input.host.runCommand(['tar', '-xzf', archivePath, '-C', '/'], {
+  // full: Only extract -C / when every single archive member + link target is strictly inside homeDir;
+  // otherwise extract safely into destHome so home-relative archives (e.g. app/index.html) never touch /!
+  const extractDir = archiveCheck.allMatchPrefix ? '/' : destHome;
+  const r = await input.host.runCommand(['tar', '--no-same-owner', '-xzf', archivePath, '-C', extractDir], {
     timeoutMs: 180_000 });
-  if (r.exitCode !== 0) {
+  if (r.exitCode !== 0 && extractDir === '/') {
     const r2 = await input.host.runCommand(
-      ['tar', '-xzf', archivePath, '-C', destHome],
+      ['tar', '--no-same-owner', '-xzf', archivePath, '-C', destHome],
       { timeoutMs: 180_000 },
     );
     if (r2.exitCode !== 0) {
@@ -641,6 +665,14 @@ export async function restoreProjectBackup(input: {
           { argv: ['tar', '-xzf', archivePath], exitCode: r2.exitCode, stderr: r2.stderr },
         ] };
     }
+  } else if (r.exitCode !== 0) {
+    return {
+      ok: false,
+      notes: [tl('notes.auto.t0335', { v0: r.stderr })],
+      commandResults: [
+        { argv: ['tar', '-xzf', archivePath], exitCode: r.exitCode, stderr: r.stderr },
+      ],
+    };
   }
   const envNotes = maybeRestoreEncryptedEnvSidecar({
     dataDir: input.dataDir,
@@ -675,7 +707,11 @@ function resolveRestoreTargetDir(
 ): string {
   if (!targetDir?.trim()) return homeDir;
   const abs = resolve(targetDir.trim());
-  const allow = [resolve(homeDir), resolve(publicFilesRoot(dataDir))];
+  const allow = [
+    resolve(homeDir),
+    resolve(join(dataDir, 'restores')),
+    resolve(publicFilesRoot(dataDir)),
+  ];
   const ok = allow.some((root) => {
     const prefix = root.endsWith(sep) ? root : root + sep;
     return abs === root || abs.startsWith(prefix);
@@ -686,6 +722,106 @@ function resolveRestoreTargetDir(
     });
   }
   return abs;
+}
+
+/**
+ * Inspect tar archive entries before extraction to reject path traversal (`..`),
+ * absolute paths, and symlink/hardlink targets escaping outside the extraction root (SEC-07).
+ */
+export async function validateTarArchiveSafety(
+  host: HostExecutor,
+  archivePath: string,
+  opts?: { requiredMemberPrefix?: string; checkMemberPrefix?: string },
+): Promise<{ ok: boolean; reason?: string; allMatchPrefix?: boolean; listingFailed?: boolean }> {
+  const list = await host.runCommand(['tar', '-tzf', archivePath], { timeoutMs: 60_000 });
+  if (list.exitCode !== 0) {
+    return {
+      ok: false,
+      listingFailed: true,
+      reason: `tar listing failed: ${(list.stderr || list.stdout).slice(0, 160)}`,
+    };
+  }
+  const reqPrefix = opts?.requiredMemberPrefix?.replace(/^\/+|\/+$/g, '');
+  const chkPrefix = (opts?.checkMemberPrefix ?? reqPrefix ?? '').replace(/^\/+|\/+$/g, '');
+  let sawEntries = false;
+  let allMatchPrefix = Boolean(chkPrefix);
+  for (const rawLine of (list.stdout || '').split('\n')) {
+    const entry = rawLine.replace(/\r$/, '').trim();
+    if (!entry) continue;
+    if (entry.includes('\0') || entry.startsWith('/')) {
+      return { ok: false, reason: `Unsafe archive entry (absolute path): ${entry}` };
+    }
+    const clean = entry.replace(/^\.\//, '');
+    const parts = clean.split('/').filter(Boolean);
+    if (parts.includes('..')) {
+      return { ok: false, reason: `Unsafe archive entry (path traversal): ${entry}` };
+    }
+    const normalized = parts.join('/');
+    if (!normalized) continue;
+    sawEntries = true;
+    if (chkPrefix && normalized !== chkPrefix && !normalized.startsWith(`${chkPrefix}/`)) {
+      allMatchPrefix = false;
+    }
+    if (reqPrefix) {
+      if (normalized !== reqPrefix && !normalized.startsWith(`${reqPrefix}/`)) {
+        return {
+          ok: false,
+          reason: `Archive entry ${entry} escapes project home prefix ${reqPrefix}`,
+        };
+      }
+    }
+  }
+  void sawEntries;
+
+  const verbose = await host.runCommand(['tar', '-tzvf', archivePath], { timeoutMs: 60_000 });
+  if (verbose.exitCode === 0 && verbose.stdout) {
+    for (const rawLine of verbose.stdout.split('\n')) {
+      const line = rawLine.replace(/\r$/, '').trim();
+      if (!line) continue;
+      const typeChar = line[0];
+      if (typeChar !== 'l' && typeChar !== 'h') continue;
+      const linkMatch =
+        typeChar === 'l' ? line.match(/\s(\S+)\s+->\s+(.+)$/) : line.match(/\s(\S+)\s+link to\s+(.+)$/);
+      if (!linkMatch) continue;
+      const member = linkMatch[1]!.replace(/^\.\//, '');
+      const linkTarget = linkMatch[2]!.trim();
+      if (linkTarget.startsWith('/') || linkTarget.includes('\0')) {
+        return {
+          ok: false,
+          reason: `Unsafe archive link target (absolute): ${member} -> ${linkTarget}`,
+        };
+      }
+      const memberDir = member.includes('/') ? member.slice(0, member.lastIndexOf('/')) : '';
+      const combinedParts: string[] = [];
+      for (const seg of `${memberDir}/${linkTarget}`.split('/')) {
+        if (!seg || seg === '.') continue;
+        if (seg === '..') {
+          if (combinedParts.length === 0) {
+            return {
+              ok: false,
+              reason: `Unsafe archive link escape: ${member} -> ${linkTarget}`,
+            };
+          }
+          combinedParts.pop();
+        } else {
+          combinedParts.push(seg);
+        }
+      }
+      const resolvedRel = combinedParts.join('/');
+      if (chkPrefix && resolvedRel !== chkPrefix && !resolvedRel.startsWith(`${chkPrefix}/`)) {
+        allMatchPrefix = false;
+      }
+      if (reqPrefix) {
+        if (resolvedRel !== reqPrefix && !resolvedRel.startsWith(`${reqPrefix}/`)) {
+          return {
+            ok: false,
+            reason: `Unsafe archive link target escapes ${reqPrefix}: ${member} -> ${linkTarget}`,
+          };
+        }
+      }
+    }
+  }
+  return { ok: true, allMatchPrefix };
 }
 
 async function chownAfterRestore(input: {
@@ -704,7 +840,7 @@ async function chownAfterRestore(input: {
     [
       'bash',
       '-c',
-      `chown -R ${JSON.stringify(u)}:${JSON.stringify(g)} ${JSON.stringify(input.homeDir)} 2>&1`,
+      `chown -hR ${shellQuote(u)}:${shellQuote(g)} ${shellQuote(input.homeDir)} 2>&1`,
     ],
     { timeoutMs: 120_000 },
   );
@@ -1149,9 +1285,18 @@ export async function restoreControlPlaneBackup(input: {
     };
   }
 
+  const cpCheck = await validateTarArchiveSafety(input.host, archivePath);
+  if (!cpCheck.ok) {
+    throw new YskError(
+      ErrorCodes.SANDBOX_VIOLATION,
+      cpCheck.reason ?? tl('notes.backup.targetOutside'),
+      { httpStatus: 403 },
+    );
+  }
+
   const dataDir = resolve(input.dataDir);
   const r = await input.host.runCommand(
-    ['tar', '-xzf', archivePath, '-C', dataDir],
+    ['tar', '--no-same-owner', '-xzf', archivePath, '-C', dataDir],
     { timeoutMs: 120_000 },
   );
   return {
@@ -1328,7 +1473,11 @@ export function wrapCronCommandAsLinuxUser(command: string, linuxUser: string): 
   const cmd = command.trim();
   const u = linuxUser.trim();
   if (!u || !cmd) return cmd;
-  if (/\brunuser\s+-u\b/.test(cmd) || cmd.includes(`-u ${u}`)) return cmd;
+  const escapedUser = u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const alreadyWrappedRe = new RegExp(
+    `^runuser\\s+-u\\s+${escapedUser}\\s+--\\s+bash\\s+-lc\\s+(?:'(?:[^']|'\\\\'')*'|[A-Za-z0-9_./:-]+)$`,
+  );
+  if (alreadyWrappedRe.test(cmd)) return cmd;
   // Single-quote for bash -lc
   const quoted = `'${cmd.replace(/'/g, `'\\''`)}'`;
   return `runuser -u ${u} -- bash -lc ${quoted}`;
@@ -1387,16 +1536,18 @@ export class CronJobService {
     this.db.snapshot.cron_jobs.unshift(row as unknown as Record<string, unknown>);
     this.db.persist();
     this.writeManagedCrontab();
-    void input.actor;
+    this.autoSyncCrontabIfEnabled(input.actor || 'auto-sync');
     return { ...row };
   }
 
   delete(id: string): boolean {
     const before = this.db.snapshot.cron_jobs.length;
     this.db.snapshot.cron_jobs = this.db.snapshot.cron_jobs.filter((j) => j.id !== id);
+    const removed = this.db.snapshot.cron_jobs.length < before;
     this.db.persist();
     this.writeManagedCrontab();
-    return this.db.snapshot.cron_jobs.length < before;
+    if (removed) this.autoSyncCrontabIfEnabled('auto-sync');
+    return removed;
   }
 
   /** Enable or disable a job and rewrite managed crontab. */
@@ -1407,6 +1558,7 @@ export class CronJobService {
     row.updated_at = new Date().toISOString();
     this.db.persist();
     this.writeManagedCrontab();
+    this.autoSyncCrontabIfEnabled('auto-sync');
     return { ...row };
   }
 
@@ -1422,25 +1574,47 @@ export class CronJobService {
   ): CronJobRecord | undefined {
     const row = cronRows(this.db).find((j) => j.id === id);
     if (!row) return undefined;
-    if (typeof patch.schedule === 'string' && patch.schedule.trim()) {
-      row.schedule = patch.schedule.trim();
+    const nextProjectId =
+      patch.projectId !== undefined ? patch.projectId || undefined : row.project_id;
+    const nextSchedule =
+      typeof patch.schedule === 'string' && patch.schedule.trim()
+        ? patch.schedule.trim()
+        : row.schedule;
+    let nextUser =
+      typeof patch.user === 'string' && patch.user.trim() ? patch.user.trim() : row.user;
+    let nextCommand =
+      typeof patch.command === 'string' && patch.command.trim()
+        ? patch.command.trim()
+        : row.command;
+    const projectLinux = this.resolveProjectLinuxUser(nextProjectId);
+    if (nextProjectId && projectLinux) {
+      nextUser = projectLinux;
+      nextCommand = wrapCronCommandAsLinuxUser(nextCommand, projectLinux);
     }
-    if (typeof patch.command === 'string' && patch.command.trim()) {
-      row.command = patch.command.trim();
-    }
-    if (typeof patch.user === 'string' && patch.user.trim()) {
-      row.user = patch.user.trim();
-    }
-    if (patch.projectId !== undefined) {
-      row.project_id = patch.projectId || undefined;
-    }
+    planCronJob({
+      user: nextUser,
+      schedule: nextSchedule,
+      command: nextCommand,
+    });
+    row.project_id = nextProjectId;
+    row.schedule = nextSchedule;
+    row.user = nextUser;
+    row.command = nextCommand;
     if (typeof patch.enabled === 'boolean') {
       row.enabled = patch.enabled;
     }
     row.updated_at = new Date().toISOString();
     this.db.persist();
     this.writeManagedCrontab();
+    this.autoSyncCrontabIfEnabled('auto-sync');
     return { ...row };
+  }
+
+  private autoSyncCrontabIfEnabled(actor: string): void {
+    if (!this.host.executeEnabled()) return;
+    void this.installCrontab(actor).catch(() => {
+      /* best-effort background sync */
+    });
   }
 
   /**
@@ -1469,7 +1643,16 @@ export class CronJobService {
         requiresExecute: true,
         notes: [tl('notes.auto.n1178')] };
     }
-    const r = await this.host.runCommand(['bash', '-lc', row.command], {
+    const targetUser = row.user?.trim();
+    const escapedUser = (targetUser || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const alreadyRunuser =
+      Boolean(targetUser) &&
+      new RegExp(`^runuser\\s+-u\\s+${escapedUser}\\s+--\\s+`).test(row.command.trim());
+    const runArgv =
+      targetUser && targetUser !== 'root' && this.host.isRoot() && !alreadyRunuser
+        ? ['runuser', '-u', targetUser, '--', 'bash', '-lc', row.command]
+        : ['bash', '-lc', row.command];
+    const r = await this.host.runCommand(runArgv, {
       timeoutMs: 120_000 });
     void actor;
     return {

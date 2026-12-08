@@ -21,6 +21,7 @@ import {
   JsonViewer,
   LogViewer,
   LoadingBlock,
+  SystemWorkspaceBar,
   buttonClassName } from '../shared/components/ui';
 import type { OpsResultLike } from '../shared/components/ui';
 import { systemApi } from '../features/system';
@@ -206,6 +207,9 @@ export function SystemPage() {
   /** Apply TLS config without killing this session unless user opts in */
   const [tlsRestart, setTlsRestart] = useState(false);
   const [disableTlsOpen, setDisableTlsOpen] = useState(false);
+  const [tlsRestartConfirmKind, setTlsRestartConfirmKind] = useState<
+    'issue' | 'enable' | null
+  >(null);
 
   const refresh = useCallback(async () => {
     const [o, tz, tls] = await Promise.all([
@@ -529,6 +533,7 @@ export function SystemPage() {
         </ActionBar>
       }
     >
+      <SystemWorkspaceBar />
       <PageTabs
         tabs={[
           { id: 'host', label: t('system.hostConsole') },
@@ -878,10 +883,8 @@ export function SystemPage() {
                               setErr(t('system.panelTls.needFqdn'));
                               return;
                             }
-                            if (
-                              tlsRestart &&
-                              !window.confirm(t('system.panelTls.restartConfirm'))
-                            ) {
+                            if (tlsRestart) {
+                              setTlsRestartConfirmKind('issue');
                               return;
                             }
                             setTlsBusy(true);
@@ -894,38 +897,26 @@ export function SystemPage() {
                                 email:
                                   panelEmail.trim() ||
                                   `admin@${panelDomain.trim().replace(/^\*\./, '')}`,
-                                restart: tlsRestart })
+                                restart: false })
                               .then((r) => {
                                 setOpsResult(r as RebuildResult);
                                 if (r.ok) {
                                   const base =
-                                    (r.notes ?? []).join('；') ||
+                                    (r.notes ?? []).join(' · ') ||
                                     t('system.panelTls.urlHint', { url: httpsHint });
                                   setMsg(
-                                    tlsRestart
-                                      ? base
-                                      : `${base}；${t('system.panelTls.manualRestart', { url: httpsHint })}`,
+                                    `${base} · ${t('system.panelTls.manualRestart', { url: httpsHint })}`,
                                   );
                                 } else {
                                   setErr(
                                     r.blockMessage ||
-                                      (r.notes ?? []).join('；') ||
+                                      (r.notes ?? []).join(' · ') ||
                                       t('common.opFailed'),
                                   );
                                 }
                                 return refresh();
                               })
-                              .catch((e: Error) => {
-                                // Restart may drop the connection mid-flight
-                                if (tlsRestart) {
-                                  setMsg(
-                                    t('system.panelTls.reconnectHttps', {
-                                      url: httpsHint }),
-                                  );
-                                } else {
-                                  setErr(e.message);
-                                }
-                              })
+                              .catch((e: Error) => setErr(e.message))
                               .finally(() => setTlsBusy(false));
                           }}
                         >
@@ -938,10 +929,8 @@ export function SystemPage() {
                           disabled={!panelDomain.includes('.')}
                           title={!panelDomain.includes('.') ? t('system.panelTls.needFqdn') : undefined}
                           onClick={() => {
-                            if (
-                              tlsRestart &&
-                              !window.confirm(t('system.panelTls.restartConfirm'))
-                            ) {
+                            if (tlsRestart) {
+                              setTlsRestartConfirmKind('enable');
                               return;
                             }
                             setTlsBusy(true);
@@ -951,31 +940,20 @@ export function SystemPage() {
                             void systemApi
                               .panelTlsEnable({
                                 domain: panelDomain.trim(),
-                                restart: tlsRestart })
+                                restart: false })
                               .then((r) => {
                                 setOpsResult(r as RebuildResult);
                                 if (r.ok) {
-                                  const base = (r.notes ?? []).join('；');
+                                  const base = (r.notes ?? []).join(' · ');
                                   setMsg(
-                                    tlsRestart
-                                      ? base
-                                      : `${base}；${t('system.panelTls.manualRestart', { url: httpsHint })}`,
+                                    `${base} · ${t('system.panelTls.manualRestart', { url: httpsHint })}`,
                                   );
                                 } else {
-                                  setErr((r.notes ?? []).join('；') || t('common.opFailed'));
+                                  setErr((r.notes ?? []).join(' · ') || t('common.opFailed'));
                                 }
                                 return refresh();
                               })
-                              .catch((e: Error) => {
-                                if (tlsRestart) {
-                                  setMsg(
-                                    t('system.panelTls.reconnectHttps', {
-                                      url: httpsHint }),
-                                  );
-                                } else {
-                                  setErr(e.message);
-                                }
-                              })
+                              .catch((e: Error) => setErr(e.message))
                               .finally(() => setTlsBusy(false));
                           }}
                         >
@@ -1842,6 +1820,62 @@ export function SystemPage() {
               return refresh();
             })
             .catch((e: Error) => setErr(e.message))
+            .finally(() => setTlsBusy(false));
+        }}
+      />
+      <ConfirmDialog
+        open={tlsRestartConfirmKind !== null}
+        onClose={() => !tlsBusy && setTlsRestartConfirmKind(null)}
+        title={
+          tlsRestartConfirmKind === 'issue'
+            ? t('system.panelTls.issueEnable')
+            : t('system.panelTls.enableExisting')
+        }
+        description={t('system.panelTls.restartConfirm')}
+        confirmLabel={t('common.confirm')}
+        danger
+        busy={tlsBusy}
+        onConfirm={() => {
+          const kind = tlsRestartConfirmKind;
+          setTlsRestartConfirmKind(null);
+          if (!kind) return;
+          setTlsBusy(true);
+          setErr(null);
+          setMsg(null);
+          const httpsHint = `https://${panelDomain.trim()}:${panelTls?.listenPort ?? 9287}`;
+          const req =
+            kind === 'issue'
+              ? systemApi.panelTlsIssue({
+                  domain: panelDomain.trim(),
+                  email:
+                    panelEmail.trim() ||
+                    `admin@${panelDomain.trim().replace(/^\*\./, '')}`,
+                  restart: true,
+                })
+              : systemApi.panelTlsEnable({
+                  domain: panelDomain.trim(),
+                  restart: true,
+                });
+          void req
+            .then((r) => {
+              setOpsResult(r as RebuildResult);
+              if (r.ok) {
+                const base =
+                  (r.notes ?? []).join(' · ') ||
+                  t('system.panelTls.urlHint', { url: httpsHint });
+                setMsg(base);
+              } else {
+                setErr(
+                  (r as { blockMessage?: string }).blockMessage ||
+                    (r.notes ?? []).join(' · ') ||
+                    t('common.opFailed'),
+                );
+              }
+              return refresh();
+            })
+            .catch(() => {
+              setMsg(t('system.panelTls.reconnectHttps', { url: httpsHint }));
+            })
             .finally(() => setTlsBusy(false));
         }}
       />

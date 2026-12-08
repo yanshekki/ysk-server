@@ -6,6 +6,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   DataTable,
+  DatabaseWorkspaceBar,
   ActionBar,
   Alert,
   Badge,
@@ -302,7 +303,6 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
     [dbs.items],
   );
   const hostOnlyDatabases = hostDatabases.filter((n) => n && !panelDbNames.has(n));
-  const firstDumpName = String(dbs.items[0]?.name ?? '');
 
   return (
     <FeaturePageLayout
@@ -368,95 +368,6 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
           <Button
             variant="secondary"
             size="sm"
-            disabled={busy || !firstDumpName || !installed}
-            title={
-              !installed
-                ? t('db.dumpNeedEngine')
-                : !firstDumpName
-                  ? t('db.dumpNeedRegistered')
-                  : t('db.dumpFirstDbTitle')
-            }
-            onClick={() => {
-              const name = firstDumpName;
-              if (!name) return;
-              if (!installed) {
-                setError(t('db.dumpNeedEngine'));
-                return;
-              }
-              setMsg(null);
-              setError(null);
-              void systemApi
-                .dbDump({
-                  engine: engine === 'mariadb' ? 'mariadb' : 'mysql',
-                  dbName: name })
-                .then((r) => {
-                  const notes = (r as { notes?: string[]; ok?: boolean }).notes;
-                  if ((r as { ok?: boolean }).ok) setMsg(notes?.[0] ?? t('db.dumpOk'));
-                  else setError(notes?.[0] ?? t('db.dumpFailed'));
-                })
-                .catch((e: Error) => setError(e.message));
-            }}
-          >
-            {t('db.dumpFirstDb')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={busy || !firstDumpName || !installed}
-            title={
-              !installed
-                ? t('db.installFirst', { engine: title })
-                : !firstDumpName
-                  ? t('db.importNeedRegistered')
-                  : t('db.importLatestNeedConfirm')
-            }
-            onClick={() => {
-              const name = firstDumpName;
-              if (!name) return;
-              void systemApi
-                .dbDumps(engine === 'mariadb' ? 'mariadb' : 'mysql')
-                .then((list) => {
-                  const first = list.items[0];
-                  if (!first) {
-                    setError(t('db.noDumpToImport'));
-                    return;
-                  }
-                  setImportConfirm({ dbName: name, dumpName: first.name });
-                })
-                .catch((e: Error) => setError(e.message));
-            }}
-          >
-            {t('db.importLatestDump')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={busy}
-            disabled={!installed}
-            title={
-              !installed
-                ? t('db.installFirst', { engine: title })
-                : t('db.cleanupExpiredTempUsersTitle')
-            }
-            onClick={() => {
-              void api
-                .requestRaw('/api/v1/db/temp-users/expire', {
-                  method: 'POST',
-                  body: JSON.stringify({ dropSystem: true }) })
-                .then((r) => {
-                  setMsg(
-                    ((r as { notes?: string[] }).notes ?? []).join('；') || t('db.expiredTempUsersProcessed'),
-                  );
-                  return refreshExtras();
-                })
-                .catch((e: Error) => setError(e.message));
-            }}
-          >
-            {t('db.cleanupExpiredTempUsers')}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
             loading={busy}
             onClick={() => {
               const tool = 'adminer' as const;
@@ -482,8 +393,8 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
         </ActionBar>
       }
     >
-      {loadError ? <Alert variant="error">{loadError}</Alert> : null}
-      {error ? <Alert variant="error">{error}</Alert> : null}
+      <DatabaseWorkspaceBar engine={engine} />
+      {loadError || error ? <Alert variant="error">{loadError ?? error}</Alert> : null}
       {!probing && !installed ? (
         <SoftwareInstallBanner
           feature={engine === 'mariadb' ? 'mariadb' : 'mysql'}
@@ -552,23 +463,21 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
             </Alert>
           ) : null}
           <div className="lifecycle-toolbar u-mt-3">
-            {!installed ? (
+            {!installed && svc?.blockedByExclusive ? (
               <p className="muted u-text-sm u-mb-0">
-                {svc?.blockedByExclusive === 'mariadb-server' ? (
+                {svc.blockedByExclusive === 'mariadb-server' ? (
                   <>
                     {t('db.exclusiveMariaHint')}{' '}
                     <Link to="/databases/mariadb">{t('db.openMaria')}</Link>
                   </>
-                ) : svc?.blockedByExclusive === 'mysql-server' ? (
+                ) : (
                   <>
                     {t('db.exclusiveMysqlHint')}{' '}
                     <Link to="/databases/mysql">{t('db.openMysql')}</Link>
                   </>
-                ) : (
-                  t('db.installBannerHint', { engine: title })
                 )}
               </p>
-            ) : running ? (
+            ) : installed && running ? (
               <Link to={servicePath} className={buttonClassName({ variant: 'secondary', size: 'md' })}>
                 {t('db.openServiceConsole')}
               </Link>
@@ -973,6 +882,35 @@ export function SqlEnginePage({ engine }: { engine: DbEngineKind }) {
                   }}
                 >
                   {t('db.createReadonlyUser')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="md"
+                  loading={busy}
+                  disabled={!installed}
+                  title={
+                    !installed
+                      ? t('db.installFirst', { engine: title })
+                      : t('db.cleanupExpiredTempUsersTitle')
+                  }
+                  onClick={() => {
+                    setResultTab('temp');
+                    void api
+                      .requestRaw('/api/v1/db/temp-users/expire', {
+                        method: 'POST',
+                        body: JSON.stringify({ dropSystem: true }),
+                      })
+                      .then((r) => {
+                        setMsg(
+                          ((r as { notes?: string[] }).notes ?? []).join(' · ') ||
+                            t('db.expiredTempUsersProcessed'),
+                        );
+                        return refreshExtras();
+                      })
+                      .catch((e: Error) => setError(e.message));
+                  }}
+                >
+                  {t('db.cleanupExpiredTempUsers')}
                 </Button>
                 <Button
                   variant="secondary"

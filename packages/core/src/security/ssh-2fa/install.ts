@@ -222,20 +222,115 @@ export async function applySshdStrictSnippet(input: {
       notes: [...notes, tl('notes.auto.n0003')],
       written: [managed] };
   }
-  const systemPath = `/etc/ssh/sshd_config.d/${SSHD_STRICT_SNIPPET_NAME}`;
-  const r = await input.host.runCommand(
+
+  // OPS-18: Preflight check — verify pam_google_authenticator.so exists AND /etc/pam.d/sshd
+  // actively references pam_google_authenticator.so BEFORE writing 98-ysk-ssh-2fa-strict.conf
+  // so the admin cannot lock themselves out of SSH.
+  const pamModCheck = await input.host.runCommand(
     [
       'bash',
       '-c',
-      `cp ${JSON.stringify(managed)} ${JSON.stringify(systemPath)} && chmod 644 ${JSON.stringify(systemPath)} && (sshd -t 2>&1) && (systemctl reload sshd 2>/dev/null || systemctl reload ssh 2>/dev/null)`,
+      'ls /lib/*/security/pam_google_authenticator.so /usr/lib/*/security/pam_google_authenticator.so /lib/security/pam_google_authenticator.so /usr/lib/security/pam_google_authenticator.so /lib64/security/pam_google_authenticator.so /usr/lib64/security/pam_google_authenticator.so 2>/dev/null | head -1 || true',
+    ],
+    { timeoutMs: 8_000 },
+  );
+  const hasPamModule = (pamModCheck.stdout || '').includes('pam_google_authenticator.so');
+  if (!hasPamModule) {
+    return {
+      ok: false,
+      dryRun: false,
+      applied: false,
+      blocked: true,
+      snippet: plan.snippet,
+      notes: [
+        ...notes,
+        'Refusing to apply strict SSH 2FA: pam_google_authenticator.so was not found on the system. Install libpam-google-authenticator first to prevent SSH lockout.',
+      ],
+      written: [managed],
+    };
+  }
+
+  const pamSshdCheck = await input.host.runCommand(
+    [
+      'bash',
+      '-c',
+      'grep -E "^[[:space:]]*[^#[:space:]].*pam_google_authenticator\\.so" /etc/pam.d/sshd 2>/dev/null | head -1 || true',
+    ],
+    { timeoutMs: 5_000 },
+  );
+  const hasPamSshdEntry = (pamSshdCheck.stdout || '').includes('pam_google_authenticator.so');
+  if (!hasPamSshdEntry) {
+    return {
+      ok: false,
+      dryRun: false,
+      applied: false,
+      blocked: true,
+      snippet: plan.snippet,
+      notes: [
+        ...notes,
+        'Refusing to apply strict SSH 2FA: /etc/pam.d/sshd does not reference pam_google_authenticator.so. Add "auth required pam_google_authenticator.so nullok" to /etc/pam.d/sshd first to prevent SSH lockout.',
+      ],
+      written: [managed],
+    };
+  }
+
+  const systemPath = `/etc/ssh/sshd_config.d/${SSHD_STRICT_SNIPPET_NAME}`;
+  const cpRes = await input.host.runCommand(
+    [
+      'bash',
+      '-c',
+      `mkdir -p /etc/ssh/sshd_config.d && cp ${JSON.stringify(managed)} ${JSON.stringify(systemPath)} && chmod 644 ${JSON.stringify(systemPath)}`,
+    ],
+    { timeoutMs: 10_000 },
+  );
+  if (cpRes.exitCode !== 0) {
+    notes.push(tl('notes.auto.t0508', { v0: ((cpRes.stderr || cpRes.stdout).slice(0, 200)) }));
+    return {
+      ok: false,
+      dryRun: false,
+      applied: false,
+      blocked: false,
+      snippet: plan.snippet,
+      notes,
+      written: [managed],
+    };
+  }
+
+  // Validate sshd configuration with `sshd -t` BEFORE reloading sshd
+  const validateRes = await input.host.runCommand(['sshd', '-t'], { timeoutMs: 10_000 });
+  if (validateRes.exitCode !== 0) {
+    await input.host
+      .runCommand(['rm', '-f', systemPath], { timeoutMs: 5_000 })
+      .catch(() => undefined);
+    notes.push(
+      tl('notes.auto.t0508', {
+        v0: `sshd -t failed (rolled back ${systemPath}): ${(validateRes.stderr || validateRes.stdout).slice(0, 200)}`,
+      }),
+    );
+    return {
+      ok: false,
+      dryRun: false,
+      applied: false,
+      blocked: false,
+      snippet: plan.snippet,
+      notes,
+      written: [managed],
+    };
+  }
+
+  const reloadRes = await input.host.runCommand(
+    [
+      'bash',
+      '-c',
+      'systemctl reload sshd 2>/dev/null || systemctl reload ssh 2>/dev/null',
     ],
     { timeoutMs: 15_000 },
   );
-  const ok = r.exitCode === 0;
+  const ok = reloadRes.exitCode === 0;
   notes.push(
     ok
       ? tl('notes.auto.t0507', { v0: (systemPath) })
-      : tl('notes.auto.t0508', { v0: ((r.stderr || r.stdout).slice(0, 200)) }),
+      : tl('notes.auto.t0508', { v0: ((reloadRes.stderr || reloadRes.stdout).slice(0, 200)) }),
   );
   return {
     ok,
@@ -244,7 +339,7 @@ export async function applySshdStrictSnippet(input: {
     blocked: false,
     snippet: plan.snippet,
     notes,
-    written: [managed, systemPath] };
+    written: ok ? [managed, systemPath] : [managed] };
 }
 
 export type InstallSsh2faResult = {

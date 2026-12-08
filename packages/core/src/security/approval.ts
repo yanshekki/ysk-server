@@ -85,7 +85,7 @@ export class ApprovalQueue {
     return { ...record };
   }
 
-  assertApproved(id: string | undefined, action: string): void {
+  assertApproved(id: string | undefined, action: string, expectedArgs?: unknown): ApprovalRecord {
     if (!id) {
       throw new YskError(
         ErrorCodes.APPROVAL_REQUIRED,
@@ -107,15 +107,40 @@ export class ApprovalQueue {
         httpStatus: 403,
         details: { id, action } });
     }
-    if (record.status !== 'approved' && record.status !== 'executed') {
+    if (record.status !== 'approved') {
       throw new YskError(ErrorCodes.APPROVAL_REQUIRED, tl('notes.auto.t0014', { v0: (record.status) }), {
-        httpStatus: 403 });
+        httpStatus: 403,
+        details: { id, action, status: record.status, replay: record.status === 'executed' },
+      });
     }
     if (record.action !== action) {
       throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n0671'), {
         httpStatus: 400,
         details: { expected: action, got: record.action } });
     }
+    if (expectedArgs !== undefined) {
+      const recordedArgs = extractRecordedArgs(record.payload, expectedArgs);
+      if (recordedArgs !== undefined && stableSerialize(recordedArgs) !== stableSerialize(expectedArgs)) {
+        throw new YskError(
+          ErrorCodes.VALIDATION,
+          'Approval payload arguments do not match requested execution arguments',
+          {
+            httpStatus: 400,
+            details: { id, action, reason: 'approval_args_mismatch' },
+          },
+        );
+      }
+    }
+    return record;
+  }
+
+  /**
+   * Atomically verify an approved record (including payload args match) and transition
+   * `'approved' -> 'executed'` so it can never be replayed concurrently or sequentially.
+   */
+  consumeApproved(id: string | undefined, action: string, expectedArgs?: unknown): ApprovalRecord {
+    this.assertApproved(id, action, expectedArgs);
+    return this.markExecuted(id!);
   }
 
   private decide(id: string, status: 'approved' | 'rejected', decidedBy: string): ApprovalRecord {
@@ -177,4 +202,37 @@ function fromRow(r: ApprovalRow): ApprovalRecord {
     createdAt: r.created_at,
     decidedAt: r.decided_at,
     decidedBy: r.decided_by };
+}
+
+function extractRecordedArgs(payload: unknown, expectedArgs: unknown): unknown {
+  if (payload == null) return undefined;
+  if (typeof payload !== 'object' || Array.isArray(payload)) {
+    return payload;
+  }
+  const obj = payload as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (keys.length === 0) return undefined;
+  if (
+    'args' in obj &&
+    (expectedArgs == null ||
+      typeof expectedArgs !== 'object' ||
+      !('args' in (expectedArgs as Record<string, unknown>)))
+  ) {
+    return obj.args;
+  }
+  return obj;
+}
+
+function stableSerialize(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableSerialize(item)).join(',')}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const sortedKeys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return `{${sortedKeys.map((k) => `${JSON.stringify(k)}:${stableSerialize(obj[k])}`).join(',')}}`;
 }

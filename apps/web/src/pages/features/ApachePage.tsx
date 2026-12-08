@@ -12,6 +12,7 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  Drawer,
   EmptyState,
   Field,
   FeaturePageLayout,
@@ -367,7 +368,7 @@ export function ApachePage() {
         stackContent={
           <>
             <SoftwareInstallBanner feature="apache" title={t('apache.notInstalled')} showReadyActions={false} />
-            <SoftwareVersionBar softwareId="apache2" />
+            <SoftwareVersionBar softwareId="apache2" hideWhenNotInstalled />
           </>
         }
       >
@@ -852,24 +853,32 @@ export function ApachePage() {
           busy={busy}
         />
 
-        <Modal
+        <Drawer
           open={Boolean(preview)}
           onClose={() => setPreview(null)}
           title={preview?.title ?? t('apache.previewConf')}
           description={preview?.path ?? undefined}
-          size="xl"
+          size="lg"
           footer={
-            <Button variant="secondary" size="md" onClick={() => setPreview(null)}>
-              {t('common.close')}
-            </Button>
+            <>
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => {
+                  const text = preview?.content ?? '';
+                  if (text && navigator.clipboard) void navigator.clipboard.writeText(text);
+                }}
+              >
+                {t('common.copy')}
+              </Button>
+              <Button variant="secondary" size="md" onClick={() => setPreview(null)}>
+                {t('common.close')}
+              </Button>
+            </>
           }
         >
-          <pre
-            className="u-code-block u-scroll-60vh u-text-xs"
-          >
-            {preview?.content ?? ''}
-          </pre>
-        </Modal>
+          <pre className="conf-drawer-pre">{preview?.content ?? ''}</pre>
+        </Drawer>
       </WithPageGuide>
     </FeaturePageLayout>
   );

@@ -2,6 +2,8 @@
 .badge {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: var(--space-chip-y) var(--space-chip-x);
   border-radius: var(--radius-full);
   font-size: 0.78rem;
@@ -32,6 +34,31 @@
 
 /* —— Badge neutral —— */
 .badge--neutral {
+  background: var(--bg-subtle);
+  color: var(--text-sub);
+}
+
+:root[data-theme='dark'] .badge {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+}
+
+:root[data-theme='dark'] .badge--ok {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+:root[data-theme='dark'] .badge--warn {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+:root[data-theme='dark'] .badge--danger {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+:root[data-theme='dark'] .badge--neutral {
   background: var(--bg-subtle);
   color: var(--text-sub);
 }

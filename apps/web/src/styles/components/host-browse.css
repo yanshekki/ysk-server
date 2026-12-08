@@ -18,20 +18,22 @@
   min-height: 28rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
-  background: var(--surface-1, var(--bg-elevated, #12151c));
+  background: var(--bg-white);
+  color: var(--text-main);
   overflow: hidden;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-md);
 }
 
 .hb-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-1) var(--space-2);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border-color);
-  background: var(--surface-2, rgba(255, 255, 255, 0.03));
-  min-height: 2.5rem;
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  min-height: 2.75rem;
 }
 
 .hb-compact {
@@ -44,24 +46,22 @@
   font-size: var(--text-xs);
   padding: 0.15rem 0.35rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color, rgba(255, 255, 255, 0.18));
-  /* Explicit fg/bg — color:inherit was black-on-black on dark chrome */
-  background: var(--input-bg, var(--surface-2, #1c2230));
-  color: var(--text-primary, #e8eaed);
-  max-width: 6.5rem;
-  height: 1.75rem;
-  color-scheme: dark;
+  border: 1px solid var(--border-color);
+  background: var(--surface-elevated);
+  color: var(--text-main);
+  max-width: 7rem;
+  height: 1.85rem;
 }
 
 .hb-compact__select:hover,
 .hb-compact__select:focus {
-  border-color: var(--accent, #3b82f6);
+  border-color: var(--brand-blue);
   outline: none;
 }
 
 .hb-compact__select option {
-  background: var(--surface-1, #1c2230);
-  color: var(--text-primary, #e8eaed);
+  background: var(--surface-elevated);
+  color: var(--text-main);
 }
 
 .hb-toolbar__mode {
@@ -70,7 +70,7 @@
 
 .hb-toolbar__nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: var(--space-1);
   align-items: center;
 }
@@ -279,18 +279,27 @@ button.linkish {
 
 .hb-tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.2rem 0.5rem;
+  padding: 0.25rem 0.5rem;
   border-bottom: 1px solid var(--border-color);
-  background: var(--surface-1, #0c0f14);
-  min-height: 1.75rem;
+  background: var(--surface-sunken);
+  color: var(--text-main);
+  min-height: 1.9rem;
+}
+
+.hb-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .hb-tabs__chip {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 0.25rem;
   max-width: 10rem;
   font-size: var(--text-xs);
@@ -314,6 +323,38 @@ button.linkish {
   white-space: nowrap;
 }
 
+@media (max-width: 768px) {
+  .hb-chrome {
+    min-height: 20rem;
+  }
+
+  .hb-frame-wrap {
+    min-height: 18rem;
+    height: min(60dvh, 32rem);
+  }
+
+  .hb-toolbar__url {
+    flex: 1 1 100%;
+    min-width: 0;
+    order: -1;
+  }
+
+  .hb-toolbar__nav {
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hb-toolbar__nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hb-toolbar__nav > * {
+    flex-shrink: 0;
+  }
+}
+
 .hb-tabs__x {
   opacity: 0.7;
   padding: 0 0.15rem;
@@ -332,8 +373,8 @@ button.linkish {
   border-bottom: 1px solid var(--border-color);
   max-height: 12rem;
   overflow: auto;
-  background: var(--bg-elevated, #f4f5f7);
-  color: var(--fg, #1a1d23);
+  background: var(--surface-elevated);
+  color: var(--text-main);
 }
 
 .hb-drawer__head {
@@ -364,7 +405,7 @@ button.linkish {
 }
 
 .hb-drawer__item:hover {
-  background: rgba(15, 18, 24, 0.06);
+  background: var(--bg-subtle);
 }
 
 .hb-drawer__empty {

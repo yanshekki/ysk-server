@@ -10,13 +10,17 @@ import type {
   ToolCallRequest,
   ToolCallResult } from 'ysk-server-shared';
 import { ErrorCodes, YskError, tl} from 'ysk-server-shared';
-import { resolve as pathResolve } from 'node:path';
+import { basename as pathBasename, resolve as pathResolve } from 'node:path';
 import type { Allowlist } from './allowlist.js';
 import type { ApprovalQueue } from './approval.js';
 import { checkRbac } from './rbac.js';
 import { toolImpliedLevel } from './operation-level.js';
 import type { ProtectionState } from '../services/protection.js';
-import { pathUnderRoot, type HostExecutor } from '../host/executor.js';
+import {
+  pathUnderRoot,
+  resolveRealPathWithAncestors,
+  type HostExecutor,
+} from '../host/executor.js';
 import type { AuditRepository } from '../repositories/audit-repo.js';
 
 const EMERGENCY_TOOLS = new Set([
@@ -121,18 +125,11 @@ export async function executeToolCall(
         dryRun: false,
         result: { status: 'pending_approval', approvalId: pending.id } };
     }
-    opts.approvals.assertApproved(approvalId, req.tool);
+    opts.approvals.consumeApproved(approvalId, req.tool, req.args ?? {});
   }
 
   try {
     const resultPayload = await dispatchTool(req.tool, req.args ?? {}, opts);
-    if (approvalId) {
-      try {
-        opts.approvals.markExecuted(approvalId);
-      } catch {
-        /* ignore */
-      }
-    }
     opts.audit?.append({
       actor: opts.actor,
       action: 'tool.execute',
@@ -172,8 +169,27 @@ export function toolFsRoots(opts: Pick<ToolExecutorOptions, 'dataDir' | 'fsRoots
   return roots;
 }
 
+const PROTECTED_CONTROL_PLANE_SEGMENTS = new Set([
+  'ysk.json',
+  'ysk.sqlite',
+  'ysk.sqlite-wal',
+  'ysk.sqlite-shm',
+  '.master.key',
+  'secrets',
+  'config.json',
+  'bootstrap-credentials.txt',
+]);
+
+function touchesProtectedControlPlanePath(p: string): boolean {
+  const base = pathBasename(p).toLowerCase();
+  if (PROTECTED_CONTROL_PLANE_SEGMENTS.has(base)) return true;
+  const segments = p.split(/[\\/]+/).filter(Boolean);
+  return segments.some((seg) => PROTECTED_CONTROL_PLANE_SEGMENTS.has(seg.toLowerCase()));
+}
+
 /**
- * Ensure tool path is inside at least one allowed root (boundary-safe).
+ * Ensure tool path is inside at least one allowed root (boundary-safe)
+ * and never touches control-plane secrets/database/config files.
  * Returns resolved absolute path.
  */
 export function assertToolFsPath(
@@ -189,6 +205,22 @@ export function assertToolFsPath(
       details: { path: rawPath },
     });
   }
+  const abs = pathResolve(rawPath);
+  const real = resolveRealPathWithAncestors(abs);
+  if (
+    touchesProtectedControlPlanePath(rawPath) ||
+    touchesProtectedControlPlanePath(abs) ||
+    (real != null && touchesProtectedControlPlanePath(real))
+  ) {
+    throw new YskError(
+      ErrorCodes.SANDBOX_VIOLATION,
+      tl('notes.files.pathOutsideSandbox', { target: rawPath }),
+      {
+        httpStatus: 403,
+        details: { path: rawPath, reason: 'protected_control_plane_path' },
+      },
+    );
+  }
   if (!roots.length) {
     throw new YskError(
       ErrorCodes.SANDBOX_VIOLATION,
@@ -199,7 +231,6 @@ export function assertToolFsPath(
       },
     );
   }
-  const abs = pathResolve(rawPath);
   for (const root of roots) {
     if (pathUnderRoot(root, abs)) return abs;
   }

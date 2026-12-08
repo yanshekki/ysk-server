@@ -17,6 +17,11 @@ import {
   shellEnsureAptPackage,
   shellBinExists,
 } from './software-probe/index.js';
+import { shellQuote } from './project-user-run.js';
+
+function stripCtl(s: unknown): string {
+  return String(s ?? '').replace(/[\r\n\0]/g, '');
+}
 
 /**
  * crypt(3)-compatible hash for pam_userdb (crypt=crypt).
@@ -426,17 +431,16 @@ export function buildVsftpdConf(input: {
     s.allowWriteableChroot ? 'allow_writeable_chroot=YES' : 'allow_writeable_chroot=NO',
     'pam_service_name=ysk-vsftpd',
     'userlist_enable=NO',
-    'tcp_wrappers=YES',
     'guest_enable=YES',
-    `guest_username=${s.guestUsername}`,
+    `guest_username=${stripCtl(s.guestUsername)}`,
     'virtual_use_local_privs=YES',
     'user_sub_token=$USER',
-    `local_root=${paths.homes}/$USER`,
-    `user_config_dir=${paths.userConfDir}`,
+    `local_root=${stripCtl(paths.homes)}/$USER`,
+    `user_config_dir=${stripCtl(paths.userConfDir)}`,
     `pasv_min_port=${s.pasvMin}`,
     `pasv_max_port=${s.pasvMax}`,
-    s.pasvAddress ? `pasv_address=${s.pasvAddress}` : '# pasv_address=',
-    `ftpd_banner=${s.banner.replace(/[\r\n]/g, ' ')}`,
+    s.pasvAddress ? `pasv_address=${stripCtl(s.pasvAddress)}` : '# pasv_address=',
+    `ftpd_banner=${String(s.banner ?? '').replace(/[\r\n\0]+/g, ' ')}`,
     sslOn ? 'ssl_enable=YES' : 'ssl_enable=NO',
     s.forceSsl && sslOn ? 'force_local_data_ssl=YES' : 'force_local_data_ssl=NO',
     s.forceSsl && sslOn ? 'force_local_logins_ssl=YES' : 'force_local_logins_ssl=NO',
@@ -447,7 +451,7 @@ export function buildVsftpdConf(input: {
     'ssl_ciphers=HIGH',
   ];
   if (sslOn && cert && key) {
-    lines.push(`rsa_cert_file=${cert}`, `rsa_private_key_file=${key}`);
+    lines.push(`rsa_cert_file=${stripCtl(cert)}`, `rsa_private_key_file=${stripCtl(key)}`);
   } else if (s.sslEnable && !resolved.ok) {
     lines.push('# ssl_enable skipped — no certificate for sslDomain');
   }
@@ -598,8 +602,8 @@ export function writeManagedFtpAccounts(input: {
     const uc = join(paths.userConfDir, username);
     // Per-user guest_username overrides global guest — files owned by project user
     const confLines = [
-      `local_root=${home}`,
-      `guest_username=${linuxUser}`,
+      `local_root=${stripCtl(home)}`,
+      `guest_username=${stripCtl(linuxUser)}`,
       'write_enable=YES',
       'local_umask=022',
       '',
@@ -833,7 +837,7 @@ export async function applyFtpsService(input: {
       [
         'bash',
         '-c',
-        `if ${shellBinExists('db_load')}; then db_load -T -t hash -f ${JSON.stringify(paths.userDbTxt)} ${JSON.stringify(paths.userDb)}; else echo 'db_load missing' >&2; exit 127; fi`,
+        `if ${shellBinExists('db_load')}; then db_load -T -t hash -f ${shellQuote(paths.userDbTxt)} ${shellQuote(paths.userDb)}; else echo 'db_load missing' >&2; exit 127; fi`,
       ],
       { timeoutMs: 30_000 },
     );
@@ -1061,7 +1065,7 @@ export async function applyFtpAccountReal(input: {
     [
       'bash',
       '-c',
-      `if ${shellBinExists('db_load')}; then db_load -T -t hash -f ${JSON.stringify(paths.userDbTxt)} ${JSON.stringify(paths.userDb)}; fi`,
+      `if ${shellBinExists('db_load')}; then db_load -T -t hash -f ${shellQuote(paths.userDbTxt)} ${shellQuote(paths.userDb)}; fi`,
     ],
     { timeoutMs: 30_000 },
   );
@@ -1121,7 +1125,7 @@ export async function chownFtpAccountHomes(
     if (!user) user = fallbackGuest;
     // Verify system user exists
     const idCheck = await host.runCommand(
-      ['bash', '-c', `id ${JSON.stringify(user)} >/dev/null 2>&1; echo $?`],
+      ['bash', '-c', `id ${shellQuote(user)} >/dev/null 2>&1; echo $?`],
       { timeoutMs: 5_000 },
     );
     if (!idCheck.stdout.trim().endsWith('0') && idCheck.stdout.trim() !== '0') {
@@ -1132,7 +1136,7 @@ export async function chownFtpAccountHomes(
       [
         'bash',
         '-c',
-        `chown -R ${JSON.stringify(user)}:${JSON.stringify(user)} ${JSON.stringify(home)} 2>&1; chmod u+rwX,g+rX,o-rwx ${JSON.stringify(home)} 2>/dev/null || true`,
+        `chown -hR ${shellQuote(user)}:${shellQuote(user)} ${shellQuote(home)} 2>&1; chmod u+rwX,g+rX,o-rwx ${shellQuote(home)} 2>/dev/null || true`,
       ],
       { timeoutMs: 60_000 },
     );

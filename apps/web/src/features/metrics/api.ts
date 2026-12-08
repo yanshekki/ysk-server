@@ -3,6 +3,7 @@
  */
 import type {
   DiskMount,
+  MetricsHistoryPointDto,
   MetricsSnapshot,
   CpuTimesPct,
   TopHeader,
@@ -22,6 +23,7 @@ import i18n from '../../shared/lib/i18n';
 
 export type {
   DiskMount,
+  MetricsHistoryPointDto,
   MetricsSnapshot,
   CpuTimesPct,
   TopHeader,
@@ -37,12 +39,71 @@ export type MetricsStreamTick = MetricsStreamTickDto;
 export type ProjectDiskUsageRow = ProjectDiskUsageRowDto;
 export type ProjectsDiskUsageSnapshot = ProjectsDiskUsageSnapshotDto;
 
+export type AlertChannelKind = 'telegram' | 'slack' | 'discord' | 'webhook';
+
+export interface AlertChannelRow {
+  id: string;
+  name: string;
+  kind?: AlertChannelKind;
+  type?: AlertChannelKind;
+  url?: string;
+  webhookUrl?: string;
+  botToken?: string;
+  chatId?: string;
+  enabled?: boolean;
+  createdAt?: string;
+  created_at?: string;
+}
+
 function apiBase(): string {
   return '';
 }
 
 export const metricsApi = {
   snapshot: () => api.requestRaw<MetricsSnapshot>('/api/v1/metrics'),
+  history: () =>
+    api.requestRaw<{ ok?: boolean; items?: MetricsHistoryPointDto[] }>(
+      '/api/v1/metrics/history',
+    ),
+  listAlertChannels: () =>
+    api.requestRaw<{
+      ok?: boolean;
+      items?: AlertChannelRow[];
+      channels?: AlertChannelRow[];
+    }>('/api/v1/metrics/alerts/channels'),
+  createAlertChannel: (body: {
+    name: string;
+    kind: AlertChannelKind;
+    type: AlertChannelKind;
+    url?: string;
+    webhookUrl?: string;
+    botToken?: string;
+    token?: string;
+    chatId?: string;
+    enabled?: boolean;
+  }) =>
+    api.requestRaw<{
+      ok?: boolean;
+      item?: AlertChannelRow;
+      notes?: string[];
+      message?: string;
+    }>('/api/v1/metrics/alerts/channels', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  deleteAlertChannel: (id: string) =>
+    api.requestRaw<{ ok?: boolean; notes?: string[]; message?: string }>(
+      `/api/v1/metrics/alerts/channels/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+  testAlertChannel: (id?: string) =>
+    api.requestRaw<{ ok?: boolean; notes?: string[]; message?: string }>(
+      '/api/v1/metrics/alerts/test',
+      {
+        method: 'POST',
+        body: JSON.stringify(id ? { id, channelId: id } : {}),
+      },
+    ),
   projectsUsage: (opts?: { limit?: number }) => {
     const q = new URLSearchParams();
     if (opts?.limit != null) q.set('limit', String(opts.limit));

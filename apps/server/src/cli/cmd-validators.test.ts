@@ -207,6 +207,23 @@ describe('cmd-validators', () => {
       expect(nearDry).toBe(0);
       expect((printed.at(-1) as { apply_status?: string }).apply_status).toBe('written');
       expect(JSON.stringify(printed.at(-1))).not.toMatch(/secret_key|3D4YudUQk3jWtvzkNY7337sFFnM67Jeo8ZZh8eEVzxQK/);
+
+      // Leading --data-dir before `validators list` + `validators compose` missing returns 1
+      const leadList = await runValidatorsCommand(
+        ctx,
+        ['--data-dir', dataDir, 'validators', 'list'],
+        true,
+        h,
+      );
+      expect(leadList).toBe(0);
+
+      const missingCompose = await runValidatorsCommand(
+        ctx,
+        ['--data-dir', dataDir, 'validators', 'compose', '--id', 'eth-hoodi-9'],
+        true,
+        h,
+      );
+      expect(missingCompose).toBe(1);
     } finally {
       closeAppContext(ctx);
     }

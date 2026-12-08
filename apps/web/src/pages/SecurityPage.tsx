@@ -30,7 +30,8 @@ import {
   Modal,
   PromptDialog,
   JsonViewer,
-  PageTabs } from '../shared/components/ui';
+  PageTabs,
+  SecurityWorkspaceBar } from '../shared/components/ui';
 import { usePageTab } from '../shared/hooks/usePageTab';
 import { formatDateTime } from '../shared/lib/datetime';
 import { bindSet, bindInput, bindCheck, bindVoid } from './bind-handlers';
@@ -267,6 +268,21 @@ export function SecurityPage() {
   } | null>(null);
   const [totpLoad, setTotpLoad] = useState<'loading' | 'ok' | 'error'>('loading');
   const [passkeyCount, setPasskeyCount] = useState<number | null>(null);
+  const [passkeys, setPasskeys] = useState<
+    Array<{
+      id: string;
+      name?: string;
+      createdAt?: string;
+      created_at?: string;
+      lastUsedAt?: string | null;
+      deviceType?: string;
+      transports?: string[];
+    }>
+  >([]);
+  const [deletePasskeyTarget, setDeletePasskeyTarget] = useState<{
+    id: string;
+    name?: string;
+  } | null>(null);
   const [passkeyErr, setPasskeyErrRaw] = useState<string | null>(null);
   const setPasskeyErr = useCallback((text: string | null) => {
     if (text) toast.error(text);
@@ -347,8 +363,20 @@ export function SecurityPage() {
   }, [t]);
 
   const refreshPasskeys = useCallback(async () => {
-    const r = await api.requestRaw<{ items?: unknown[] }>('/api/v1/auth/webauthn/credentials');
-    setPasskeyCount((r.items ?? []).length);
+    const r = await api.requestRaw<{
+      items?: Array<{
+        id: string;
+        name?: string;
+        createdAt?: string;
+        created_at?: string;
+        lastUsedAt?: string | null;
+        deviceType?: string;
+        transports?: string[];
+      }>;
+    }>('/api/v1/auth/webauthn/credentials');
+    const items = r.items ?? [];
+    setPasskeys(items);
+    setPasskeyCount(items.length);
   }, []);
 
   const refreshKeys = useCallback(async () => {
@@ -466,6 +494,7 @@ export function SecurityPage() {
             tone: approvals.length > 0 ? 'danger' : 'ok' },
         ] }}
     >
+      <SecurityWorkspaceBar />
       <PageTabs
         tabs={[
           { id: 'account', label: t('security.tabAccount') },
@@ -858,6 +887,89 @@ export function SecurityPage() {
                     {t('security.verifyWithPasskey')}
                   </Button>
                 </ActionBar>
+
+                {passkeys.length > 0 ? (
+                  <ul className="sess-list">
+                    {passkeys.map((pk, idx) => {
+                      const createdRaw = pk.createdAt ?? pk.created_at;
+                      const createdWhen = createdRaw ? relativeTime(createdRaw, t) : '—';
+                      const usedWhen = pk.lastUsedAt ? relativeTime(pk.lastUsedAt, t) : null;
+                      return (
+                        <li key={pk.id ?? `pk-${idx}`} className="sess-card">
+                          <div className="sess-card__body">
+                            <div className="sess-card__title-row">
+                              <strong className="sess-card__title">
+                                {pk.name || 'Passkey'}
+                              </strong>
+                              {pk.deviceType ? (
+                                <Badge tone="info">{pk.deviceType}</Badge>
+                              ) : null}
+                            </div>
+                            <div className="sess-card__meta">
+                              <span>
+                                {t('security.colCreated')}: {createdWhen}
+                              </span>
+                              {usedWhen ? (
+                                <>
+                                  <span className="sess-card__dot" aria-hidden>
+                                    ·
+                                  </span>
+                                  <span>
+                                    {t('security.sessionLastActive', { when: usedWhen })}
+                                  </span>
+                                </>
+                              ) : null}
+                            </div>
+                          </div>
+                          <div className="sess-card__actions">
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              loading={totpBusy}
+                              title={t('common.delete')}
+                              onClick={() =>
+                                setDeletePasskeyTarget({
+                                  id: pk.id,
+                                  name: pk.name || 'Passkey',
+                                })
+                              }
+                            >
+                              {t('common.delete')}
+                            </Button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+
+                <ConfirmDialog
+                  open={Boolean(deletePasskeyTarget)}
+                  onClose={() => !totpBusy && setDeletePasskeyTarget(null)}
+                  title={`${t('common.delete')} · ${deletePasskeyTarget?.name ?? 'Passkey'}`}
+                  description={deletePasskeyTarget?.name ?? 'Passkey'}
+                  confirmLabel={t('common.delete')}
+                  danger
+                  busy={totpBusy}
+                  onConfirm={() => {
+                    if (!deletePasskeyTarget) return;
+                    const id = deletePasskeyTarget.id;
+                    setDeletePasskeyTarget(null);
+                    setTotpBusy(true);
+                    void api
+                      .requestRaw<{ ok: boolean }>(
+                        `/api/v1/auth/webauthn/credentials/${encodeURIComponent(id)}`,
+                        { method: 'DELETE' },
+                      )
+                      .then((r) => {
+                        if (r.ok) toast.ok(t('common.deletedOk'));
+                        else toast.error(t('common.deleteFailed'));
+                        return refreshPasskeys();
+                      })
+                      .catch((e: Error) => toast.error(e.message))
+                      .finally(() => setTotpBusy(false));
+                  }}
+                />
               </CardSection>
             </Card>
 

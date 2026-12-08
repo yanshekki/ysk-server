@@ -320,7 +320,7 @@ export async function networkSetLink(input: {
     ...base(input.host, input.ifname) };
 }
 
-/** Pick active NM connection (prefer device / default egress). */
+/** Pick active NM connection (strictly match device when specified; never fall back to unrelated NIC). */
 async function resolveNmConnection(
   host: HostExecutor,
   device?: string,
@@ -337,10 +337,13 @@ async function resolveNmConnection(
     if (!name || !dev) continue;
     if (type === 'loopback' || dev === 'lo') continue;
     if (type === 'bridge' && dev.startsWith('docker')) continue;
-    if (prefer && dev === prefer) return { connection: name, device: dev };
+    if (prefer) {
+      if (dev === prefer) return { connection: name, device: dev };
+      continue;
+    }
     if (!picked) picked = { connection: name, device: dev };
   }
-  return picked;
+  return prefer ? null : picked;
 }
 
 function isDefaultDst(dst: string): boolean {
@@ -683,9 +686,12 @@ export async function networkSetDns(input: {
       if (!name || !dev) continue;
       if (type === 'loopback' || dev === 'lo') continue;
       if (type === 'bridge' && dev.startsWith('docker')) continue;
-      if (prefer && dev === prefer) {
-        conn = name;
-        break;
+      if (prefer) {
+        if (dev === prefer) {
+          conn = name;
+          break;
+        }
+        continue;
       }
       if (!conn) conn = name;
     }

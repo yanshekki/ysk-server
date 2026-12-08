@@ -163,3 +163,15 @@
 .term-frame.is-connecting .term-frame__placeholder {
   display: none;
 }
+
+@media (max-width: 768px) {
+  .term-toolbar__field {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .term-frame {
+    min-height: 16rem;
+    height: min(56dvh, 30rem);
+  }
+}

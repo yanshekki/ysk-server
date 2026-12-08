@@ -73,7 +73,8 @@ describe('security residual — approval repo-backed', () => {
       q.assertApproved(r.id, 'fs.write');
       const ex = q.markExecuted(r.id);
       expect(ex.status).toBe('executed');
-      q.assertApproved(r.id, 'fs.write');
+      // SEC-02: executed approvals cannot be replayed
+      expect(() => q.assertApproved(r.id, 'fs.write')).toThrow(YskError);
 
       // wrong action
       expect(() => q.assertApproved(r.id, 'other.tool')).toThrow(YskError);

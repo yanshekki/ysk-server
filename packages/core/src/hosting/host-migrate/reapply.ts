@@ -122,29 +122,27 @@ export async function reapplyOnHost(input: {
   const { resolveBin } = await import('../software-probe/index.js');
   const resolvedCli =
     (await resolveBin(host, 'ysk-server')) || (await resolveBin(host, 'node')) || cliPath;
-  // Prefer running via `ysk-server` binary if it's the npm bin
-  const unit = await installControlPlaneSystemd({
-    dataDir,
-    // unit template uses: node cliPath serve — if cli is bin, use a small wrapper path under dataDir
-    cliPath: resolvedCli.endsWith('.js')
-      ? resolvedCli
-      : join(dataDir, 'systemd', 'ysk-serve-entry.js'),
-    host,
-    enable: true });
-  // If we pointed at a missing entry, write a tiny launcher
-  if (!resolvedCli.endsWith('.js')) {
+  const isDirectScript = resolvedCli.endsWith('.js') || resolvedCli.endsWith('.mjs');
+  const launcherPath = join(dataDir, 'systemd', 'ysk-serve-entry.mjs');
+  // Write ESM launcher BEFORE starting/enabling ysk-server systemd unit!
+  if (!isDirectScript) {
     try {
       const { writeFileSync, mkdirSync } = await import('node:fs');
       mkdirSync(join(dataDir, 'systemd'), { recursive: true });
       writeFileSync(
-        join(dataDir, 'systemd', 'ysk-serve-entry.js'),
-        `#!/usr/bin/env node\nimport { spawn } from 'node:child_process';\nconst bin = ${JSON.stringify(resolvedCli)};\nconst child = spawn(bin, ['serve', '--config', ${JSON.stringify(join(dataDir, 'config.json'))}], { stdio: 'inherit' });\nchild.on('exit', (c) => process.exit(c ?? 1));\n`,
+        launcherPath,
+        `#!/usr/bin/env node\nimport { spawn } from 'node:child_process';\nconst bin = ${JSON.stringify(resolvedCli)};\nconst args = process.argv.length > 2 ? process.argv.slice(2) : ['serve', '--config', ${JSON.stringify(join(dataDir, 'config.json'))}];\nconst child = spawn(bin, args, { stdio: 'inherit' });\nchild.on('exit', (c) => process.exit(c ?? 1));\n`,
         'utf8',
       );
     } catch {
       /* */
     }
   }
+  const unit = await installControlPlaneSystemd({
+    dataDir,
+    cliPath: isDirectScript ? resolvedCli : launcherPath,
+    host,
+    enable: true });
   items.push({
     id: 'control-plane-unit',
     ok: unit.ok,

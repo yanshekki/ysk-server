@@ -21,6 +21,8 @@ const DEFAULTS: Required<RateLimitConfig> = {
   lockMs: 15 * 60_000,
 };
 
+export const MAX_RATE_LIMIT_BUCKETS = 10_000;
+
 type Bucket = {
   fails: number[];
   lockedUntil?: number;
@@ -32,6 +34,50 @@ function keyOf(scope: string, id: string): string {
   return `${scope}:${id.toLowerCase()}`;
 }
 
+function setBoundedBucket(
+  key: string,
+  bucket: Bucket,
+  now: number,
+  maxBuckets = MAX_RATE_LIMIT_BUCKETS,
+): void {
+  if (globalMap.has(key)) {
+    globalMap.delete(key);
+    globalMap.set(key, bucket);
+    return;
+  }
+  if (globalMap.size >= maxBuckets) {
+    // 1. Sweep expired / empty buckets first
+    for (const [k, v] of globalMap) {
+      const lockActive = Boolean(v.lockedUntil && v.lockedUntil > now);
+      const recentFails = v.fails.some((t) => now - t < DEFAULTS.windowMs);
+      if (!lockActive && !recentFails) {
+        globalMap.delete(k);
+      }
+    }
+  }
+  if (globalMap.size >= maxBuckets) {
+    // 2. Evict oldest unlocked buckets first (FIFO/LRU order)
+    for (const [k, v] of globalMap) {
+      if (!v.lockedUntil || v.lockedUntil <= now) {
+        globalMap.delete(k);
+        if (globalMap.size < maxBuckets) break;
+      }
+    }
+  }
+  while (globalMap.size >= maxBuckets) {
+    // 3. Hard cap fallback: evict oldest entry
+    const oldestKey = globalMap.keys().next().value;
+    if (oldestKey === undefined) break;
+    globalMap.delete(oldestKey);
+  }
+  globalMap.set(key, bucket);
+}
+
+/** Test helper: inspect current bucket count */
+export function _rateLimitBucketCountForTests(): number {
+  return globalMap.size;
+}
+
 export function checkRateLimit(
   scope: string,
   id: string,
@@ -40,7 +86,8 @@ export function checkRateLimit(
 ): { ok: true } | { ok: false; retryAfterSec: number; lockedUntil: number } {
   void cfg;
   const k = keyOf(scope, id);
-  const b = globalMap.get(k) ?? { fails: [] };
+  const b = globalMap.get(k);
+  if (!b) return { ok: true };
   if (b.lockedUntil && b.lockedUntil > now) {
     return {
       ok: false,
@@ -51,8 +98,8 @@ export function checkRateLimit(
   if (b.lockedUntil && b.lockedUntil <= now) {
     b.lockedUntil = undefined;
     b.fails = [];
+    globalMap.delete(k);
   }
-  globalMap.set(k, b);
   return { ok: true };
 }
 
@@ -60,7 +107,7 @@ export function checkRateLimit(
 export function consumeRateWindow(
   scope: string,
   id: string,
-  cfg: { max: number; windowMs: number },
+  cfg: { max: number; windowMs: number; maxBuckets?: number },
   now = Date.now(),
 ): { ok: true; remaining: number } | { ok: false; retryAfterSec: number } {
   const max = Math.max(1, cfg.max);
@@ -70,20 +117,21 @@ export function consumeRateWindow(
   b.fails = b.fails.filter((t) => now - t < windowMs);
   if (b.fails.length >= max) {
     const oldest = b.fails[0] ?? now;
+    setBoundedBucket(k, b, now, cfg.maxBuckets);
     return {
       ok: false,
       retryAfterSec: Math.max(1, Math.ceil((oldest + windowMs - now) / 1000)),
     };
   }
   b.fails.push(now);
-  globalMap.set(k, b);
+  setBoundedBucket(k, b, now, cfg.maxBuckets);
   return { ok: true, remaining: max - b.fails.length };
 }
 
 export function recordRateLimitFailure(
   scope: string,
   id: string,
-  cfg: RateLimitConfig = {},
+  cfg: RateLimitConfig & { maxBuckets?: number } = {},
   now = Date.now(),
 ): { locked: boolean; failures: number; retryAfterSec?: number } {
   const c = { ...DEFAULTS, ...cfg };
@@ -94,14 +142,14 @@ export function recordRateLimitFailure(
   if (b.fails.length >= c.maxFailures) {
     b.lockedUntil = now + c.lockMs;
     b.fails = [];
-    globalMap.set(k, b);
+    setBoundedBucket(k, b, now, cfg.maxBuckets);
     return {
       locked: true,
       failures: c.maxFailures,
       retryAfterSec: Math.ceil(c.lockMs / 1000),
     };
   }
-  globalMap.set(k, b);
+  setBoundedBucket(k, b, now, cfg.maxBuckets);
   return { locked: false, failures: b.fails.length };
 }
 
@@ -134,7 +182,7 @@ export function loadRateLimits(dataDir: string): void {
     const now = Date.now();
     for (const [k, v] of Object.entries(obj)) {
       if (v.lockedUntil && v.lockedUntil < now && (!v.fails || v.fails.length === 0)) continue;
-      globalMap.set(k, v);
+      setBoundedBucket(k, v, now);
     }
   } catch {
     /* ignore */

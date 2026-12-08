@@ -77,6 +77,7 @@
   padding: 0.35rem 0.85rem;
   font: inherit;
   font-size: var(--text-sm);
+  white-space: nowrap;
   cursor: pointer;
   color: var(--text-sub);
 }

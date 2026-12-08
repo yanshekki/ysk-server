@@ -33,7 +33,41 @@ export function PageStatusBar({
   note,
   actions,
   className }: PageStatusBarProps) {
-  const list = (chips ?? []).slice(0, 6);
+  const pillNorm = pill?.label ? pill.label.trim().toLowerCase() : '';
+  const seenChips = new Set<string>();
+  const rawChips = chips ?? [];
+  const list = rawChips
+    .filter((c, index) => {
+      const labNorm = c.label.trim().toLowerCase();
+      const valStr =
+        typeof c.value === 'string' || typeof c.value === 'number'
+          ? String(c.value).trim()
+          : null;
+      const valNorm = valStr?.toLowerCase() ?? null;
+      if (pillNorm && pillNorm !== '…') {
+        if (valNorm && valNorm === pillNorm) return false;
+        if (labNorm === pillNorm && (valNorm === '…' || valNorm === '' || valNorm === pillNorm)) {
+          return false;
+        }
+        // Drop leading total-count chip when lead pill already states that exact single count (e.g. "2 位用戶" + "用戶 2")
+        if (
+          index === 0 &&
+          rawChips.length > 1 &&
+          typeof c.value === 'number' &&
+          !pillNorm.includes('/') &&
+          new RegExp(`(^|\\D)${c.value}(\\D|$)`).test(pillNorm)
+        ) {
+          return false;
+        }
+      }
+      if (valNorm !== null) {
+        const pairKey = `${labNorm}::${valNorm}`;
+        if (seenChips.has(pairKey)) return false;
+        seenChips.add(pairKey);
+      }
+      return true;
+    })
+    .slice(0, 8);
   return (
     <div
       className={['page-status', className].filter(Boolean).join(' ')}

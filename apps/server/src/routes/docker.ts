@@ -28,6 +28,7 @@ import {
   listDockerNetworks,
   listDockerVolumes,
   patchDockerDaemon,
+  saveDockerComposeStack,
 } from 'ysk-server-core';
 import { ErrorCodes, isDockerComposeAction, isDockerContainerAction, isDockerEngineAction } from 'ysk-server-shared';
 import type { AppContext } from '../app-context.js';
@@ -179,6 +180,40 @@ export async function handleDockerRoutes(
       sendJson(res, 200, {
         ok: true,
         items: await listDockerComposeProjects({ host: ctx.host, dataDir: ctx.dataDir }),
+      });
+      return true;
+    }
+
+    if (method === 'POST' && url.pathname === `${BASE}/compose/save`) {
+      const body = JSON.parse((await readBody(req)) || '{}') as Record<string, unknown>;
+      await sendMaybeStreamedOps({
+        req,
+        res,
+        url,
+        body,
+        run: async (hooks) => {
+          const result = await saveDockerComposeStack({
+            ...ctxOf(ctx, body),
+            name: String(body.name ?? ''),
+            yaml: String(body.yaml ?? ''),
+            env:
+              typeof body.env === 'string' ||
+              (body.env && typeof body.env === 'object' && !Array.isArray(body.env))
+                ? (body.env as string | Record<string, string>)
+                : undefined,
+            up: body.up === true,
+            onLog: hooks.onLog,
+            signal: hooks.signal,
+          });
+          ctx.audit.append({
+            actor: user.username,
+            action: 'docker.compose.save',
+            resource: String(body.name ?? ''),
+            detail: { up: body.up === true, apply_status: result.apply_status },
+            ok: result.ok,
+          });
+          return result;
+        },
       });
       return true;
     }

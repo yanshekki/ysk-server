@@ -3,9 +3,10 @@ import { tl } from 'ysk-server-shared';
  * SQL dump export/import for MySQL/MariaDB/Postgres — honest fail-closed.
  */
 
-import { mkdirSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
 import type { HostExecutor } from '../host/executor.js';
+import { shellQuote } from './project-user-run.js';
 
 export type SqlDumpEngine = 'mysql' | 'mariadb' | 'postgres';
 
@@ -15,6 +16,34 @@ export interface DumpResult {
   notes: string[];
   requiresExecute: boolean;
   blocked?: boolean;
+}
+
+export function isSqlPathInsideDbDumps(dataDir: string, sqlPath: string): boolean {
+  const raw = String(sqlPath ?? '').trim();
+  if (!raw || raw.includes('\0') || !raw.toLowerCase().endsWith('.sql')) return false;
+  const dumpsRoot = resolve(join(dataDir, 'db-dumps'));
+  const candidate = resolve(raw);
+  const rootPrefix = dumpsRoot.endsWith(sep) ? dumpsRoot : dumpsRoot + sep;
+  if (candidate !== dumpsRoot && !candidate.startsWith(rootPrefix)) return false;
+  if (existsSync(candidate)) {
+    try {
+      const realRoot = existsSync(dumpsRoot) ? realpathSync(dumpsRoot) : dumpsRoot;
+      const realCand = realpathSync(candidate);
+      const realPrefix = realRoot.endsWith(sep) ? realRoot : realRoot + sep;
+      if (realCand !== realRoot && !realCand.startsWith(realPrefix)) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+function hasUnsafePsqlMetaCommands(sqlText: string): boolean {
+  // Block psql shell escape (\!) and COPY ... PROGRAM execution
+  if (/^\s*\\!/m.test(sqlText)) return true;
+  if (/^\s*\\\s*cd\b/im.test(sqlText)) return true;
+  if (/\bCOPY\b[\s\S]{0,200}?\bPROGRAM\b/i.test(sqlText)) return true;
+  return false;
 }
 
 export async function dumpSqlDatabase(input: {
@@ -53,15 +82,30 @@ export async function dumpSqlDatabase(input: {
   if (input.engine === 'postgres') {
     const user = (input.username || 'postgres').replace(/[^a-zA-Z0-9_.-]/g, '');
     const dbEnv: Record<string, string> = {};
-    if (input.password) dbEnv.PGPASSWORD = input.password;
-    const r = await input.host.runCommand(
-      [
+    let cmd: string[];
+    if (input.password) {
+      dbEnv.PGPASSWORD = input.password;
+      const pgHost = process.env.PGHOST?.trim() || '127.0.0.1';
+      cmd = [
         'bash',
         '-c',
-        `pg_dump -U ${JSON.stringify(user)} -d ${JSON.stringify(db)} -f ${JSON.stringify(out)} 2>&1`,
-      ],
-      { timeoutMs: 180_000, env: dbEnv },
-    );
+        `pg_dump -h ${shellQuote(pgHost)} -U ${shellQuote(user)} -d ${shellQuote(db)} > ${shellQuote(out)} 2>&1`,
+      ];
+    } else if (!process.env.PGHOST && input.host.isRoot() && (!input.username || user === 'postgres')) {
+      // Peer auth as postgres while root opens output file in 0750 dataDir
+      cmd = [
+        'bash',
+        '-c',
+        `runuser -u postgres -- pg_dump -d ${shellQuote(db)} > ${shellQuote(out)}`,
+      ];
+    } else {
+      cmd = [
+        'bash',
+        '-c',
+        `pg_dump -U ${shellQuote(user)} -d ${shellQuote(db)} -f ${shellQuote(out)} 2>&1`,
+      ];
+    }
+    const r = await input.host.runCommand(cmd, { timeoutMs: 180_000, env: dbEnv });
     return {
       ok: r.exitCode === 0 && existsSync(out),
       path: r.exitCode === 0 ? out : undefined,
@@ -85,7 +129,7 @@ export async function dumpSqlDatabase(input: {
     [
       'bash',
       '-c',
-      `${JSON.stringify(dumpBin)} -u ${JSON.stringify(user)} ${JSON.stringify(db)} > ${JSON.stringify(out)} 2>&1`,
+      `${shellQuote(dumpBin)} -u ${shellQuote(user)} ${shellQuote(db)} > ${shellQuote(out)} 2>&1`,
     ],
     { timeoutMs: 180_000, env: dbEnv },
   );
@@ -105,7 +149,20 @@ export async function importSqlDatabase(input: {
   sqlPath: string;
   username?: string;
   password?: string;
+  /** Constrain sqlPath strictly inside <dataDir>/db-dumps/ unless allowOutsideDbDumps is set */
+  dataDir?: string;
+  allowOutsideDbDumps?: boolean;
 }): Promise<DumpResult> {
+  if (input.dataDir && !input.allowOutsideDbDumps) {
+    if (!isSqlPathInsideDbDumps(input.dataDir, input.sqlPath)) {
+      return {
+        ok: false,
+        blocked: true,
+        requiresExecute: false,
+        notes: ['Refusing SQL import outside managed <dataDir>/db-dumps/ directory'],
+      };
+    }
+  }
   if (!input.host.executeEnabled()) {
     return {
       ok: false,
@@ -116,19 +173,48 @@ export async function importSqlDatabase(input: {
   if (!existsSync(input.sqlPath)) {
     return { ok: false, notes: [tl('notes.auto.n0848')], requiresExecute: false };
   }
+  const resolvedSqlPath = resolve(input.sqlPath);
   const db = input.dbName.replace(/[^a-zA-Z0-9_]/g, '');
+  if (!db) return { ok: false, notes: [tl('notes.auto.n1119')], requiresExecute: false };
   if (input.engine === 'postgres') {
+    try {
+      const sample = readFileSync(resolvedSqlPath, 'utf8');
+      if (hasUnsafePsqlMetaCommands(sample)) {
+        return {
+          ok: false,
+          blocked: true,
+          requiresExecute: false,
+          notes: ['Refusing PostgreSQL dump containing unsafe meta-command escape (\\! or COPY PROGRAM)'],
+        };
+      }
+    } catch {
+      return { ok: false, notes: [tl('notes.auto.n0848')], requiresExecute: false };
+    }
     const user = (input.username || 'postgres').replace(/[^a-zA-Z0-9_.-]/g, '');
     const dbEnv: Record<string, string> = {};
-    if (input.password) dbEnv.PGPASSWORD = input.password;
-    const r = await input.host.runCommand(
-      [
+    let cmd: string[];
+    if (input.password) {
+      dbEnv.PGPASSWORD = input.password;
+      const pgHost = process.env.PGHOST?.trim() || '127.0.0.1';
+      cmd = [
         'bash',
         '-c',
-        `psql -U ${JSON.stringify(user)} -d ${JSON.stringify(db)} -f ${JSON.stringify(input.sqlPath)} 2>&1`,
-      ],
-      { timeoutMs: 180_000, env: dbEnv },
-    );
+        `psql -v ON_ERROR_STOP=1 --no-psqlrc -h ${shellQuote(pgHost)} -U ${shellQuote(user)} -d ${shellQuote(db)} < ${shellQuote(resolvedSqlPath)} 2>&1`,
+      ];
+    } else if (!process.env.PGHOST && input.host.isRoot() && (!input.username || user === 'postgres')) {
+      cmd = [
+        'bash',
+        '-c',
+        `runuser -u postgres -- psql -v ON_ERROR_STOP=1 --no-psqlrc -d ${shellQuote(db)} < ${shellQuote(resolvedSqlPath)} 2>&1`,
+      ];
+    } else {
+      cmd = [
+        'bash',
+        '-c',
+        `psql -v ON_ERROR_STOP=1 --no-psqlrc -U ${shellQuote(user)} -d ${shellQuote(db)} < ${shellQuote(resolvedSqlPath)} 2>&1`,
+      ];
+    }
+    const r = await input.host.runCommand(cmd, { timeoutMs: 180_000, env: dbEnv });
     return {
       ok: r.exitCode === 0,
       requiresExecute: false,
@@ -142,7 +228,7 @@ export async function importSqlDatabase(input: {
     [
       'bash',
       '-c',
-      `${client} -u ${JSON.stringify(user)} ${JSON.stringify(db)} < ${JSON.stringify(input.sqlPath)} 2>&1`,
+      `${client} -u ${shellQuote(user)} ${shellQuote(db)} < ${shellQuote(resolvedSqlPath)} 2>&1`,
     ],
     { timeoutMs: 180_000, env: dbEnv },
   );

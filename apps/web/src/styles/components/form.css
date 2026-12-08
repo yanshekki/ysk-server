@@ -13,6 +13,14 @@ textarea {
   box-sizing: border-box;
 }
 
+@media (max-width: 768px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']),
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+}
+
 textarea {
   min-height: 6rem;
   resize: vertical;
@@ -493,7 +501,7 @@ textarea:disabled {
 /* Card grids: equal height by default (professional multi-column panels) */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: var(--space-grid);
   align-items: stretch;
 }
@@ -524,8 +532,8 @@ textarea:disabled {
   padding-bottom: var(--space-3);
   background: linear-gradient(
     180deg,
-    rgba(248, 250, 252, 0.95) 0%,
-    rgba(255, 255, 255, 0.5) 100%
+    color-mix(in srgb, var(--surface-elevated) 92%, var(--bg-subtle)) 0%,
+    var(--bg-white) 100%
   );
 }
 

@@ -8,6 +8,7 @@ import {
   clearRateLimit,
   consumeRateWindow,
   _resetRateLimitsForTests,
+  _rateLimitBucketCountForTests,
   persistRateLimits,
   loadRateLimits,
 } from './rate-limit.js';
@@ -80,5 +81,13 @@ describe('rate-limit', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ysk-rl-empty-'));
     expect(() => loadRateLimits(dir)).not.toThrow();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('evicts oldest buckets when bounded capacity is reached (SEC-17)', () => {
+    const now = 9_000_000;
+    for (let i = 0; i < 12; i++) {
+      recordRateLimitFailure('totp', `u-${i}`, { maxFailures: 5, maxBuckets: 5 }, now + i);
+    }
+    expect(_rateLimitBucketCountForTests()).toBeLessThanOrEqual(5);
   });
 });

@@ -70,6 +70,30 @@ describe('UsersAdminService', () => {
       // Package with subscribers cannot be deleted
       expect(() => svc.deletePackage(pkg.id, 'admin')).toThrow();
 
+      // non-admin actor cannot grant admin role (SEC-16)
+      expect(() =>
+        svc.createUser({
+          username: 'sneaky-admin',
+          password: 'password123',
+          roles: ['admin'],
+          actor: 'op1',
+        }),
+      ).toThrow(/admin/i);
+      expect(() => svc.updateUser(u.id, { roles: ['admin'] }, 'op1')).toThrow(/admin/i);
+
+      // suspending a user purges their active sessions (SEC-17)
+      const sessRepo = new SessionRepository(db);
+      sessRepo.insert({
+        token: 'tok-op1-active-session-1234567890',
+        user_id: u.id,
+        created_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      expect(sessRepo.find('tok-op1-active-session-1234567890')).toBeTruthy();
+      svc.updateUser(u.id, { suspended: true }, 'admin');
+      expect(sessRepo.find('tok-op1-active-session-1234567890')).toBeUndefined();
+      svc.updateUser(u.id, { suspended: false }, 'admin');
+
       expect(() => svc.updateUser('admin1', { roles: ['operator'] }, 'op1')).toThrow(
         /最後一個|last|admin|管理員/i,
       );

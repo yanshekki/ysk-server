@@ -117,6 +117,7 @@ while [[ $# -gt 0 ]]; do
     --bundles) BUNDLES_CSV="${2:-}"; PLAN="${PLAN:-custom}"; shift 2 ;;
     --data-dir) DATA_DIR="${2:-}"; shift 2 ;;
     --admin-password) ADMIN_PASSWORD="${2:-}"; shift 2 ;;
+    --admin-password=*) ADMIN_PASSWORD="${1#*=}"; shift ;;
     --admin-user) ADMIN_USER="${2:-admin}"; shift 2 ;;
     --skip-wizard) SKIP_WIZARD=1; NON_INTERACTIVE=1; shift ;;
     --bootstrap-tls) BOOTSTRAP_TLS=1; shift ;;
@@ -853,6 +854,17 @@ WRAP
 # §3.9 embed SPA under dataDir/web when monorepo source is available
 ensure_web_ui() {
   local dir="${1:-$DATA_DIR}"
+  if [[ "$INSTALL_FROM_SOURCE" -ne 1 ]]; then
+    local pkg_dest
+    pkg_dest="$(ysk_npm_global_dest 2>/dev/null || true)"
+    if [[ -f /usr/lib/node_modules/ysk-server/public/web/index.html ]] \
+      || [[ -f /usr/lib/node_modules/ysk-server/web/index.html ]] \
+      || [[ -n "$pkg_dest" && -f "$pkg_dest/public/web/index.html" ]] \
+      || [[ -n "$pkg_dest" && -f "$pkg_dest/web/index.html" ]]; then
+      log "Web UI: packaged web bundle already installed — skipping local pnpm build"
+      return 0
+    fi
+  fi
   local root="${INSTALL_ROOT:-}"
   if [[ -z "$root" || ! -f "$root/apps/web/package.json" ]]; then
     # try cwd
@@ -1157,10 +1169,8 @@ print_next() {
   local login_pass
   if [[ "${KEEP_EXISTING_ADMIN:-0}" -eq 1 ]]; then
     login_pass="(unchanged — existing admin kept)"
-  elif [[ -n "${ADMIN_PASSWORD:-}" ]]; then
-    login_pass="$ADMIN_PASSWORD"
   else
-    login_pass="see ${CREDENTIALS_FILE:-$DATA_DIR/BOOTSTRAP-CREDENTIALS.txt}"
+    login_pass="see ${CREDENTIALS_FILE:-$DATA_DIR/BOOTSTRAP-CREDENTIALS.txt} (mode 0600)"
   fi
   local installed_ver=""
   installed_ver="$(installed_product_version || true)"
@@ -1260,7 +1270,7 @@ upgrade_product_only() {
 }
 
 main() {
-  setup_logging install "${INSTALL_ARGV[*]:-}"
+  setup_logging install "$(redact_install_args "${INSTALL_ARGV[@]+"${INSTALL_ARGV[@]}"}")"
   if [[ "$UPGRADE" -eq 1 && "$UPGRADE_STACK" -eq 0 ]]; then
     upgrade_product_only
     return 0

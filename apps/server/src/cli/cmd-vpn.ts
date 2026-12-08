@@ -23,21 +23,6 @@ export type CliHelpers = {
   }) => number;
 };
 
-function needExecute(
-  h: CliHelpers,
-  args: string[],
-  msg: string,
-): number | null {
-  if (h.wantsHostExecute(args)) return null;
-  h.printJson({
-    ok: false,
-    blocked: true,
-    dryRun: true,
-    notes: [msg],
-  });
-  return 3;
-}
-
 export async function runVpnCommand(
   ctx: AppContext,
   args: string[],
@@ -45,9 +30,34 @@ export async function runVpnCommand(
   h: CliHelpers,
 ): Promise<number> {
   void _json;
+  const needExecute = (
+    helper: CliHelpers,
+    argv: string[],
+    msg: string,
+  ): number | null => {
+    if (helper.wantsHostExecute(argv) && ctx.host.executeEnabled()) return null;
+    helper.printJson({
+      ok: false,
+      blocked: true,
+      dryRun: true,
+      requiresExecute: true,
+      notes: [msg],
+    });
+    return 3;
+  };
   const tokens = cliPositionals(args);
   // tokens[0] === 'vpn'
   const sub = tokens[1] ?? 'status';
+  if (sub === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    const usage =
+      'Usage: ysk-server vpn status|monitor|ensure|stop|presets|peers|clients|firewall [--execute] [--json]';
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'vpn', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
   const vpn = createVpnService(ctx.dataDir, ctx.host);
 
   if (sub === 'status' || sub === 'info') {

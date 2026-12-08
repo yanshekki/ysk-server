@@ -61,6 +61,16 @@ describe('toastStore', () => {
     expect(item?.detail).toContain('note line 1');
   });
 
+  it('deduplicates active identical toasts and strips detail lines matching message', () => {
+    const id1 = toast.error('Blocked by YSK_EXECUTE', {
+      detail: 'Blocked by YSK_EXECUTE\nextra context\nextra context',
+    });
+    const id2 = toast.error('Blocked by YSK_EXECUTE');
+    expect(id2).toBe(id1);
+    expect(toastStore.getToasts()).toHaveLength(1);
+    expect(toastStore.getToasts()[0]?.detail).toBe('extra context');
+  });
+
   it('subscribe notifies on push and dismiss; unsubscribe stops', () => {
     let n = 0;
     const unsub = toastStore.subscribe(() => {

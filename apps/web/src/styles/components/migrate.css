@@ -138,11 +138,11 @@
 }
 
 .mig-steps__item.is-current {
-  color: var(--text, #0f172a);
+  color: var(--text-main);
 }
 
 .mig-steps__item.is-done {
-  color: #15803d;
+  color: var(--ok);
 }
 
 .mig-steps__num {
@@ -154,20 +154,20 @@
   border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 800;
-  background: var(--bg-white, #fff);
-  border: 1px solid var(--border-color, #cbd5e1);
+  background: var(--bg-white);
+  border: 1px solid var(--border-color);
 }
 
 .mig-steps__item.is-current .mig-steps__num {
-  background: var(--primary, #2563eb);
-  border-color: var(--primary, #2563eb);
+  background: var(--brand-blue);
+  border-color: var(--brand-blue);
   color: #fff;
 }
 
 .mig-steps__item.is-done .mig-steps__num {
-  background: #dcfce7;
-  border-color: #86efac;
-  color: #166534;
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: var(--ok);
 }
 
 .mig-checks {
@@ -233,8 +233,8 @@
 .mig-cutover {
   padding: 0.85rem 1rem;
   border-radius: var(--radius-md, 0.5rem);
-  border: 1px solid rgba(37, 99, 235, 0.22);
-  background: rgba(37, 99, 235, 0.05);
+  border: 1px solid color-mix(in srgb, var(--brand-blue) 28%, var(--border-color));
+  background: var(--brand-blue-soft);
 }
 
 .mig-cutover__title {

@@ -5,11 +5,82 @@ import { tl } from 'ysk-server-shared';
  */
 
 import { mkdirSync, writeFileSync, existsSync, readFileSync, chmodSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve as pathResolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { JsonStore } from '../db/store.js';
-import type { HostExecutor } from '../host/executor.js';
+import { pathUnderRoot, type HostExecutor } from '../host/executor.js';
 import { shellQuote } from './project-user-run.js';
+
+const FORBIDDEN_SFTP_USERS = new Set([
+  'root',
+  'daemon',
+  'bin',
+  'sys',
+  'sync',
+  'games',
+  'man',
+  'lp',
+  'mail',
+  'news',
+  'uucp',
+  'proxy',
+  'www-data',
+  'backup',
+  'list',
+  'irc',
+  'gnats',
+  'nobody',
+  'systemd-network',
+  'systemd-resolve',
+  'messagebus',
+  'sshd',
+  'postgres',
+  'mysql',
+  'mariadb',
+  'redis',
+  'nginx',
+  'apache',
+  'postfix',
+  'dovecot',
+  'bind',
+  'named',
+]);
+
+export function isSafeSftpUsername(username: string): boolean {
+  if (!username || /[\r\n\0/\\]/.test(username) || username.includes('..')) return false;
+  const u = username.trim().toLowerCase();
+  if (!u || FORBIDDEN_SFTP_USERS.has(u)) return false;
+  return /^[a-z0-9][a-z0-9_.-]{0,63}$/.test(u);
+}
+
+export function isAllowedSftpLinuxUser(
+  linuxUser: string,
+  projectUsers?: ReadonlySet<string>,
+): boolean {
+  if (!linuxUser || /[\r\n\0/\\]/.test(linuxUser) || linuxUser.includes('..')) return false;
+  const u = linuxUser.trim().toLowerCase();
+  if (!u || FORBIDDEN_SFTP_USERS.has(u)) return false;
+  if (projectUsers?.has(u)) {
+    return /^[a-z_][a-z0-9_.-]{0,63}$/.test(u);
+  }
+  return /^ysks?_[a-z0-9_.-]+$/.test(u);
+}
+
+export function isAllowedSftpHomeDir(homeDir: string, dataDir: string): boolean {
+  if (!homeDir || /[\r\n\0]/.test(homeDir)) return false;
+  const resolved = pathResolve(homeDir);
+  if (resolved === '/' || resolved === '/home') return false;
+  return pathUnderRoot('/home', resolved) || pathUnderRoot(dataDir, resolved);
+}
+
+function keyStorePath(dataDir: string, username: string): { dir: string; auth: string } | null {
+  if (!isSafeSftpUsername(username)) return null;
+  const base = pathResolve(join(dataDir, 'ftps', 'ssh'));
+  const cleanUser = username.trim().toLowerCase();
+  const dir = pathResolve(join(base, cleanUser));
+  if (dir === base || !pathUnderRoot(base, dir)) return null;
+  return { dir, auth: join(dir, 'authorized_keys') };
+}
 
 export type SftpKeyRecord = {
   id: string;
@@ -42,10 +113,16 @@ function rewriteManagedAuthorizedKeys(
   username: string,
   keys: SftpKeyRecord[],
 ): string {
-  const dir = join(dataDir, 'ftps', 'ssh', username);
+  const store = keyStorePath(dataDir, username);
+  if (!store) {
+    throw new Error(`Invalid SFTP username for keystore: ${username}`);
+  }
+  const { dir, auth } = store;
   mkdirSync(dir, { recursive: true });
-  const auth = join(dir, 'authorized_keys');
-  const lines = keys.filter((k) => k.username === username).map((k) => k.publicKey);
+  const cleanUser = username.trim().toLowerCase();
+  const lines = keys
+    .filter((k) => k.username === cleanUser && !/[\r\n\0]/.test(k.publicKey))
+    .map((k) => k.publicKey);
   writeFileSync(auth, lines.join('\n') + (lines.length ? '\n' : ''), 'utf8');
   try {
     chmodSync(auth, 0o600);
@@ -91,11 +168,27 @@ export function addSftpKey(
   },
   host?: HostExecutor,
 ): { ok: boolean; key?: SftpKeyRecord; notes: string[]; written: string[] } {
-  const username = input.username.trim().toLowerCase();
+  if (/[\r\n\0]/.test(input.publicKey)) {
+    return {
+      ok: false,
+      notes: ['Invalid publicKey: newline or null characters are forbidden'],
+      written: [],
+    };
+  }
+  const rawUsername = input.username.trim();
+  if (rawUsername && (/[\r\n\0/\\]/.test(rawUsername) || rawUsername.includes('..'))) {
+    return {
+      ok: false,
+      notes: ['Invalid username: path traversal or control characters are forbidden'],
+      written: [],
+    };
+  }
+  const username = rawUsername.toLowerCase();
   const publicKey = input.publicKey.trim();
   if (
     !username ||
-    !/^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384|ecdsa-sha2-nistp521|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)\s+[A-Za-z0-9+/]+=*/.test(
+    /[\r\n\0]/.test(publicKey) ||
+    !/^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256|ecdsa-sha2-nistp384|ecdsa-sha2-nistp521|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)\s+[A-Za-z0-9+/]+=*(?:\s+[^\r\n\0]+)?$/.test(
       publicKey,
     )
   ) {
@@ -106,6 +199,11 @@ export function addSftpKey(
   let projectId = input.projectId?.trim();
   let linuxUser = input.linuxUser?.trim();
   let homeDir = input.homeDir?.trim();
+  const projectUsers = new Set(
+    (db.snapshot.projects ?? [])
+      .map((x) => (x.linux_user ?? '').trim().toLowerCase())
+      .filter(Boolean),
+  );
   if (projectId && (!linuxUser || !homeDir)) {
     const p = db.snapshot.projects.find((x) => x.id === projectId);
     if (p) {
@@ -113,8 +211,29 @@ export function addSftpKey(
       homeDir = homeDir || p.home_dir;
     }
   }
+  if (linuxUser && !isAllowedSftpLinuxUser(linuxUser, projectUsers)) {
+    return {
+      ok: false,
+      notes: [`Forbidden SFTP target Linux user: ${linuxUser}`],
+      written: [],
+    };
+  }
   // Username defaults to linuxUser for project keys
-  const loginName = linuxUser || username;
+  const loginName = (linuxUser || username).trim().toLowerCase();
+  if (!isSafeSftpUsername(loginName) || !keyStorePath(dataDir, loginName)) {
+    return {
+      ok: false,
+      notes: [`Forbidden or invalid SFTP username: ${loginName}`],
+      written: [],
+    };
+  }
+  if (homeDir && !isAllowedSftpHomeDir(homeDir, dataDir)) {
+    return {
+      ok: false,
+      notes: [`Forbidden SFTP home directory outside /home or dataDir: ${homeDir}`],
+      written: [],
+    };
+  }
 
   const key: SftpKeyRecord = {
     id: randomUUID(),
@@ -172,6 +291,10 @@ export async function chownSftpProjectKeys(
   homeDir: string,
   linuxUser: string,
 ): Promise<string[]> {
+  const cleanUser = linuxUser.trim().toLowerCase();
+  if (!cleanUser || FORBIDDEN_SFTP_USERS.has(cleanUser) || !/^[a-z_][a-z0-9_.-]{0,63}$/.test(cleanUser)) {
+    return [`Refused chown for forbidden Linux user: ${linuxUser}`];
+  }
   if (!host.executeEnabled() || !host.isRoot()) {
     return [tl('notes.auto.n0180')];
   }
@@ -213,7 +336,7 @@ export function removeSftpKey(
 }
 
 export function readSftpAuthorizedKeysFile(dataDir: string, username: string): string {
-  const auth = join(dataDir, 'ftps', 'ssh', username, 'authorized_keys');
-  if (!existsSync(auth)) return '';
-  return readFileSync(auth, 'utf8');
+  const store = keyStorePath(dataDir, username);
+  if (!store || !existsSync(store.auth)) return '';
+  return readFileSync(store.auth, 'utf8');
 }

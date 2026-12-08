@@ -39,6 +39,16 @@ export async function runBtTrackerCommand(
   void _json;
   const tokens = cliPositionals(args);
   const sub = tokens[1] ?? 'status';
+  if (sub === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    const usage =
+      'Usage: ysk-server bt-tracker status|start|stop|settings|torrents|restore|jobs|inspect|add|library|pause|resume|remove|trackers [--execute] [--json]';
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'bt-tracker', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
 
   if (sub === 'status' || sub === 'info') {
     const st = await getBtTrackerStatus({
@@ -87,11 +97,12 @@ export async function runBtTrackerCommand(
   }
 
   if (sub === 'start') {
-    if (!h.wantsHostExecute(args) && process.env.YSK_EXECUTE !== '1') {
+    if (!h.wantsHostExecute(args) || !ctx.host.executeEnabled()) {
       h.printJson({
         ok: false,
         blocked: true,
         dryRun: true,
+        requiresExecute: true,
         notes: [
           'Pass --execute (and YSK_EXECUTE=1) to start tracker in production.',
         ],

@@ -63,14 +63,23 @@ export async function handleSystemDbDumpRoutes(
       username?: string;
       password?: string;
     };
-    const { importSqlDatabase, listSqlDumps } = await import('ysk-server-core');
+    const { importSqlDatabase, isSqlPathInsideDbDumps, listSqlDumps } = await import('ysk-server-core');
     let sqlPath = data.sqlPath ?? '';
     if (!sqlPath && data.name) {
       const found = listSqlDumps(ctx.dataDir, data.engine).find((d) => d.name === data.name);
       sqlPath = found?.path ?? '';
     }
+    if (!sqlPath || !isSqlPathInsideDbDumps(ctx.dataDir, sqlPath)) {
+      sendJson(res, 403, {
+        ok: false,
+        blocked: true,
+        notes: ['sqlPath must reside under managed <dataDir>/db-dumps/ directory'],
+      });
+      return true;
+    }
     const r = await importSqlDatabase({
       host: ctx.host,
+      dataDir: ctx.dataDir,
       engine: data.engine ?? 'mysql',
       dbName: data.dbName ?? '',
       sqlPath,

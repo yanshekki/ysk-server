@@ -26,6 +26,43 @@ describe('sftp-keys', () => {
       expect(del.ok).toBe(true);
       expect(listSftpKeys(db)).toHaveLength(0);
       expect(addSftpKey(db, dir, { username: 'x', publicKey: 'not-ssh' }).ok).toBe(false);
+
+      // SEC-03: reject root/system accounts, multi-line keys, traversal usernames, and outside-home paths
+      for (const sysUser of ['root', 'postgres', 'www-data', 'sshd', 'daemon']) {
+        expect(
+          addSftpKey(db, dir, {
+            username: sysUser,
+            publicKey: 'ssh-ed25519 AAAA test@host',
+          }).ok,
+        ).toBe(false);
+        expect(
+          addSftpKey(db, dir, {
+            username: 'ftp1',
+            linuxUser: sysUser,
+            publicKey: 'ssh-ed25519 AAAA test@host',
+          }).ok,
+        ).toBe(false);
+      }
+      expect(
+        addSftpKey(db, dir, {
+          username: '../escape',
+          publicKey: 'ssh-ed25519 AAAA test@host',
+        }).ok,
+      ).toBe(false);
+      expect(
+        addSftpKey(db, dir, {
+          username: 'ftp1',
+          publicKey: 'ssh-ed25519 AAAA test@host\nssh-ed25519 BBBB injected@host',
+        }).ok,
+      ).toBe(false);
+      expect(
+        addSftpKey(db, dir, {
+          username: 'ysks_proj1',
+          linuxUser: 'ysks_proj1',
+          homeDir: '/var/lib/postgresql',
+          publicKey: 'ssh-ed25519 AAAA test@host',
+        }).ok,
+      ).toBe(false);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

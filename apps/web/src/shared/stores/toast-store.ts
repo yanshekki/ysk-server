@@ -80,12 +80,42 @@ function resume(id: string) {
   scheduleDismiss(id, left);
 }
 
+function sanitizeDetail(message: string, rawDetail?: string): string | undefined {
+  if (!rawDetail) return undefined;
+  const msgNorm = message.trim();
+  const seen = new Set<string>([msgNorm]);
+  const lines: string[] = [];
+  for (const line of rawDetail.split('\n')) {
+    const t = line.trim();
+    if (!t || seen.has(t)) continue;
+    seen.add(t);
+    lines.push(t);
+  }
+  return lines.length > 0 ? lines.join('\n') : undefined;
+}
+
 function push(variant: ToastVariant, message: string, options?: ToastOptions): string {
   const text = String(message ?? '').trim();
   if (!text) return '';
 
   const durationMs = options?.durationMs ?? DEFAULT_DURATION[variant];
-  const detail = options?.detail?.trim() || undefined;
+  const detail = sanitizeDetail(text, options?.detail);
+
+  // Deduplicate active identical toast instead of stacking duplicate cards
+  const existing = toasts.find((t) => t.variant === variant && t.message === text);
+  if (existing) {
+    const updated: ToastItem = {
+      ...existing,
+      detail: detail ?? existing.detail,
+      durationMs,
+      createdAt: Date.now(),
+    };
+    toasts = [updated, ...toasts.filter((t) => t.id !== existing.id)].slice(0, MAX_STACK);
+    scheduleDismiss(updated.id, durationMs);
+    emit();
+    return updated.id;
+  }
+
   const item: ToastItem = {
     id: nextId(),
     message: text,

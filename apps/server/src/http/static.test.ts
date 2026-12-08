@@ -31,6 +31,13 @@ describe('resolveWebRoot', () => {
     const r = resolveWebRoot(join(tmp, 'nope'));
     expect(r === null || typeof r === 'string').toBe(true);
   });
+
+  it('resolves join(dataDir, "web") when index.html exists (OPS-04)', () => {
+    delete process.env.YSK_WEB_ROOT;
+    mkdirSync(join(tmp, 'web'), { recursive: true });
+    writeFileSync(join(tmp, 'web', 'index.html'), '<html>dataDir-web</html>');
+    expect(resolveWebRoot(undefined, tmp)).toBe(join(tmp, 'web'));
+  });
 });
 
 describe('tryServeStatic', () => {

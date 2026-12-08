@@ -9,6 +9,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 /* RTL (ar, ur): document dir is set by applyDocumentLocale in shared/lib/i18n.ts */

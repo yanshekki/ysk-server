@@ -63,8 +63,30 @@ function renderPaths(name: string): ReactNode {
         </>
       );
     case 'mysql':
+      return (
+        <>
+          <ellipse cx="11" cy="5" rx="7" ry="2.6" />
+          <path d="M4 5v12c0 1.44 3.13 2.6 7 2.6 1.5 0 2.9-.18 4-.5M18 5v4.5" />
+          <path d="M14.5 14.5c1.5-2 4.2-2.2 6.5-.5-1.4.6-2.4 1.7-2.8 3.2-1.2-1.2-2.3-1.4-3.7-2.7Z" />
+        </>
+      );
     case 'mariadb':
+      return (
+        <>
+          <ellipse cx="12" cy="5" rx="8" ry="2.8" />
+          <path d="M4 5v13c0 1.55 3.58 2.8 8 2.8s8-1.25 8-2.8V5" />
+          <path d="M8.5 15.8v-4.2l3.5 2.8 3.5-2.8v4.2" />
+        </>
+      );
     case 'postgres':
+      return (
+        <>
+          <ellipse cx="12" cy="5" rx="8" ry="2.8" />
+          <path d="M4 5v6c0 1.55 3.58 2.8 8 2.8s8-1.25 8-2.8V5" />
+          <path d="M4 11v6c0 1.55 3.58 2.8 8 2.8 1.9 0 3.7-.25 5-.65" />
+          <path d="M17.5 13.5v4.2a1.8 1.8 0 0 0 3.4.8" />
+        </>
+      );
     case 'database':
       return (
         <>
@@ -91,6 +113,16 @@ function renderPaths(name: string): ReactNode {
         </>
       );
     case 'dns':
+      return (
+        <>
+          <rect x="3" y="3" width="18" height="6" rx="1.5" />
+          <circle cx="6.5" cy="6" r="0.8" fill="currentColor" />
+          <path d="M10 6h7M12 9v4M6 17v-4h12v4" />
+          <circle cx="6" cy="19" r="2" />
+          <circle cx="12" cy="19" r="2" />
+          <circle cx="18" cy="19" r="2" />
+        </>
+      );
     case 'cdn':
       return (
         <>
@@ -100,32 +132,102 @@ function renderPaths(name: string): ReactNode {
         </>
       );
     case 'ssl':
-    case 'vpn':
       return (
         <>
           <rect x="5" y="11" width="14" height="10" rx="2" />
           <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-          <circle cx="12" cy="16" r="1" />
+          <path d="m10 16 1.5 1.5 3-3" />
+        </>
+      );
+    case 'vpn':
+      return (
+        <>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+          <circle cx="12" cy="10.5" r="2" />
+          <path d="M12 12.5V16m0-1.5h1.8" />
         </>
       );
     case 'nginx':
+      return (
+        <>
+          <rect x="2.5" y="9" width="5" height="6" rx="1.2" />
+          <circle cx="19" cy="6.5" r="2.2" />
+          <circle cx="19" cy="17.5" r="2.2" />
+          <path d="M7.5 12h4l5.3-4.5M11.5 12l5.3 4.5" />
+        </>
+      );
     case 'apache':
       return (
         <>
-          <circle cx="6" cy="12" r="2.5" />
-          <circle cx="18" cy="6" r="2.5" />
-          <circle cx="18" cy="18" r="2.5" />
-          <path d="M8.5 11 15.5 7M8.5 13l7 4" />
+          <path d="M20.2 3.8a3.2 3.2 0 0 0-4.5 0L6 13.5V18h4.5l9.7-9.7a3.2 3.2 0 0 0 0-4.5Z" />
+          <path d="M3 21l6-6M13.5 8.5l2 2" />
         </>
       );
     case 'node':
+      return (
+        <>
+          <polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7 12 2" />
+          <path d="M9 15V9l6 6V9" />
+        </>
+      );
     case 'php':
+      return (
+        <>
+          <ellipse cx="12" cy="12" rx="10" ry="6.5" />
+          <path d="M7.5 14.5V9.5h2a1.5 1.5 0 0 1 0 3h-2M14.5 14.5V9.5h2a1.5 1.5 0 0 1 0 3h-2M12 9.5v5" />
+        </>
+      );
     case 'python':
+      return (
+        <>
+          <path d="M12 3H9a3 3 0 0 0-3 3v3h6v1.5H5A2.5 2.5 0 0 0 2.5 13v2A2.5 2.5 0 0 0 5 17.5h1" />
+          <path d="M12 21h3a3 3 0 0 0 3-3v-3h-6v-1.5h7a2.5 2.5 0 0 0 2.5-2.5V9A2.5 2.5 0 0 0 19 6.5h-1" />
+          <circle cx="9" cy="6" r="0.6" fill="currentColor" />
+          <circle cx="15" cy="18" r="0.6" fill="currentColor" />
+        </>
+      );
     case 'go':
+      return (
+        <>
+          <path d="M2 9h4M1 12h5M3 15h3" />
+          <circle cx="14.5" cy="12" r="6.5" />
+          <path d="M17.5 10.5a3 3 0 1 0 0 3h-2.5" />
+        </>
+      );
     case 'rust':
+      return (
+        <>
+          <circle cx="12" cy="12" r="7" />
+          <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8" />
+          <path d="M10 15V9h2.5a1.8 1.8 0 0 1 0 3.6H10m2.2 0L14.5 15" />
+        </>
+      );
     case 'java':
+      return (
+        <>
+          <path d="M5 10h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5v-4Z" />
+          <path d="M16 11h2a2 2 0 0 1 0 4h-2" />
+          <path d="M8.5 3.5c0 1.4 1.3 1.4 1.3 2.8S8.5 7.5 8.5 8M12.5 3.5c0 1.4 1.3 1.4 1.3 2.8s-1.3 1.2-1.3 1.7" />
+          <path d="M4 21h13" />
+        </>
+      );
     case 'kotlin':
+      return (
+        <>
+          <polygon points="4 4 20 4 12 12 20 20 4 20 4 4" />
+          <path d="M4 12 12 4" />
+        </>
+      );
     case 'bun':
+      return (
+        <>
+          <path d="M4 14.5C4 9.5 7.5 6 12 5c4.5 1 8 4.5 8 9.5 0 2.8-3.2 4.5-8 4.5s-8-1.7-8-4.5Z" />
+          <path d="M10.5 5.3 12 7.5l1.5-2.2" />
+          <circle cx="9.5" cy="13.5" r="0.7" fill="currentColor" />
+          <circle cx="14.5" cy="13.5" r="0.7" fill="currentColor" />
+        </>
+      );
+    case 'runtimes':
       return (
         <>
           <polyline points="16 18 22 12 16 6" />
@@ -254,6 +356,27 @@ function renderPaths(name: string): ReactNode {
       );
     case 'moon':
       return <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />;
+    case 'themeSystem':
+      return (
+        <>
+          <rect x="3" y="4" width="18" height="12" rx="2" />
+          <path d="M8 20h8M12 16v4M9.5 4l5 12" />
+        </>
+      );
+    case 'firewall':
+      return (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M3 9.5h18M3 14.5h18M9 4v5.5M15 9.5v5M9 14.5V20" />
+        </>
+      );
+    case 'fail2ban':
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path d="m5.7 5.7 12.6 12.6" />
+        </>
+      );
     case 'passkey':
       return (
         <>

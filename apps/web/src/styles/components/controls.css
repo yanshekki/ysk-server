@@ -30,10 +30,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+  white-space: nowrap;
   padding: 0.28rem 0.5rem 0.28rem 0.55rem;
   border-radius: var(--radius-full);
-  border: 1px solid color-mix(in srgb, var(--color-primary, #2563eb) 35%, var(--border-color));
-  background: color-mix(in srgb, var(--color-primary, #2563eb) 10%, white);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, var(--border-color));
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--surface-elevated));
   color: var(--text-main);
   font-size: var(--text-xs);
   font-weight: 650;
@@ -42,7 +43,7 @@
 }
 
 .mcs__chip:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--color-primary, #2563eb) 16%, white);
+  background: color-mix(in srgb, var(--color-primary) 18%, var(--surface-elevated));
 }
 
 .mcs__chip:disabled {
@@ -138,7 +139,7 @@
 }
 
 .mcs__opt:hover {
-  background: rgba(255, 255, 255, 0.85);
+  background: var(--surface-elevated);
 }
 
 .mcs__opt.is-disabled {
@@ -151,7 +152,7 @@
 }
 
 .mcs__opt.is-on {
-  background: color-mix(in srgb, var(--color-primary, #2563eb) 8%, white);
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--surface-elevated));
 }
 
 .mcs__opt input {
@@ -328,8 +329,8 @@
 .geo-status-box--err {
   flex-direction: column;
   align-items: stretch;
-  background: color-mix(in srgb, var(--danger, #dc2626) 4%, white);
-  border-color: color-mix(in srgb, var(--danger, #dc2626) 25%, var(--border-color));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface-elevated));
+  border-color: color-mix(in srgb, var(--danger) 28%, var(--border-color));
 }
 
 .geo-status-box .spinner {
@@ -346,7 +347,7 @@
   gap: 0.35rem;
   padding: 0.2rem;
   border-radius: var(--radius-md);
-  background: var(--bg-muted, #f1f5f9);
+  background: var(--surface-sunken);
   border: 1px solid var(--border-light, var(--border-color));
   width: 100%;
   box-sizing: border-box;
@@ -384,11 +385,11 @@
 
 .seg-radios__opt:hover {
   color: var(--text-main);
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--surface-elevated);
 }
 
 .seg-radios__opt--on {
-  background: var(--bg-white);
+  background: var(--surface-elevated);
   color: var(--text-main);
   box-shadow: var(--shadow-sm);
 }
@@ -450,6 +451,7 @@
   font: inherit;
   font-size: var(--text-xs);
   font-weight: 650;
+  white-space: nowrap;
   padding: 0.35rem 0.65rem;
   border-radius: var(--radius-full);
   border: 1px solid var(--border-color);
@@ -464,8 +466,8 @@
 }
 
 .preset-chips__chip.is-on {
-  background: color-mix(in srgb, var(--color-primary, #2563eb) 12%, white);
-  border-color: color-mix(in srgb, var(--color-primary, #2563eb) 45%, var(--border-color));
+  background: color-mix(in srgb, var(--color-primary) 16%, var(--surface-elevated));
+  border-color: color-mix(in srgb, var(--color-primary) 45%, var(--border-color));
   color: var(--text-main);
   font-weight: 750;
 }

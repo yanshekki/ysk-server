@@ -58,6 +58,7 @@ pre.code--spaced {
   color: var(--text-main);
   font-size: var(--text-sm);
   font-weight: 600;
+  white-space: nowrap;
   padding: var(--space-chip-y) var(--space-chip-x);
   border-radius: var(--radius-full);
   cursor: pointer;
@@ -362,6 +363,12 @@ pre.code--spaced {
   align-items: center;
   gap: 0.25rem;
   margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .lc-toolbar__more {
+    margin-left: 0;
+  }
 }
 
 .lc-toggle {

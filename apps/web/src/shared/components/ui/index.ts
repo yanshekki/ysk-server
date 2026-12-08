@@ -143,3 +143,17 @@ export { Drawer } from './Drawer';
 export type { DrawerProps } from './Drawer';
 export { Sparkline, MetricRing } from './Sparkline';
 export type { SparklineProps, MetricRingProps } from './Sparkline';
+export {
+  WorkspaceSwitcher,
+  RuntimeWorkspaceBar,
+  DatabaseWorkspaceBar,
+  FilesWorkspaceBar,
+  SystemWorkspaceBar,
+  DefenseWorkspaceBar,
+  SecurityWorkspaceBar,
+  ObservabilityWorkspaceBar,
+} from './WorkspaceSwitcher';
+export type {
+  WorkspaceSwitcherProps,
+  WorkspaceSwitcherItem,
+} from './WorkspaceSwitcher';

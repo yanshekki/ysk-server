@@ -53,4 +53,53 @@ describe('AiTaskService', () => {
     closeDatabase(db);
     rmSync(dir, { recursive: true, force: true });
   });
+
+  it('does not auto-self-approve high or critical risk steps unless explicitly authorized (SEC-02)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ysk-ai-sec-'));
+    try {
+      const db = openDatabase(join(dir, 'db.json'));
+      const approvals = new ApprovalQueue();
+      const host = new LocalHostExecutor({ allowedWriteRoots: [dir], executeEnabled: true });
+      const audit = new AuditRepository(db);
+      const llm = new LlmGateway(
+        { baseUrl: 'http://127.0.0.1:11434', defaultModel: 'local' },
+        echoTransport,
+      );
+      const svc = new AiTaskService(
+        db,
+        createDefaultAllowlist(),
+        approvals,
+        host,
+        audit,
+        llm,
+        () => evaluateProtection({ networkReachable: true }),
+      );
+
+      const task = await svc.create('show system info', 'admin', false);
+      // Inject a high-risk step into the task plan
+      task.steps.push({
+        id: 'step-high-1',
+        tool: 'service.restart',
+        args: { name: 'nginx' },
+        risk: 'high',
+        requiresApproval: true,
+        status: 'planned',
+        rationale: 'restart nginx',
+      });
+      svc.approve(task.id, 'admin');
+
+      const blockedRun = await svc.execute(task.id, 'admin', ['admin']);
+      expect(blockedRun.status).toBe('failed');
+      const highStep = blockedRun.steps.find((s) => s.id === 'step-high-1')!;
+      expect(highStep.status).toBe('failed');
+      expect(highStep.error).toMatch(/explicit approval/i);
+      // Verify the queued approval remained 'pending' (never auto-self-approved)
+      expect(approvals.list('pending')).toHaveLength(1);
+      expect(approvals.list('approved')).toHaveLength(0);
+
+      closeDatabase(db);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

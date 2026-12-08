@@ -82,7 +82,7 @@ export function TerminalPage() {
       cursorStyle: 'block',
       fontFamily:
         'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
-      fontSize: 14,
+      fontSize: typeof window !== 'undefined' && window.innerWidth < 640 ? 12 : 14,
       lineHeight: 1.2,
       scrollback: 8000,
       convertEol: false,

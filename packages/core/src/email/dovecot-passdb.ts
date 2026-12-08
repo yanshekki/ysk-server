@@ -9,6 +9,10 @@ import { ErrorCodes, YskError, tl } from 'ysk-server-shared';
 import type { YskDatabase } from '../db/database.js';
 import type { HostExecutor } from '../host/executor.js';
 
+function shellQuote(s: string): string {
+  return `'${String(s ?? '').replace(/'/g, `'\\''`)}'`;
+}
+
 /** Shared vmail uid/gid used in passwd-file (create system user on apply). */
 export const YSK_VMAIL_UID = 5000;
 export const YSK_VMAIL_GID = 5000;
@@ -245,16 +249,16 @@ export async function applyDovecotPassdbToSystem(input: {
   const script = [
     'set -euo pipefail',
     `groupadd -g ${YSK_VMAIL_GID} ${YSK_VMAIL_GROUP} 2>/dev/null || true`,
-    `id -u ${YSK_VMAIL_USER} >/dev/null 2>&1 || useradd -u ${YSK_VMAIL_UID} -g ${YSK_VMAIL_GID} -d ${JSON.stringify(join(input.dataDir, 'email'))} -s /usr/sbin/nologin ${YSK_VMAIL_USER}`,
+    `id -u ${YSK_VMAIL_USER} >/dev/null 2>&1 || useradd -u ${YSK_VMAIL_UID} -g ${YSK_VMAIL_GID} -d ${shellQuote(join(input.dataDir, 'email'))} -s /usr/sbin/nologin ${YSK_VMAIL_USER}`,
     `if [ "$(id -u ${YSK_VMAIL_USER} 2>/dev/null || echo x)" != "${YSK_VMAIL_UID}" ]; then echo "WARN: ${YSK_VMAIL_USER} uid mismatch"; fi`,
-    `chown root:dovecot ${JSON.stringify(authConf)} ${JSON.stringify(mailConf)} 2>/dev/null || true`,
-    `chmod 644 ${JSON.stringify(authConf)} ${JSON.stringify(mailConf)}`,
+    `chown root:dovecot ${shellQuote(authConf)} ${shellQuote(mailConf)} 2>/dev/null || true`,
+    `chmod 644 ${shellQuote(authConf)} ${shellQuote(mailConf)}`,
     // passwd files readable by dovecot
-    `find ${JSON.stringify(emailRoot)} \\( -path '*/dovecot/passwd' -o -path '*/dovecot/userdb' \\) 2>/dev/null | while read -r f; do chown root:dovecot "$f" 2>/dev/null || true; chmod 640 "$f"; done`,
+    `find ${shellQuote(emailRoot)} \\( -path '*/dovecot/passwd' -o -path '*/dovecot/userdb' \\) 2>/dev/null | while read -r f; do chown root:dovecot "$f" 2>/dev/null || true; chmod 640 "$f"; done`,
     // maildirs owned by vmail
-    `if [ -d ${JSON.stringify(emailRoot)} ]; then`,
-    `  find ${JSON.stringify(emailRoot)} -type d -name Maildir -print0 | xargs -0 -r chown -R ${YSK_VMAIL_UID}:${YSK_VMAIL_GID}`,
-    `  find ${JSON.stringify(emailRoot)} -type d -path '*/mailboxes/*' -print0 | xargs -0 -r chown ${YSK_VMAIL_UID}:${YSK_VMAIL_GID} 2>/dev/null || true`,
+    `if [ -d ${shellQuote(emailRoot)} ]; then`,
+    `  find ${shellQuote(emailRoot)} -type d -name Maildir -print0 | xargs -0 -r chown -hR ${YSK_VMAIL_UID}:${YSK_VMAIL_GID}`,
+    `  find ${shellQuote(emailRoot)} -type d -path '*/mailboxes/*' -print0 | xargs -0 -r chown -h ${YSK_VMAIL_UID}:${YSK_VMAIL_GID} 2>/dev/null || true`,
     `fi`,
     'doveconf -n >/dev/null',
     'systemctl reload dovecot 2>/dev/null || service dovecot reload 2>/dev/null || doveadm reload 2>/dev/null || true',

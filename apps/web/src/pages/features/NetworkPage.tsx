@@ -14,6 +14,7 @@ import {
   CardHeader,
   CodeBlock,
   CheckboxField,
+  ConfirmDialog,
   DataTable,
   DescriptionList,
   EmptyState,
@@ -190,6 +191,10 @@ export function NetworkPage() {
   const [busy, setBusy] = useState(false);
 
   const [detail, setDetail] = useState<NetInterface | null>(null);
+  const [delAddrTarget, setDelAddrTarget] = useState<{
+    iface: string;
+    cidr: string;
+  } | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addIf, setAddIf] = useState('');
   const [cidr, setCidr] = useState('');
@@ -1455,11 +1460,10 @@ export function NetworkPage() {
                       a.local === '::1'
                     }
                     onClick={() =>
-                      void run(() =>
-                        networkApi.delAddr(detail.name, {
-                          cidr: cidrOf(a),
-                          persistent: true }),
-                      )
+                      setDelAddrTarget({
+                        iface: detail.name,
+                        cidr: cidrOf(a),
+                      })
                     }
                   >
                     {t('common.delete')}
@@ -1701,6 +1705,28 @@ export function NetworkPage() {
           </div>
         ) : null}
       </Modal>
+      <ConfirmDialog
+        open={Boolean(delAddrTarget)}
+        onClose={() => setDelAddrTarget(null)}
+        title={`${t('common.delete')} · ${delAddrTarget?.cidr ?? ''}`}
+        description={
+          delAddrTarget ? `${delAddrTarget.iface} — ${delAddrTarget.cidr}` : ''
+        }
+        confirmLabel={t('common.delete')}
+        danger
+        busy={busy}
+        onConfirm={() => {
+          if (!delAddrTarget) return;
+          const target = delAddrTarget;
+          setDelAddrTarget(null);
+          void run(() =>
+            networkApi.delAddr(target.iface, {
+              cidr: target.cidr,
+              persistent: true,
+            }),
+          );
+        }}
+      />
     </FeaturePageLayout>
   );
 }

@@ -96,7 +96,9 @@ export function ProjectOverviewTab({
       .catch(() => setHomeExists(null));
   }, [project.id, project.quotaMb, project.homeDir, project.osProvisioned]);
 
-  const notes = (project.lastDeployNotes ?? []).slice(0, 6);
+  const notes = Array.from(
+    new Set((project.lastDeployNotes ?? []).map((n) => n.trim()).filter(Boolean)),
+  ).slice(0, 6);
 
   return (
     <div className="stack">
@@ -107,8 +109,8 @@ export function ProjectOverviewTab({
           </strong>
           {notes.length ? (
             <ul className="u-mb-2 u-mt-2 u-pl-5">
-              {notes.map((n) => (
-                <li key={n} className="u-text-sm">
+              {notes.map((n, idx) => (
+                <li key={`${idx}-${n}`} className="u-text-sm">
                   {n}
                 </li>
               ))}

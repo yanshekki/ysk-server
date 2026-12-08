@@ -90,10 +90,13 @@ describe('runtime-probe', () => {
     });
     expect(plan.ok).toBe(true);
     expect(existsSync(plan.written[0])).toBe(true);
-    // Node script prefers official tarball + reuse PATH node
+    // Node script prefers official tarball + SHA-256 verify + no /usr/local/bin/node or apt downgrade
     const script = (await import('node:fs')).readFileSync(plan.written[0], 'utf8');
     expect(script).toMatch(/nodejs\.org\/dist\/latest-v/);
     expect(script).toMatch(/MAJOR=/);
+    expect(script).toContain('sha256sum -c -');
+    expect(script).not.toContain('/usr/local/bin/node');
+    expect(script).not.toContain('apt-get install -y nodejs');
 
     const refused = await planOrInstallRuntime({
       dataDir: dir,
@@ -132,13 +135,12 @@ describe('runtime-probe', () => {
     const phpScript = (await import('node:fs')).readFileSync(phpPlan.written[0], 'utf8');
     expect(phpScript).toContain('php8.2-mysql');
     expect(phpScript).toContain('php8.2-gd');
-    // Must not use archived ondrej Launchpad PPA; use packages.sury.org/php
-    expect(phpScript).not.toMatch(/ppa:ondrej\/php/);
-    expect(phpScript).not.toMatch(/add-apt-repository.*ondrej/);
+    // Distro-aware: Ubuntu uses ppa:ondrej/php; Debian uses packages.sury.org/php
+    expect(phpScript).toContain('/etc/os-release');
+    expect(phpScript).toContain('ppa:ondrej/php');
     expect(phpScript).toContain('packages.sury.org/php');
     expect(phpScript).toContain('debsuryorg-archive-keyring');
     expect(phpScript).toContain('/etc/apt/sources.list.d/php.list');
-    // Single-origin pin avoids common vs extension version skew (ondrej gbp vs sury)
     expect(phpScript).toContain('ysk-php-sury.pref');
     expect(phpScript).toContain('Pin: origin packages.sury.org');
     expect(phpScript).toContain('--allow-downgrades');
@@ -170,6 +172,8 @@ describe('runtime-probe', () => {
       install: false,
     });
     const pyScript = (await import('node:fs')).readFileSync(pyPlan.written[0], 'utf8');
+    expect(pyScript).toContain('/etc/os-release');
+    expect(pyScript).toContain('"$DISTRO_ID" = "ubuntu"');
     expect(pyScript).toContain('deadsnakes');
     expect(pyScript).toContain('python${VER}');
     expect(pyScript).not.toMatch(/apt-get install -y python3 python3-venv/);

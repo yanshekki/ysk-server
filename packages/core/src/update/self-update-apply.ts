@@ -6,6 +6,7 @@
 import { planSelfUpdate, compareVersions, isValidSha256 } from './self-update.js';
 import type { HostExecutor } from '../host/executor.js';
 import { ErrorCodes, YskError, tl } from 'ysk-server-shared';
+import { shellQuote } from '../hosting/project-user-run.js';
 import { shellBinExists } from '../hosting/software-probe/index.js';
 import {
   applyNpmOverlayToDest,
@@ -422,7 +423,7 @@ export async function applySelfUpdateFromGit(input: {
     process.cwd();
 
   const gitCheck = await input.host.runCommand(
-    ['bash', '-c', `test -d ${JSON.stringify(root + '/.git')} && echo yes || echo no`],
+    ['bash', '-c', `test -d ${shellQuote(root + '/.git')} && echo yes || echo no`],
     { timeoutMs: 5_000 },
   );
   commandResults.push({
@@ -444,10 +445,10 @@ export async function applySelfUpdateFromGit(input: {
         'bash',
         '-c',
         [
-          `rm -rf ${JSON.stringify(staging)}`,
-          `mkdir -p ${JSON.stringify(staging)}`,
-          `curl -fsSL ${JSON.stringify(tarUrl)} -o ${JSON.stringify(staging + '/src.tgz')}`,
-          `tar -xzf ${JSON.stringify(staging + '/src.tgz')} -C ${JSON.stringify(staging)} --strip-components=1`,
+          `rm -rf ${shellQuote(staging)}`,
+          `mkdir -p ${shellQuote(staging)}`,
+          `curl -fsSL ${shellQuote(tarUrl)} -o ${shellQuote(staging + '/src.tgz')}`,
+          `tar -xzf ${shellQuote(staging + '/src.tgz')} -C ${shellQuote(staging)} --strip-components=1`,
         ].join(' && '),
       ],
       { timeoutMs: 180_000 },
@@ -477,7 +478,7 @@ export async function applySelfUpdateFromGit(input: {
       argv: [
         'bash',
         '-c',
-        `cd ${JSON.stringify(root)} && git fetch --tags --force origin 2>&1`,
+        `cd ${shellQuote(root)} && git fetch --tags --force origin 2>&1`,
       ],
     },
     {
@@ -485,7 +486,7 @@ export async function applySelfUpdateFromGit(input: {
       argv: [
         'bash',
         '-c',
-        `cd ${JSON.stringify(root)} && (git checkout "v${tag}" 2>&1 || git checkout "${tag}" 2>&1 || git pull --ff-only origin main 2>&1 || git pull --ff-only origin master 2>&1)`,
+        `cd ${shellQuote(root)} && (git checkout ${shellQuote(`v${tag}`)} 2>&1 || git checkout ${shellQuote(tag)} 2>&1 || git pull --ff-only origin main 2>&1 || git pull --ff-only origin master 2>&1)`,
       ],
     },
     {
@@ -493,7 +494,7 @@ export async function applySelfUpdateFromGit(input: {
       argv: [
         'bash',
         '-c',
-        `cd ${JSON.stringify(root)} && if ${shellBinExists('pnpm')}; then pnpm install --frozen-lockfile 2>&1 || pnpm install 2>&1; else npm ci 2>&1 || npm install 2>&1; fi`,
+        `cd ${shellQuote(root)} && if ${shellBinExists('pnpm')}; then pnpm install --frozen-lockfile 2>&1 || pnpm install 2>&1; else npm ci 2>&1 || npm install 2>&1; fi`,
       ],
     },
     {
@@ -501,7 +502,7 @@ export async function applySelfUpdateFromGit(input: {
       argv: [
         'bash',
         '-c',
-        `cd ${JSON.stringify(root)} && if ${shellBinExists('pnpm')}; then pnpm build 2>&1; else npm run build 2>&1; fi`,
+        `cd ${shellQuote(root)} && if ${shellBinExists('pnpm')}; then pnpm build 2>&1; else npm run build 2>&1; fi`,
       ],
     },
   ];
@@ -759,10 +760,10 @@ export async function applyNpmOverlayViaHost(input: {
     'export NPM_CONFIG_LOGLEVEL=error',
     'export NPM_CONFIG_FUND=false',
     'export NPM_CONFIG_AUDIT=false',
-    `SPEC=${JSON.stringify(spec)}`,
-    `DEST=${JSON.stringify(dest)}`,
-    `LATEST=${JSON.stringify(latest)}`,
-    `TB=${JSON.stringify(tarball)}`,
+    `SPEC=${shellQuote(spec)}`,
+    `DEST=${shellQuote(dest)}`,
+    `LATEST=${shellQuote(latest)}`,
+    `TB=${shellQuote(tarball)}`,
     'if [ -z "$DEST" ] || [ ! -d "$DEST" ]; then',
     '  for d in /usr/lib/ysk-server/apps/server /usr/local/lib/ysk-server/apps/server; do',
     '    if [ -f "$d/dist/cli.js" ]; then DEST="$d"; break; fi',

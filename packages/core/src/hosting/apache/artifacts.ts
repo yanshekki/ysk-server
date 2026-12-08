@@ -275,7 +275,7 @@ export async function retireOrphanApacheConfsForDomain(opts: {
       host: opts.host,
       fileOrId: f,
       projects: opts.projects,
-      skipSystem: !opts.host.executeEnabled(),
+      skipSystem: true,
     });
     notes.push(...r.notes.slice(0, 2));
     if (r.ok && r.removed) {
@@ -299,33 +299,40 @@ async function disableSystemApacheSite(
 ): Promise<string[]> {
   const notes: string[] = [];
   const stem = file.replace(/\.conf$/i, '');
-  // sync installs as ysk-{filename} e.g. ysk-orphan.conf → site name ysk-orphan
-  const siteName = `ysk-${stem}`;
+  // Avoid double `ysk-ysk-*` prefix when file already begins with `ysk-`, while also cleaning legacy double-prefixed symlink/file
+  const siteName = stem.startsWith('ysk-') ? stem : `ysk-${stem}`;
+  const candidateNames = stem.startsWith('ysk-')
+    ? [siteName, `ysk-${stem}`]
+    : [siteName];
   try {
     const isDebian = await binOk(host, 'apache2ctl');
     if (isDebian) {
-      await host.runCommand(
-        ['bash', '-c', `a2dissite ${shell(siteName)} 2>/dev/null || true`],
-        { timeoutMs: 10_000 },
-      );
-      await host.runCommand(
-        [
-          'bash',
-          '-c',
-          `rm -f ${shell(`/etc/apache2/sites-available/${siteName}.conf`)} ${shell(`/etc/apache2/sites-enabled/${siteName}.conf`)} 2>/dev/null || true`,
-        ],
-        { timeoutMs: 10_000 },
-      );
+      for (const candidate of candidateNames) {
+        await host.runCommand(
+          ['bash', '-c', `a2dissite ${shell(candidate)} 2>/dev/null || true`],
+          { timeoutMs: 10_000 },
+        );
+        await host.runCommand(
+          [
+            'bash',
+            '-c',
+            `rm -f ${shell(`/etc/apache2/sites-available/${candidate}.conf`)} ${shell(`/etc/apache2/sites-enabled/${candidate}.conf`)} 2>/dev/null || true`,
+          ],
+          { timeoutMs: 10_000 },
+        );
+      }
       notes.push(tl('notes.apache.artifactSystemDisabled', { site: siteName }));
     } else {
-      await host.runCommand(
-        [
-          'bash',
-          '-c',
-          `rm -f ${shell(`/etc/httpd/conf.d/${siteName}.conf`)} 2>/dev/null || true`,
-        ],
-        { timeoutMs: 10_000 },
-      );
+      for (const candidate of candidateNames) {
+        await host.runCommand(
+          [
+            'bash',
+            '-c',
+            `rm -f ${shell(`/etc/httpd/conf.d/${candidate}.conf`)} 2>/dev/null || true`,
+          ],
+          { timeoutMs: 10_000 },
+        );
+      }
       notes.push(tl('notes.apache.artifactSystemDisabled', { site: siteName }));
     }
   } catch (e) {

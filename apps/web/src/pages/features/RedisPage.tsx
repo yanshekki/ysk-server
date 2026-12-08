@@ -9,9 +9,11 @@ import { Link } from 'react-router-dom';
 import {
   WithPageGuide,
   ActionBar,
+  DatabaseWorkspaceBar,
   Alert,
   Badge,
   Button,
+  buttonClassName,
   ConfirmDialog,
   EmptyState,
   Field,
@@ -21,6 +23,7 @@ import {
   Modal,
   OpsResultPanel,
   PresetChips,
+  SoftwareInstallBanner,
   JsonViewer,
   SplitPanel } from '../../shared/components/ui';
 import type { OpsResultLike } from '../../shared/components/ui';
@@ -333,10 +336,11 @@ export function RedisPage() {
               { label: t('redis.selected'), value: selectedKey ? '1' : '0' },
             ] }}
       actions={<ActionBar>
-          <Link to="/databases/redis/service">
-            <Button variant="secondary" size="sm">
-              {t('db.serviceSettings')}
-            </Button>
+          <Link
+            to="/databases/redis/service"
+            className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+          >
+            {t('db.serviceSettings')}
           </Link>
           <Button
             variant="secondary"
@@ -355,10 +359,19 @@ export function RedisPage() {
             <Button variant="primary" size="sm" onClick={bindSet(setSetOpen, true)}>
               {t('redis.addKey')}
             </Button>
+          ) : svc && !svc.serverInstalled ? (
+            <Button variant="primary" size="sm" loading={busy} onClick={() => void onInstall()}>
+              {t('common.install')}
+            </Button>
+          ) : svc ? (
+            <Button variant="primary" size="sm" loading={busy} onClick={() => void onStart()}>
+              {t('fail2ban.startService')}
+            </Button>
           ) : null}
         </ActionBar>
       }
     >
+      <DatabaseWorkspaceBar engine="redis" />
       <WithPageGuide guideId="redis">
 
       {loadError ? <Alert variant="error">{loadError}</Alert> : null}
@@ -386,6 +399,16 @@ export function RedisPage() {
           });
         }}
       />
+      {svc && !svc.serverInstalled ? (
+        <div className="u-mb-3">
+          <SoftwareInstallBanner
+            feature="redis"
+            title={t('redis.notConnectedTitle')}
+            showReadyActions={false}
+            onInstalled={() => void refreshSvc()}
+          />
+        </div>
+      ) : null}
       {!online ? (
         <EmptyState
           title={t('redis.notConnectedTitle')}
@@ -393,6 +416,19 @@ export function RedisPage() {
             !svc?.serverInstalled
               ? t('redis.installThenStart')
               : t('redis.installedNotConnected')
+          }
+          action={
+            svc ? (
+              !svc.serverInstalled ? (
+                <Button variant="primary" size="md" loading={busy} onClick={() => void onInstall()}>
+                  {t('common.install')}
+                </Button>
+              ) : (
+                <Button variant="primary" size="md" loading={busy} onClick={() => void onStart()}>
+                  {t('fail2ban.startService')}
+                </Button>
+              )
+            ) : undefined
           }
         />
       ) : (

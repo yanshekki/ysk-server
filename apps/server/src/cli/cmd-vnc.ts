@@ -18,21 +18,6 @@ import { cliPositionals } from '../cli-argv.js';
 import type { AppContext } from '../app-context.js';
 import type { CliHelpers } from './cmd-vpn.js';
 
-function needExecute(
-  h: CliHelpers,
-  args: string[],
-  msg: string,
-): number | null {
-  if (h.wantsHostExecute(args)) return null;
-  h.printJson({
-    ok: false,
-    blocked: true,
-    dryRun: true,
-    notes: [msg],
-  });
-  return 3;
-}
-
 function optId(h: CliHelpers, args: string[], tokens: string[], at: number): string | undefined {
   return h.getOpt(args, '--id') ?? tokens[at];
 }
@@ -44,8 +29,33 @@ export async function runVncCommand(
   h: CliHelpers,
 ): Promise<number> {
   void json;
+  const needExecute = (
+    helper: CliHelpers,
+    argv: string[],
+    msg: string,
+  ): number | null => {
+    if (helper.wantsHostExecute(argv) && ctx.host.executeEnabled()) return null;
+    helper.printJson({
+      ok: false,
+      blocked: true,
+      dryRun: true,
+      requiresExecute: true,
+      notes: [msg],
+    });
+    return 3;
+  };
   const tokens = cliPositionals(args);
   const sub = tokens[1] ?? 'status';
+  if (sub === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    const usage =
+      'Usage: ysk-server vnc status|settings|accounts|connection|firewall|novnc|clients|share|session [--execute] [--json]';
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'vnc', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
   const vnc = createVncService(ctx.dataDir, ctx.host);
 
   if (sub === 'status' || sub === 'info') {

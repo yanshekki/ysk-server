@@ -147,11 +147,17 @@ export class AiTaskService {
 
   /**
    * Execute approved (or non-approval) steps via real tool executor.
+   * High / critical risk steps are never auto-self-approved unless explicitly authorized
+   * via `opts.authorizeHighRisk` or a pre-approved `ApprovalQueue` ID in `opts.approvalIds`.
    */
   async execute(
     id: string,
     actor: string,
     roles: SystemRole[],
+    opts?: {
+      authorizeHighRisk?: boolean;
+      approvalIds?: Record<string, string>;
+    },
   ): Promise<AiTask> {
     const task = this.get(id);
     task.status = 'running';
@@ -159,21 +165,37 @@ export class AiTaskService {
 
     for (const step of task.steps) {
       if (step.status === 'rejected' || step.status === 'skipped') continue;
-      // auto-approve low risk planned steps for execution path
-      if (step.status === 'planned' && !step.requiresApproval) {
+      const isHighOrCritical = step.risk === 'high' || step.risk === 'critical';
+      // auto-approve low risk planned steps for execution path (never high/critical)
+      if (step.status === 'planned' && !step.requiresApproval && !isHighOrCritical) {
         step.status = 'approved';
       }
       if (step.status !== 'approved' && step.status !== 'planned') continue;
-      if (step.requiresApproval && step.status !== 'approved') {
+      if ((step.requiresApproval || isHighOrCritical) && step.status !== 'approved') {
         step.status = 'skipped';
         step.error = 'requires human approval — call approve first';
         continue;
       }
 
       try {
-        let approvalId: string | undefined;
-        if (step.requiresApproval) {
-          // create and auto-link if already task-approved: still need approval queue record for tool gate
+        let approvalId: string | undefined =
+          opts?.approvalIds?.[step.id] ?? (step as { approvalId?: string }).approvalId;
+        if (!approvalId && step.requiresApproval) {
+          if (isHighOrCritical && opts?.authorizeHighRisk !== true) {
+            // Do NOT auto-self-approve high/critical steps unless explicitly authorized
+            const pending = this.approvals.request({
+              action: step.tool,
+              risk: step.risk,
+              requestedBy: actor,
+              payload: step.args,
+            });
+            (step as { approvalId?: string }).approvalId = pending.id;
+            step.status = 'failed';
+            step.error = `high/critical step requires explicit approval (approvalId=${pending.id})`;
+            step.result = { status: 'pending_approval', approvalId: pending.id };
+            continue;
+          }
+          // Medium/low task-approved step (or explicitly authorized high-risk)
           const pending = this.approvals.request({
             action: step.tool,
             risk: step.risk,
@@ -199,9 +221,13 @@ export class AiTaskService {
         if (!result.allowed) {
           step.status = 'failed';
           step.error = result.denialReason;
-        } else if (result.requiresApproval && !result.result) {
+        } else if (
+          result.requiresApproval &&
+          (!result.result || (result.result as { status?: string }).status === 'pending_approval')
+        ) {
           step.status = 'failed';
           step.error = 'approval still required';
+          step.result = result.result;
         } else {
           step.status = 'executed';
           step.result = result.result;

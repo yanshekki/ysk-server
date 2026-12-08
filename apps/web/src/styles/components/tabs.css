@@ -221,3 +221,9 @@
   }
 }
 
+@media (max-width: 640px) {
+  .tabs__arrow {
+    display: none;
+  }
+}
+

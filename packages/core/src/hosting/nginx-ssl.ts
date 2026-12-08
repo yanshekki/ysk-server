@@ -26,6 +26,14 @@ function realIpSnippet(opts: NginxRealIpOpts): string {
   });
 }
 
+function stripNginxCtl(raw: string): string {
+  return String(raw ?? '').replace(/[\r\n\0]+/g, '').trim();
+}
+
+function stripNginxToken(raw: string): string {
+  return stripNginxCtl(raw).replace(/[;{}]/g, '');
+}
+
 /** One nginx server_name token (hostname, wildcard, or `_`). */
 export function sanitizeNginxServerNameToken(raw: string): string | null {
   const s = String(raw ?? '').trim().toLowerCase();
@@ -68,8 +76,12 @@ function sslLines(opts: {
 }): string {
   if (!opts.ssl) return '';
   const primary = opts.serverName.split(/\s+/)[0] || 'localhost';
-  const cert = opts.sslCertificate ?? `/etc/letsencrypt/live/${primary}/fullchain.pem`;
-  const key = opts.sslCertificateKey ?? `/etc/letsencrypt/live/${primary}/privkey.pem`;
+  const cert = stripNginxToken(
+    opts.sslCertificate ?? `/etc/letsencrypt/live/${primary}/fullchain.pem`,
+  );
+  const key = stripNginxToken(
+    opts.sslCertificateKey ?? `/etc/letsencrypt/live/${primary}/privkey.pem`,
+  );
   const hsts = opts.hsts
     ? '\n  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;'
     : '';
@@ -84,20 +96,27 @@ function sslLines(opts: {
 export function nginxListenLines(opts: {
   ssl?: boolean;
   bindIp?: string;
+  /** When true (and ssl=true), emit only :443 listeners (IPv4 + IPv6 when unbound). */
+  sslOnly?: boolean;
 }): string {
-  const ip = opts.bindIp?.trim();
+  const ip = stripNginxToken(opts.bindIp ?? '');
   if (ip) {
     // IPv6 literal needs brackets: [2001:db8::1]:80
     const isV6 = ip.includes(':') && !ip.startsWith('[');
     const host = isV6 ? `[${ip}]` : ip;
     const prefix = `${host}:`;
     if (opts.ssl) {
-      return `listen ${prefix}443 ssl http2;\n  listen ${prefix}80;`;
+      return opts.sslOnly
+        ? `listen ${prefix}443 ssl http2;`
+        : `listen ${prefix}443 ssl http2;\n  listen ${prefix}80;`;
     }
     return `listen ${prefix}80;`;
   }
   // Dual-stack public listeners (IPv4 + IPv6)
   if (opts.ssl) {
+    if (opts.sslOnly) {
+      return ['listen 443 ssl http2;', 'listen [::]:443 ssl http2;'].join('\n  ');
+    }
     return [
       'listen 443 ssl http2;',
       'listen [::]:443 ssl http2;',
@@ -137,7 +156,8 @@ export function requireNginxServerName(raw: string): string {
 }
 
 export function renderNginxProxy(config: NginxProxyConfig): string {
-  config = { ...config, serverName: requireNginxServerName(config.serverName) };
+  const upstream = stripNginxToken(config.upstream ?? '');
+  config = { ...config, upstream, serverName: requireNginxServerName(config.serverName) };
   if (!config.upstream) {
     throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n1388'), {
       httpStatus: 400,
@@ -173,7 +193,7 @@ export function renderNginxProxy(config: NginxProxyConfig): string {
   }
 
   if (force) {
-    const sslListen = nginxListenLines({ ssl: true, bindIp }).split('\n')[0];
+    const sslListen = nginxListenLines({ ssl: true, sslOnly: true, bindIp });
     return `${httpRedirectBlock(config.serverName, bindIp)}server {
   ${sslListen}
   server_name ${config.serverName};
@@ -224,10 +244,12 @@ function authBasicBlock(opts: {
   authBasicUserFile?: string;
   authBasicRealm?: string;
 }): string {
-  if (!opts.authBasicUserFile) return '';
+  const userFile = stripNginxToken(opts.authBasicUserFile ?? '');
+  if (!userFile) return '';
+  const realm = stripNginxCtl(opts.authBasicRealm ?? 'Restricted').replace(/["\\]/g, '');
   return `
-  auth_basic "${opts.authBasicRealm ?? 'Restricted'}";
-  auth_basic_user_file ${opts.authBasicUserFile};
+  auth_basic "${realm || 'Restricted'}";
+  auth_basic_user_file ${userFile};
 `;
 }
 
@@ -241,7 +263,7 @@ function siteRedirectOnly(opts: {
   bindIp?: string;
 }): string {
   const serverName = sanitizeNginxServerNameList(opts.serverName);
-  const target = opts.siteRedirectUrl.replace(/"/g, '');
+  const target = stripNginxToken(opts.siteRedirectUrl).replace(/["\s]/g, '');
   const listen = nginxListenLines({ ssl: opts.ssl, bindIp: opts.bindIp });
   const sslBlock = sslLines({
     ssl: opts.ssl,
@@ -277,7 +299,8 @@ export function renderNginxStatic(
     staticCache?: boolean;
   } & NginxRealIpOpts,
 ): string {
-  opts = { ...opts, serverName: sanitizeNginxServerNameList(opts.serverName) };
+  const docRoot = stripNginxToken(opts.docRoot ?? '');
+  opts = { ...opts, docRoot, serverName: sanitizeNginxServerNameList(opts.serverName) };
   if (!opts.serverName || !opts.docRoot) {
     throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n1389'), {
       httpStatus: 400,
@@ -331,7 +354,7 @@ export function renderNginxStatic(
 `;
 
   if (force) {
-    const sslListen = nginxListenLines({ ssl: true, bindIp: opts.bindIp }).split('\n')[0];
+    const sslListen = nginxListenLines({ ssl: true, sslOnly: true, bindIp: opts.bindIp });
     return `${httpRedirectBlock(opts.serverName, opts.bindIp)}${body(sslListen)}`;
   }
   const listen = nginxListenLines({ ssl: opts.ssl, bindIp: opts.bindIp });
@@ -340,18 +363,21 @@ export function renderNginxStatic(
 
 /**
  * Render Nginx server block for PHP projects.
- * Topology (required): Internet → Nginx → Apache backend → PHP-FPM.
- * Does NOT fastcgi directly to FPM — Apache owns DocumentRoot + .php handler.
+ * Supports two topologies:
+ *  1. Direct FastCGI (`directFastcgi: true`, or when `fpmSocket` + `docRoot` are provided without `apacheUpstream`):
+ *     Internet → Nginx (`fastcgi_pass unix:<fpmSocket>;` + `SCRIPT_FILENAME $document_root$fastcgi_script_name`)
+ *  2. Apache `.htaccess` mode (`apacheUpstream` set and `directFastcgi !== true`):
+ *     Internet → Nginx → Apache backend (`127.0.0.1:8080`) → PHP-FPM
  */
 export function renderNginxPhpFpm(
   opts: {
     serverName: string;
-    /** Docroot is served by Apache; kept for API/compat (optional notes). */
     docRoot?: string;
-    /** @deprecated Nginx no longer fastcgi to FPM; Apache uses the pool sock. */
     fpmSocket?: string;
-    /** e.g. http://127.0.0.1:8080 — default from YSK_APACHE_BACKEND_* */
+    /** e.g. http://127.0.0.1:8080 — when set (without directFastcgi:true), Nginx proxies to Apache */
     apacheUpstream?: string;
+    /** Force direct Nginx → PHP-FPM Unix socket FastCGI mode */
+    directFastcgi?: boolean;
     ssl?: boolean;
     cloudflareRealIp?: boolean;
     sslCertificate?: string;
@@ -369,8 +395,71 @@ export function renderNginxPhpFpm(
       httpStatus: 400,
     });
   }
+  const fpmSocket = stripNginxToken(opts.fpmSocket ?? '');
+  const docRoot = stripNginxToken(opts.docRoot ?? '');
+  const explicitApache = stripNginxToken(opts.apacheUpstream ?? '');
+  const useDirectFastcgi = Boolean(opts.directFastcgi === true && fpmSocket && docRoot);
+
+  if (useDirectFastcgi && fpmSocket && docRoot) {
+    const serverName = requireNginxServerName(opts.serverName);
+    if (opts.siteRedirectUrl?.trim()) {
+      return siteRedirectOnly({
+        serverName,
+        siteRedirectUrl: opts.siteRedirectUrl.trim(),
+        ssl: opts.ssl,
+        sslCertificate: opts.sslCertificate,
+        sslCertificateKey: opts.sslCertificateKey,
+        hsts: opts.hsts,
+        bindIp: opts.bindIp,
+      });
+    }
+    const realIp = realIpSnippet(opts);
+    const force = Boolean(opts.ssl && opts.forceHttps);
+    const sslBlock = sslLines({
+      ssl: opts.ssl,
+      sslCertificate: opts.sslCertificate,
+      sslCertificateKey: opts.sslCertificateKey,
+      serverName,
+      hsts: opts.hsts,
+    });
+    const auth = authBasicBlock(opts);
+    const sockTarget = fpmSocket.startsWith('unix:') ? fpmSocket : `unix:${fpmSocket}`;
+    const body = (listen: string) => `server {
+  ${listen}
+  server_name ${serverName};
+  root ${docRoot};
+  index index.php index.html index.htm;
+  ${sslBlock}
+  ${realIp}
+  ${auth}
+
+  location / {
+    try_files $uri $uri/ /index.php?$query_string;
+  }
+
+  location ~ \\.php$ {
+    try_files $uri =404;
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_param HTTPS $https if_not_empty;
+    fastcgi_pass ${sockTarget};
+  }
+
+  location ~ /\\.(?!well-known) {
+    deny all;
+  }
+}
+`;
+    if (force) {
+      const sslListen = nginxListenLines({ ssl: true, sslOnly: true, bindIp: opts.bindIp });
+      return `${httpRedirectBlock(serverName, opts.bindIp)}${body(sslListen)}`;
+    }
+    const listen = nginxListenLines({ ssl: opts.ssl, bindIp: opts.bindIp });
+    return body(listen);
+  }
+
   const upstream =
-    (opts.apacheUpstream || '').trim() ||
+    explicitApache ||
     // lazy import-free default matching runtime.apacheBackendUpstream()
     `http://${process.env.YSK_APACHE_BACKEND_BIND || '127.0.0.1'}:${process.env.YSK_APACHE_BACKEND_PORT || '8080'}`;
 
@@ -428,11 +517,38 @@ export async function purgeNginxCache(input: {
   };
 }
 
-/** Suspended site: refuse traffic with 503. */
-export function renderNginxSuspended(serverName: string): string {
+/** Suspended site: refuse traffic with 503 (both HTTP and HTTPS when SSL cert exists). */
+export function renderNginxSuspended(
+  serverName: string,
+  opts?: {
+    ssl?: boolean;
+    sslCertificate?: string;
+    sslCertificateKey?: string;
+    bindIp?: string;
+  },
+): string {
   const name = sanitizeNginxServerNameList(serverName);
+  if (opts?.ssl) {
+    const listen = nginxListenLines({ ssl: true, bindIp: opts.bindIp });
+    const sslBlock = sslLines({
+      ssl: true,
+      sslCertificate: opts.sslCertificate,
+      sslCertificateKey: opts.sslCertificateKey,
+      serverName: name,
+    });
+    return `server {
+  ${listen}
+  server_name ${name};
+  ${sslBlock}
+  return 503;
+}
+`;
+  }
+  const listen = opts?.bindIp
+    ? nginxListenLines({ ssl: false, bindIp: opts.bindIp })
+    : 'listen 80;\n  listen [::]:80;';
   return `server {
-  listen 80;
+  ${listen}
   server_name ${name};
   return 503;
 }

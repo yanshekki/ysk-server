@@ -6,6 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   closeSync,
   existsSync,
   mkdirSync,
@@ -88,6 +89,8 @@ export interface StorePackage {
 }
 
 export interface StoreSession {
+  /** Deterministic row id (first 16 hex chars of SHA-256 token hash) for 3-way store merge */
+  id?: string;
   /**
    * Legacy plaintext token (migrated away on first use).
    * New sessions only store token_hash + token_prefix.
@@ -427,12 +430,35 @@ export function mergeIdArray<T>(baseline: T[], ours: T[], disk: T[]): T[] {
   return out;
 }
 
+export function deriveSessionRowId(
+  s: Partial<StoreSession> | null | undefined,
+): string | undefined {
+  if (!s || typeof s !== 'object') return undefined;
+  if (typeof s.id === 'string' && s.id.length > 0) return s.id;
+  if (typeof s.token_hash === 'string' && s.token_hash.length >= 16) {
+    return s.token_hash.slice(0, 16);
+  }
+  if (typeof s.token === 'string' && s.token.length > 0) {
+    return createHash('sha256').update(s.token).digest('hex').slice(0, 16);
+  }
+  if (typeof s.token_prefix === 'string' && s.token_prefix.length > 0) {
+    return `pfx_${s.token_prefix}`;
+  }
+  return undefined;
+}
+
 export function hydrateStoreData(raw: unknown): StoreData {
   const src = raw && typeof raw === 'object' ? (raw as Partial<StoreData>) : {};
   const data: StoreData = { ...structuredClone(EMPTY), ...src };
   for (const k of ARRAY_COLLECTION_KEYS) {
     const v = data[k];
     (data as unknown as Record<string, unknown>)[k] = Array.isArray(v) ? v : [];
+  }
+  for (const s of data.sessions) {
+    if (s && typeof s === 'object' && !s.id) {
+      const sid = deriveSessionRowId(s);
+      if (sid) s.id = sid;
+    }
   }
   data.settings = data.settings && typeof data.settings === 'object' ? data.settings : {};
   data.backup_exclusions = Array.isArray(data.backup_exclusions) ? data.backup_exclusions : [];
@@ -576,15 +602,25 @@ export class JsonStore {
   private baseline: StoreData;
   /** Bytes last read or written. mtime alone misses same-tick writes on coarse filesystems. */
   private loadedDigest: string;
+  private loadedMtimeMs = 0;
+  private loadedIno = 0;
+  private loadedSize = -1;
+  private lastStaleCheckMs = 0;
   private readonly path: string;
 
   constructor(path: string) {
     this.path = path;
     mkdirSync(dirname(path), { recursive: true });
     if (existsSync(path)) {
+      try {
+        chmodSync(path, 0o600);
+      } catch {
+        /* ignore on read-only / non-POSIX */
+      }
       const raw = readFileSync(path, 'utf8');
       this.data = hydrateStoreData(JSON.parse(raw));
       this.loadedDigest = storeDigest(raw);
+      this.captureStat();
     } else {
       this.data = structuredClone(EMPTY);
       this.loadedDigest = '';
@@ -595,6 +631,17 @@ export class JsonStore {
     this.baseline = structuredClone(this.data);
   }
 
+  private captureStat(): void {
+    try {
+      const st = statSync(this.path);
+      this.loadedMtimeMs = st.mtimeMs;
+      this.loadedIno = st.ino;
+      this.loadedSize = st.size;
+    } catch {
+      /* ignore missing file */
+    }
+  }
+
   get snapshot(): StoreData {
     return this.data;
   }
@@ -603,32 +650,76 @@ export class JsonStore {
     return this.path;
   }
 
-  /** Pull in rows another process wrote. Safe to call before mutating. */
-  reloadIfStale(): void {
-    if (!existsSync(this.path)) return;
-    withStoreLock(this.path, () => this.mergeFromDiskUnlocked());
+  /** Pull in rows another process wrote. Safe to call before mutating or per HTTP request. */
+  reloadIfStale(opts?: { throttleMs?: number; fastStat?: boolean }): boolean {
+    const now = Date.now();
+    const throttleMs = opts?.throttleMs ?? 0;
+    if (throttleMs > 0 && now - this.lastStaleCheckMs < throttleMs) {
+      return false;
+    }
+    this.lastStaleCheckMs = now;
+    if (!existsSync(this.path)) return false;
+    if (opts?.fastStat) {
+      try {
+        const st = statSync(this.path);
+        if (
+          this.loadedSize >= 0 &&
+          st.ino === this.loadedIno &&
+          st.mtimeMs === this.loadedMtimeMs &&
+          st.size === this.loadedSize
+        ) {
+          return false;
+        }
+      } catch {
+        return false;
+      }
+    }
+    let changed = false;
+    withStoreLock(this.path, () => {
+      changed = this.mergeFromDiskUnlocked();
+    });
+    return changed;
   }
 
-  private mergeFromDiskUnlocked(): void {
-    if (!existsSync(this.path)) return;
+  private mergeFromDiskUnlocked(): boolean {
+    if (!existsSync(this.path)) return false;
     const raw = readFileSync(this.path, 'utf8');
     const digest = storeDigest(raw);
-    if (digest === this.loadedDigest) return;
+    if (digest === this.loadedDigest) {
+      this.captureStat();
+      return false;
+    }
     const disk = hydrateStoreData(JSON.parse(raw));
     this.data = mergeStoreData(this.baseline, this.data, disk);
     this.loadedDigest = digest;
     this.baseline = structuredClone(disk);
+    this.captureStat();
+    return true;
   }
 
   persist(opts?: { replace?: boolean }): void {
     withStoreLock(this.path, () => {
       if (!opts?.replace) this.mergeFromDiskUnlocked();
+      if (Array.isArray(this.data.sessions)) {
+        for (const s of this.data.sessions) {
+          if (s && typeof s === 'object' && !s.id) {
+            const sid = deriveSessionRowId(s);
+            if (sid) s.id = sid;
+          }
+        }
+      }
       const body = JSON.stringify(this.data, null, 2);
       const tmp = `${this.path}.${process.pid}.tmp`;
-      writeFileSync(tmp, body, 'utf8');
+      writeFileSync(tmp, body, { encoding: 'utf8', mode: 0o600 });
       renameSync(tmp, this.path);
+      try {
+        chmodSync(this.path, 0o600);
+      } catch {
+        /* ignore on non-POSIX */
+      }
       this.loadedDigest = storeDigest(body);
       this.baseline = structuredClone(this.data);
+      this.captureStat();
     });
   }
 

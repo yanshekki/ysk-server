@@ -60,8 +60,13 @@ export function FeaturePageLayout({
   backLabel,
   children }: FeaturePageLayoutProps) {
   const { t } = useTranslation();
+  const rawPill = status?.pill;
+  const pill =
+    rawPill && rawPill.label.trim().toLowerCase() !== title.trim().toLowerCase()
+      ? rawPill
+      : undefined;
   const chips: PageStatusChip[] | undefined = status?.items?.length
-    ? status.items.slice(0, 6).map((s) => ({
+    ? status.items.slice(0, 8).map((s) => ({
         label: s.label,
         value: s.value,
         tone: s.tone,
@@ -69,7 +74,7 @@ export function FeaturePageLayout({
     : undefined;
 
   const showStatus =
-    Boolean(status?.pill) || Boolean(chips?.length) || Boolean(status?.note);
+    Boolean(pill) || Boolean(chips?.length) || Boolean(status?.note);
 
   return (
     <div className="feature-page">
@@ -85,7 +90,7 @@ export function FeaturePageLayout({
         {showStatus ? (
           <PageStatusBar
             className="feature-page__status"
-            pill={status?.pill}
+            pill={pill}
             chips={chips}
             note={status?.note}
           />

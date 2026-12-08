@@ -81,7 +81,8 @@ export async function syncApacheConfigs(opts: {
 
   for (const f of files) {
     const src = join(sourceDir, f);
-    const dest = join(targetSites, `ysk-${f}`);
+    const targetName = f.startsWith('ysk-') ? f : `ysk-${f}`;
+    const dest = join(targetSites, targetName);
     try {
       // copy via host when possible
       const b64 = Buffer.from(
@@ -98,8 +99,14 @@ export async function syncApacheConfigs(opts: {
       if (r.exitCode === 0) {
         copied.push(dest);
         if (isDebian) {
+          const siteStem = targetName.replace(/\.conf$/, '');
+          const legacyDouble = f.startsWith('ysk-') ? `ysk-${siteStem}` : '';
           await opts.host.runCommand(
-            ['bash', '-c', `a2ensite ysk-${f.replace(/\.conf$/, '')} 2>/dev/null || true`],
+            [
+              'bash',
+              '-c',
+              `${legacyDouble ? `a2dissite ${shell(legacyDouble)} 2>/dev/null || true; rm -f ${shell(`/etc/apache2/sites-available/${legacyDouble}.conf`)} ${shell(`/etc/apache2/sites-enabled/${legacyDouble}.conf`)} 2>/dev/null || true; ` : ''}a2ensite ${shell(siteStem)} 2>/dev/null || true`,
+            ],
             { timeoutMs: 10_000 },
           );
         }
@@ -116,7 +123,8 @@ export async function syncApacheConfigs(opts: {
 
   for (const f of globals) {
     const src = join(confd, f);
-    const dest = join(targetConf, `ysk-${f}`);
+    const targetName = f.startsWith('ysk-') ? f : `ysk-${f}`;
+    const dest = join(targetConf, targetName);
     try {
       const content = (await import('node:fs')).readFileSync(src, 'utf8');
       const b64 = Buffer.from(content, 'utf8').toString('base64');
@@ -131,8 +139,9 @@ export async function syncApacheConfigs(opts: {
       if (r.exitCode === 0) {
         copied.push(dest);
         if (isDebian) {
+          const confStem = targetName.replace(/\.conf$/, '');
           await opts.host.runCommand(
-            ['bash', '-c', `a2enconf ysk-${f.replace(/\.conf$/, '')} 2>/dev/null || true`],
+            ['bash', '-c', `a2enconf ${shell(confStem)} 2>/dev/null || true`],
             { timeoutMs: 10_000 },
           );
         }

@@ -261,17 +261,6 @@ export function FtpPage() {
           <Link to="/ftp?tab=service">{t('ftp.tabService')}</Link>
         </Alert>
       ) : null}
-      {crud.lastNotes?.length ? (
-        <Alert variant="info">
-          <ul className="list-plain list-spaced">
-            {crud.lastNotes.map((n) => (
-              <li key={n} className="u-text-sm">
-                {n}
-              </li>
-            ))}
-          </ul>
-        </Alert>
-      ) : null}
 
       <PageTabs
         tabs={[
@@ -796,7 +785,7 @@ export function FtpPage() {
                     setKeyComment('');
                     return refreshKeys();
                   })
-                  .catch((e: Error) => setKeyErr(t('ftp.sftpKeyInvalid')))
+                  .catch((e: Error) => setKeyErr(e.message || t('ftp.sftpKeyInvalid')))
                   .finally(() => setKeyBusy(false));
               }}
             >

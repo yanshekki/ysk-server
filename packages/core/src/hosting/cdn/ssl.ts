@@ -449,7 +449,6 @@ export async function distributeCdnSiteSsl(input: {
       }
       edge_status[e.edgeNodeId] = prev?.apply_status ?? e.apply_status;
     }
-    notes.push(...fo.notes.slice(-3));
   }
 
   const applied = edges.filter((e) => e.apply_status === 'applied').length;

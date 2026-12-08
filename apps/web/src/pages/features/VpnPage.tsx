@@ -146,6 +146,8 @@ export function VpnPage() {
   const [cfgRevealKey, setCfgRevealKey] = useState(false);
   const [cfgQrTried, setCfgQrTried] = useState(false);
   const [pendingPeer, setPendingPeer] = useState<VpnServerPeer | null>(null);
+  const [pendingClientDel, setPendingClientDel] =
+    useState<VpnClientProfile | null>(null);
 
   // Client import modal
   const [importOpen, setImportOpen] = useState(false);
@@ -385,7 +387,6 @@ export function VpnPage() {
       if (r.ok) notifyOk(r.notes?.[0] || t('common.completed'));
       else {
         const fail = (r.notes ?? []).map(String).filter(Boolean).join(' · ') || t('common.opFailed');
-        setError(fail);
         notifyWarn(fail);
       }
       if (r.config && opts?.openConfig !== false) {
@@ -1317,6 +1318,7 @@ export function VpnPage() {
                 />
                 <SoftwareVersionBar
                   softwareId="wireguard"
+                  hideWhenNotInstalled
                   onResult={(r) => {
                     setLastOps(r);
                     setResultTab('software');
@@ -1340,6 +1342,7 @@ export function VpnPage() {
                 />
                 <SoftwareVersionBar
                   softwareId="openvpn"
+                  hideWhenNotInstalled
                   onResult={(r) => {
                     setLastOps(r);
                     setResultTab('software');
@@ -1363,6 +1366,7 @@ export function VpnPage() {
                 />
                 <SoftwareVersionBar
                   softwareId="shadowsocks"
+                  hideWhenNotInstalled
                   onResult={(r) => {
                     setLastOps(r);
                     setResultTab('software');
@@ -1475,11 +1479,7 @@ export function VpnPage() {
                     size="sm"
                     variant="danger"
                     loading={busy}
-                    onClick={() =>
-                      void runOps(() => vpnApi.deleteClient(r.id), {
-                        openConfig: false,
-                      })
-                    }
+                    onClick={() => setPendingClientDel(r)}
                   >
                     {t('common.delete')}
                   </Button>
@@ -1741,6 +1741,25 @@ export function VpnPage() {
               });
             },
           );
+        }}
+      />
+      <ConfirmDialog
+        open={Boolean(pendingClientDel)}
+        onClose={() => setPendingClientDel(null)}
+        title={t('vpn.deletePeerTitle', { name: pendingClientDel?.name ?? '' })}
+        description={
+          pendingClientDel
+            ? `${pendingClientDel.name} (${pendingClientDel.engine})`
+            : ''
+        }
+        confirmLabel={t('common.delete')}
+        danger
+        busy={busy}
+        onConfirm={() => {
+          const id = pendingClientDel?.id;
+          setPendingClientDel(null);
+          if (!id) return;
+          void runOps(() => vpnApi.deleteClient(id), { openConfig: false });
         }}
       />
     </FeaturePageLayout>

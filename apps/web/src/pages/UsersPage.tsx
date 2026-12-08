@@ -37,6 +37,7 @@ import {
   PromptDialog,
   PageTabs,
   PresetChips,
+  SecurityWorkspaceBar,
   SegRadio,
   buttonClassName } from '../shared/components/ui';
 import { UserDetailModal } from '../features/users/UserDetailModal';
@@ -712,6 +713,7 @@ export function UsersPage() {
         </ActionBar>
       }
     >
+      <SecurityWorkspaceBar />
       {usersReady && admins <= 1 && with2fa === 0 ? (
         <Alert variant="warn">
           {t('users.singleAdminNo2fa')}{' '}

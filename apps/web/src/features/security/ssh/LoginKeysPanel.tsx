@@ -6,6 +6,7 @@ import { ActionBar,
   Button,
   Card,
   CardSection,
+  ConfirmDialog,
   EmptyState,
   Field,
   FormActions,
@@ -33,6 +34,7 @@ export function LoginKeysPanel({ onFlash, onChanged }: Props) {
   const [linuxUser, setLinuxUser] = useState('');
   const [pub, setPub] = useState('');
   const [comment, setComment] = useState('');
+  const [delKeyTarget, setDelKeyTarget] = useState<SftpKeyRow | null>(null);
 
   const refresh = useCallback(async () => {
     setErr(null);
@@ -140,18 +142,7 @@ export function LoginKeysPanel({ onFlash, onChanged }: Props) {
                       variant="danger"
                       size="sm"
                       loading={busy}
-                      onClick={() => {
-                        setBusy(true);
-                        void sshApi
-                          .removeLoginKey(k.id)
-                          .then(() => {
-                            onFlash('ok', t('security.ssh.loginRemoved'));
-                            return refresh();
-                          })
-                          .then(() => onChanged())
-                          .catch((e: Error) => onFlash('error', e.message))
-                          .finally(() => setBusy(false));
-                      }}
+                      onClick={() => setDelKeyTarget(k)}
                     >
                       {t('security.ssh.remove')}
                     </Button>
@@ -162,6 +153,35 @@ export function LoginKeysPanel({ onFlash, onChanged }: Props) {
           )}
         </CardSection>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(delKeyTarget)}
+        onClose={() => setDelKeyTarget(null)}
+        title={t('security.ssh.remove')}
+        description={
+          delKeyTarget
+            ? `${delKeyTarget.username}${delKeyTarget.comment ? ` · ${delKeyTarget.comment}` : ''} (${delKeyTarget.publicKey.slice(0, 44)}…)`
+            : ''
+        }
+        confirmLabel={t('security.ssh.remove')}
+        danger
+        busy={busy}
+        onConfirm={() => {
+          if (!delKeyTarget) return;
+          const id = delKeyTarget.id;
+          setDelKeyTarget(null);
+          setBusy(true);
+          void sshApi
+            .removeLoginKey(id)
+            .then(() => {
+              onFlash('ok', t('security.ssh.loginRemoved'));
+              return refresh();
+            })
+            .then(() => onChanged())
+            .catch((e: Error) => onFlash('error', e.message))
+            .finally(() => setBusy(false));
+        }}
+      />
 
       <Modal
         open={open}

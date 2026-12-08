@@ -45,7 +45,7 @@ export async function chownProjectPath(
     [
       'bash',
       '-c',
-      `chown -R ${shellQuote(u)}:${shellQuote(g)} ${shellQuote(target)} 2>&1`,
+      `chown -hR ${shellQuote(u)}:${shellQuote(g)} ${shellQuote(target)} 2>&1`,
     ],
     { timeoutMs: 60_000 },
   );

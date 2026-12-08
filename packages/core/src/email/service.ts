@@ -46,7 +46,7 @@ export class EmailService {
   ) {}
 
   list(): EmailDomainRecord[] {
-    return domains(this.db).map((e) => ({ ...e }));
+    return domains(this.db).map((e) => redactDomainRecord(e));
   }
 
   get(id: string): EmailDomainRecord {
@@ -54,7 +54,7 @@ export class EmailService {
     if (!row) {
       throw new YskError(ErrorCodes.NOT_FOUND, tl('notes.email.domainNotFound', { id }), { httpStatus: 404 });
     }
-    return { ...row };
+    return redactDomainRecord(row);
   }
 
   /**
@@ -771,6 +771,16 @@ export class EmailService {
         });
         written.push(...pd.written);
         notes.push(...pd.notes.slice(0, 3));
+        if (this.host?.executeEnabled?.() && this.host?.isRoot?.()) {
+          await this.host.runCommand(
+            ['chown', 'root:dovecot', pd.passwdPath, pd.userdbPath],
+            { timeoutMs: 10_000 },
+          );
+          await this.host.runCommand(
+            ['chmod', '0640', pd.passwdPath, pd.userdbPath],
+            { timeoutMs: 10_000 },
+          );
+        }
       } catch (e) {
         notes.push(
           tl('notes.auto.t0087', {
@@ -1248,6 +1258,13 @@ function extractPemBody(pem: string): string {
     .replace(/-----BEGIN [^-]+-----/g, '')
     .replace(/-----END [^-]+-----/g, '')
     .replace(/\s+/g, '');
+}
+
+function redactDomainRecord(row: EmailDomainRecord): EmailDomainRecord {
+  return {
+    ...row,
+    dkim_private_key: row.dkim_private_key ? '***redacted***' : '',
+  };
 }
 
 function domains(db: YskDatabase): EmailDomainRecord[] {

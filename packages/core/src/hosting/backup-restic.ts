@@ -4,11 +4,31 @@ import { tl } from 'ysk-server-shared';
  */
 
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import type { HostExecutor } from '../host/executor.js';
 import type { JsonStore } from '../db/store.js';
 import { encryptPrivateKey, decryptPrivateKey, resolveMasterKey } from '../security/ssh-identity/crypto.js';
+import { shellQuote } from './project-user-run.js';
 import { binPresent } from './software-probe/index.js';
+
+export function isAllowedResticTargetDir(
+  homeDir: string,
+  dataDir: string,
+  candidateDir: string,
+  allowHomeRoot = false,
+): boolean {
+  const raw = String(candidateDir ?? '').trim();
+  if (!raw || raw.includes('\0')) return false;
+  const abs = resolve(raw);
+  const homeRoot = resolve(homeDir);
+  const restoresRoot = resolve(join(dataDir, 'restores'));
+  const homePrefix = homeRoot.endsWith(sep) ? homeRoot : homeRoot + sep;
+  const restoresPrefix = restoresRoot.endsWith(sep) ? restoresRoot : restoresRoot + sep;
+  if (allowHomeRoot && abs === homeRoot) return true;
+  if (abs.startsWith(homePrefix)) return true;
+  if (abs === restoresRoot || abs.startsWith(restoresPrefix)) return true;
+  return false;
+}
 
 export type ResticSettings = {
   enabled: boolean;
@@ -169,7 +189,7 @@ export async function resticBackupProject(input: {
     [
       'bash',
       '-c',
-      `restic backup ${JSON.stringify(input.homeDir)} --tag ${JSON.stringify(tag)} --host ysk 2>&1`,
+      `restic backup ${shellQuote(input.homeDir)} --tag ${shellQuote(tag)} --host ysk 2>&1`,
     ],
     { timeoutMs: 600_000, env: resticEnv },
   );
@@ -261,7 +281,7 @@ export async function listResticSnapshots(input: {
   const password = settings.password.trim();
   const resticEnv = buildResticEnv(settings, password, repo);
   const tagArg = input.projectId
-    ? ` --tag ${JSON.stringify(`project:${input.projectId}`)}`
+    ? ` --tag ${shellQuote(`project:${input.projectId}`)}`
     : '';
   const r = await input.host.runCommand(
     ['bash', '-c', `restic snapshots --json${tagArg} 2>/dev/null || echo '[]'`],
@@ -347,6 +367,16 @@ export async function resticRestoreProject(input: {
     }
   }
 
+  if (!input.dryRun && input.targetDir?.trim() && !input.overwriteHome) {
+    if (!isAllowedResticTargetDir(input.homeDir, input.dataDir, input.targetDir, false)) {
+      return {
+        ok: false,
+        blocked: true,
+        notes: [tl('notes.backup.targetOutside')],
+      };
+    }
+  }
+
   if (!(await binPresent(input.host, 'restic'))) {
     return { ok: false, notes: [tl('notes.backup.resticNotInPath')] };
   }
@@ -362,7 +392,7 @@ export async function resticRestoreProject(input: {
       [
         'bash',
         '-c',
-        `restic ls ${JSON.stringify(snap)} 2>&1 | head -n 200`,
+        `restic ls ${shellQuote(snap)} 2>&1 | head -n 200`,
       ],
       { timeoutMs: 120_000, env: resticEnv },
     );
@@ -389,20 +419,29 @@ export async function resticRestoreProject(input: {
     input.targetDir?.trim() ||
     join(input.homeDir, `.restic-restore-${snap.slice(0, 8)}`);
   if (input.overwriteHome) {
-    target = input.homeDir;
+    target = resolve(input.homeDir);
+  } else {
+    target = resolve(target);
   }
-  if (target === input.homeDir && !input.overwriteHome) {
+  if (target === resolve(input.homeDir) && !input.overwriteHome) {
     return {
       ok: false,
       notes: [tl('notes.auto.n0874')] };
   }
+  if (!isAllowedResticTargetDir(input.homeDir, input.dataDir, target, Boolean(input.overwriteHome))) {
+    return {
+      ok: false,
+      blocked: true,
+      notes: [tl('notes.backup.targetOutside')],
+    };
+  }
 
-  mkdirSync(target === input.homeDir ? input.homeDir : target, { recursive: true });
+  mkdirSync(target, { recursive: true });
   const r = await input.host.runCommand(
     [
       'bash',
       '-c',
-      `restic restore ${JSON.stringify(snap)} --target ${JSON.stringify(target)} 2>&1`,
+      `restic restore ${shellQuote(snap)} --target ${shellQuote(target)} 2>&1`,
     ],
     { timeoutMs: 600_000, env: resticEnv },
   );

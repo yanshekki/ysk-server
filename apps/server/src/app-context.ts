@@ -115,6 +115,25 @@ export interface CreateAppContextOptions {
   executeEnabled?: boolean;
   /** Override web static root */
   webRoot?: string;
+  /** Skip background intervals and scheduler (useful for short-lived CLI/tests) */
+  skipBackgroundTimers?: boolean;
+}
+
+function createRequestHitBuffer(onRequestHit: () => void): number[] {
+  const arr: number[] = [];
+  Object.defineProperty(arr, 'push', {
+    configurable: true,
+    writable: true,
+    value(...items: number[]) {
+      try {
+        onRequestHit();
+      } catch {
+        /* non-fatal */
+      }
+      return Array.prototype.push.apply(this, items);
+    },
+  });
+  return arr;
 }
 
 export function createAppContext(versionOrOpts: string | CreateAppContextOptions): AppContext {
@@ -187,6 +206,11 @@ export function createAppContext(versionOrOpts: string | CreateAppContextOptions
   const protection = evaluateProtection({ networkReachable: true });
 
   const scheduler = new Scheduler();
+  let hostBrowseReapTimer: ReturnType<typeof setInterval> | null = null;
+  const requestHits = createRequestHitBuffer(() => {
+    // Immediate visibility when CLI mutates users/projects/sessions on disk between HTTP requests
+    db.reloadIfStale({ fastStat: true });
+  });
   const ctx: AppContext = {
     db,
     auth,
@@ -207,10 +231,16 @@ export function createAppContext(versionOrOpts: string | CreateAppContextOptions
     audit,
     settings,
     scheduler,
-    requestHits: [],
+    requestHits,
     requestHitsLastMinute() {
       const cutoff = Date.now() - 60_000;
-      this.requestHits = this.requestHits.filter((t) => t >= cutoff);
+      let drop = 0;
+      while (drop < this.requestHits.length && (this.requestHits[drop] ?? 0) < cutoff) {
+        drop += 1;
+      }
+      if (drop > 0) {
+        this.requestHits.splice(0, drop);
+      }
       return this.requestHits.length;
     },
     version: opts.version,
@@ -308,13 +338,17 @@ export function createAppContext(versionOrOpts: string | CreateAppContextOptions
     },
     stopScheduler() {
       scheduler.stopAll();
+      if (hostBrowseReapTimer) {
+        clearInterval(hostBrowseReapTimer);
+        hostBrowseReapTimer = null;
+      }
     },
   };
   ctx.llm.setProtection(protection);
   ctx.ai = new AiTaskService(db, allowlist, approvals, host, audit, ctx.llm, () => ctx.protection);
 
   // P7: periodic protection probe (5 min) + daily inventory snapshot
-  if (process.env.YSK_DISABLE_SCHEDULER !== '1') {
+  if (!opts.skipBackgroundTimers && process.env.YSK_DISABLE_SCHEDULER !== '1') {
     scheduler.every(
       'metrics-history',
       30_000,
@@ -335,6 +369,32 @@ export function createAppContext(versionOrOpts: string | CreateAppContextOptions
         await ctx.runAutoProtection();
       },
       { runImmediately: process.env.YSK_PROBE_ON_START === '1' },
+    );
+    // Proactive outbound alerting evaluation (Disk >= 85%, CPU/Mem >= 90%, SSL <= 14d, failed systemd units)
+    const alertMs = Number(process.env.YSK_ALERTS_INTERVAL_MS ?? 5 * 60_000);
+    scheduler.every(
+      'proactive-alerts',
+      Number.isFinite(alertMs) && alertMs >= 10_000 ? alertMs : 5 * 60_000,
+      async () => {
+        try {
+          const { evaluateAndDispatchAlerts } = await import('ysk-server-core');
+          const r = await evaluateAndDispatchAlerts({ db, host, dataDir });
+          if (r.dispatched.length > 0) {
+            audit.append({
+              actor: 'system',
+              action: 'monitoring.alerts.dispatched',
+              detail: {
+                dispatched: r.dispatched.map((e) => e.key),
+                suppressed: r.suppressedByCooldown,
+              },
+              ok: r.ok,
+            });
+          }
+        } catch {
+          /* next interval retries */
+        }
+      },
+      { runImmediately: process.env.YSK_ALERTS_ON_START === '1' },
     );
     // Automatic updates scan (packages + panel self-check). Interval from settings.
     // Does NOT apt-upgrade — scan + cache only.
@@ -751,11 +811,14 @@ export function createAppContext(versionOrOpts: string | CreateAppContextOptions
   }
 
   // Host-browse: kill Chromium + ephemeral users when panel leaves (no heartbeat)
-  setInterval(() => {
-    void ctx.hostBrowse.reapStaleSessions(45_000).catch(() => {
-      /* non-fatal */
-    });
-  }, 15_000);
+  if (!opts.skipBackgroundTimers) {
+    hostBrowseReapTimer = setInterval(() => {
+      void ctx.hostBrowse.reapStaleSessions(45_000).catch(() => {
+        /* non-fatal */
+      });
+    }, 15_000);
+    hostBrowseReapTimer.unref?.();
+  }
 
   return ctx;
 }

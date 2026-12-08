@@ -46,6 +46,18 @@
   min-width: 0.25rem;
 }
 
+@media (max-width: 640px) {
+  .bt-toolbar__search {
+    width: 100%;
+    max-width: none;
+    flex: 1 1 100%;
+  }
+
+  .bt-toolbar__spacer {
+    display: none;
+  }
+}
+
 /* Prevent SegRadio / filter from eating full row width */
 .bt-toolbar .seg-radio,
 .bt-toolbar [role='radiogroup'] {
@@ -151,8 +163,8 @@
 
 .bt-chip--ok {
   border-color: rgba(34, 197, 94, 0.35);
-  background: rgba(34, 197, 94, 0.08);
-  color: #15803d;
+  background: rgba(34, 197, 94, 0.12);
+  color: var(--ok);
 }
 
 .bt-chip--todo {
@@ -188,22 +200,26 @@
   text-transform: uppercase;
   padding: 0.18rem 0.4rem;
   border-radius: 0.3rem;
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid rgba(59, 130, 246, 0.25);
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--brand-blue);
+  border: 1px solid rgba(59, 130, 246, 0.28);
   line-height: 1.2;
 }
 
 .bt-announce__proto--ws {
-  background: #f5f3ff;
-  color: #6d28d9;
-  border-color: rgba(109, 40, 217, 0.25);
+  background: rgba(139, 92, 246, 0.14);
+  color: #7c3aed;
+  border-color: rgba(139, 92, 246, 0.28);
+}
+
+:root[data-theme='dark'] .bt-announce__proto--ws {
+  color: #c4b5fd;
 }
 
 .bt-announce__proto--udp {
-  background: #ecfdf5;
-  color: #047857;
-  border-color: rgba(4, 120, 87, 0.25);
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--ok);
+  border-color: rgba(16, 185, 129, 0.28);
 }
 
 .bt-announce__url {

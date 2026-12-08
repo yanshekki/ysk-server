@@ -39,6 +39,38 @@ export interface ZoneFileResult {
   applyStatus: 'written' | 'applied' | 'failed';
 }
 
+function stripDnsCtl(s: string): string {
+  return String(s ?? '').replace(/[\r\n\0]+/g, '').trim();
+}
+
+/**
+ * Format TXT RDATA as one or more RFC 1035 <=255-byte quoted character-strings
+ * (e.g. `"chunk1" "chunk2"` for 2048-bit DKIM records).
+ */
+export function formatBindTxtRdata(raw: string): string {
+  const clean = stripDnsCtl(raw);
+  if (!clean) return '""';
+  const chunks: string[] = [];
+  let current = '';
+  let currentBytes = 0;
+  for (const ch of clean) {
+    const escaped = ch === '\\' || ch === '"' ? `\\${ch}` : ch;
+    const byteLen = Buffer.byteLength(escaped, 'utf8');
+    if (currentBytes + byteLen > 255 && current.length > 0) {
+      chunks.push(`"${current}"`);
+      current = escaped;
+      currentBytes = byteLen;
+    } else {
+      current += escaped;
+      currentBytes += byteLen;
+    }
+  }
+  if (current.length > 0 || chunks.length === 0) {
+    chunks.push(`"${current}"`);
+  }
+  return chunks.join(' ');
+}
+
 function assertZoneName(zone: string): string {
   const z = zone.trim().toLowerCase().replace(/\.$/, '');
   if (!z || z.length > 253 || !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(z) || z.includes('..')) {
@@ -115,11 +147,11 @@ export function renderBindZoneFile(input: {
   const retry = clamp(input.soaRetry, 3600, 300, 86400);
   const expire = clamp(input.soaExpire, 1209600, 86400, 86400 * 365);
   const minimum = clamp(input.soaMinimum, ttl, 30, 86400 * 7);
-  let ns = (input.nsName ?? `ns1.${zone}.`).trim();
+  let ns = stripDnsCtl(input.nsName ?? `ns1.${zone}.`);
   if (!ns.endsWith('.')) ns = `${ns}.`;
-  let ns2 = (input.ns2Name ?? '').trim();
+  let ns2 = stripDnsCtl(input.ns2Name ?? '');
   if (ns2 && !ns2.endsWith('.')) ns2 = `${ns2}.`;
-  let rname = (input.hostmaster ?? `hostmaster.${zone}.`).trim().replace(/@/g, '.');
+  let rname = stripDnsCtl(input.hostmaster ?? `hostmaster.${zone}.`).replace(/@/g, '.');
   if (!rname.endsWith('.')) rname = `${rname}.`;
   const dataRecords =
     input.records ??
@@ -154,34 +186,36 @@ export function renderBindZoneFile(input: {
   }
 
   for (const r of dataRecords) {
-    const name = r.name === '@' ? '@' : r.name.replace(/\.$/, '');
+    const rawName = stripDnsCtl(r.name);
+    const name = rawName === '@' ? '@' : rawName.replace(/\.$/, '');
+    const rawVal = stripDnsCtl(String(r.value ?? ''));
     if (r.type === 'TXT') {
-      lines.push(`${name}\tIN\tTXT\t"${String(r.value).replace(/"/g, '\\"')}"`);
+      lines.push(`${name}\tIN\tTXT\t${formatBindTxtRdata(rawVal)}`);
     } else if (r.type === 'CNAME') {
-      const v = r.value.endsWith('.') ? r.value : `${r.value}.`;
+      const v = rawVal.endsWith('.') ? rawVal : `${rawVal}.`;
       lines.push(`${name}\tIN\tCNAME\t${v}`);
     } else if (r.type === 'A' || r.type === 'AAAA') {
       // Validate address family for safety
-      if (r.type === 'A' && isValidIp(r.value) && ipFamily(r.value) !== 4) {
+      if (r.type === 'A' && isValidIp(rawVal) && ipFamily(rawVal) !== 4) {
         throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n0069'), {
           httpStatus: 400,
-          details: { value: r.value },
+          details: { value: rawVal },
         });
       }
-      if (r.type === 'AAAA' && isValidIp(r.value) && ipFamily(r.value) !== 6) {
+      if (r.type === 'AAAA' && isValidIp(rawVal) && ipFamily(rawVal) !== 6) {
         throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n0071'), {
           httpStatus: 400,
-          details: { value: r.value },
+          details: { value: rawVal },
         });
       }
-      lines.push(`${name}\tIN\t${r.type}\t${r.value}`);
+      lines.push(`${name}\tIN\t${r.type}\t${rawVal}`);
     } else if (r.type === 'MX') {
-      lines.push(`${name}\tIN\tMX\t${r.value}`);
+      lines.push(`${name}\tIN\tMX\t${rawVal}`);
     } else if (r.type === 'NS') {
-      const v = r.value.endsWith('.') ? r.value : `${r.value}.`;
+      const v = rawVal.endsWith('.') ? rawVal : `${rawVal}.`;
       lines.push(`${name}\tIN\tNS\t${v}`);
     } else if (r.type === 'SRV' || r.type === 'CAA') {
-      lines.push(`${name}\tIN\t${r.type}\t${r.value}`);
+      lines.push(`${name}\tIN\t${r.type}\t${rawVal}`);
     }
   }
   // Optional apex/www AAAA when serverIpv6 set and template records lack AAAA
@@ -509,9 +543,9 @@ export function appendManagedDnsRecord(input: {
   ttl?: number;
 }): { ok: boolean; notes: string[]; zonePath?: string } {
   const zone = assertZoneName(input.zone);
-  const type = String(input.type ?? '').trim().toUpperCase();
-  const data = String(input.data ?? '').trim();
-  const nameRaw = String(input.name ?? '').trim() || '@';
+  const type = stripDnsCtl(String(input.type ?? '')).toUpperCase();
+  const data = stripDnsCtl(String(input.data ?? ''));
+  const nameRaw = stripDnsCtl(String(input.name ?? '')) || '@';
   if (!DNS_RECORD_TYPES.has(type) || !data) {
     return { ok: false, notes: ['need --type A|AAAA|TXT|CNAME|MX|NS and --data'] };
   }
@@ -528,7 +562,11 @@ export function appendManagedDnsRecord(input: {
         : nameRaw.replace(/\.$/, '');
   const ttl = Number.isFinite(input.ttl) && (input.ttl ?? 0) > 0 ? String(input.ttl) : '';
   const value =
-    type === 'TXT' && !data.startsWith('"') ? `"${data.replace(/"/g, '\\"')}"` : data;
+    type === 'TXT'
+      ? data.startsWith('"') && data.endsWith('"') && Buffer.byteLength(data, 'utf8') <= 257
+        ? data
+        : formatBindTxtRdata(data.startsWith('"') && data.endsWith('"') ? data.slice(1, -1) : data)
+      : data;
   const line = ttl
     ? `${owner}\t${ttl}\tIN\t${type}\t${value}`
     : `${owner}\tIN\t${type}\t${value}`;

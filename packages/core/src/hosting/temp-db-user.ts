@@ -5,8 +5,9 @@ import { tl } from 'ysk-server-shared';
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { JsonStore } from '../db/store.js';
-import type { HostExecutor } from '../host/executor.js';
+import { LocalHostExecutor, type HostExecutor } from '../host/executor.js';
 import { escapeMysqlString, validateMysqlIdent } from './db-client.js';
+import { shellQuote } from './project-user-run.js';
 
 export type TempDbUser = {
   id: string;
@@ -110,10 +111,10 @@ export async function createTempReadonlyUser(input: {
       row.apply_status = 'blocked';
       notes.push(tl('notes.auto.n1157'));
     } else if (input.engine === 'postgres') {
-      // Identifiers already validated; password dollar-quoted to avoid injection
-      const sql = `DO $$ BEGIN CREATE ROLE ${username} LOGIN PASSWORD $ysk$${password}$ysk$; EXCEPTION WHEN duplicate_object THEN NULL; END $$; GRANT CONNECT ON DATABASE ${input.database} TO ${username}; GRANT USAGE ON SCHEMA public TO ${username}; GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${username};`;
+      // Identifiers already validated; direct runuser argv avoids bash double-quote $$ PID expansion!
+      const sql = `DO $do$ BEGIN CREATE ROLE ${username} LOGIN PASSWORD $ysk$${password}$ysk$; EXCEPTION WHEN duplicate_object THEN NULL; END $do$; GRANT CONNECT ON DATABASE ${input.database} TO ${username}; GRANT USAGE ON SCHEMA public TO ${username}; GRANT SELECT ON ALL TABLES IN SCHEMA public TO ${username};`;
       const r = await input.host.runCommand(
-        ['bash', '-c', `sudo -u postgres psql -d ${JSON.stringify(input.database)} -c ${JSON.stringify(sql)} 2>&1`],
+        ['runuser', '-u', 'postgres', '--', 'psql', '-v', 'ON_ERROR_STOP=1', '-d', input.database, '-c', sql],
         { timeoutMs: 30_000 },
       );
       if (r.exitCode === 0) {
@@ -134,7 +135,7 @@ export async function createTempReadonlyUser(input: {
         [
           'bash',
           '-c',
-          `mysql -e ${JSON.stringify(sql)} 2>&1 || mariadb -e ${JSON.stringify(sql)} 2>&1`,
+          `mysql -e ${shellQuote(sql)} 2>&1 || mariadb -e ${shellQuote(sql)} 2>&1`,
         ],
         { timeoutMs: 30_000 },
       );
@@ -161,14 +162,64 @@ export async function createTempReadonlyUser(input: {
     notes };
 }
 
-export function revokeTempDbUser(db: JsonStore, id: string): { ok: boolean; notes: string[] } {
+async function dropTempDbUserOnHost(
+  host: HostExecutor,
+  u: Pick<TempDbUser, 'engine' | 'username'>,
+): Promise<{ ok: boolean; detail?: string }> {
+  validateMysqlIdent(u.username, 'username');
+  if (u.engine === 'postgres') {
+    const sql = `REASSIGN OWNED BY ${u.username} TO postgres; DROP OWNED BY ${u.username}; DROP ROLE IF EXISTS ${u.username};`;
+    const r = await host.runCommand(
+      ['runuser', '-u', 'postgres', '--', 'psql', '-d', 'postgres', '-c', sql],
+      { timeoutMs: 15_000 },
+    );
+    if (r.exitCode === 0) return { ok: true };
+    // Role might own nothing yet (REASSIGN OWNED fails if role missing); ensure DROP ROLE IF EXISTS still runs
+    const r2 = await host.runCommand(
+      ['runuser', '-u', 'postgres', '--', 'psql', '-d', 'postgres', '-c', `DROP ROLE IF EXISTS ${u.username};`],
+      { timeoutMs: 15_000 },
+    );
+    return { ok: r2.exitCode === 0, detail: (r2.stderr || r2.stdout || r.stderr).slice(0, 160) };
+  }
+  const sql = `DROP USER IF EXISTS '${u.username}'@'localhost'; FLUSH PRIVILEGES;`;
+  const r = await host.runCommand(
+    [
+      'bash',
+      '-c',
+      `mysql -e ${shellQuote(sql)} 2>&1 || mariadb -e ${shellQuote(sql)} 2>&1`,
+    ],
+    { timeoutMs: 15_000 },
+  );
+  return { ok: r.exitCode === 0, detail: (r.stderr || r.stdout).slice(0, 160) };
+}
+
+export function revokeTempDbUser(
+  db: JsonStore,
+  id: string,
+  host?: HostExecutor,
+): { ok: boolean; notes: string[] } {
   const all = loadTemp(db);
+  const target = all.find((u) => u.id === id);
+  if (!target) return { ok: false, notes: [tl('notes.notFound')] };
   const next = all.filter((u) => u.id !== id);
-  if (next.length === all.length) return { ok: false, notes: [tl('notes.notFound')] };
   saveTemp(db, next);
+  const notes = [tl('notes.auto.n0776')];
+  const execHost =
+    host ??
+    (process.env.YSK_EXECUTE === '1' &&
+    typeof process.getuid === 'function' &&
+    process.getuid() === 0
+      ? new LocalHostExecutor({ executeEnabled: true })
+      : undefined);
+  if (execHost && execHost.executeEnabled() && execHost.isRoot()) {
+    void dropTempDbUserOnHost(execHost, target).catch(() => {
+      /* non-fatal background drop */
+    });
+    notes.push(`DROP ${target.engine === 'postgres' ? 'ROLE' : 'USER'} IF EXISTS ${target.username} dispatched`);
+  }
   return {
     ok: true,
-    notes: [tl('notes.auto.n0776')] };
+    notes };
 }
 
 /**
@@ -208,42 +259,22 @@ export async function expireTempDbUsers(input: {
         next.push(row);
         continue;
       }
-      if (u.engine === 'postgres') {
-        const sql = `REASSIGN OWNED BY ${u.username} TO postgres; DROP OWNED BY ${u.username}; DROP ROLE IF EXISTS ${u.username};`;
-        const r = await input.host.runCommand(
-          [
-            'bash',
-            '-c',
-            `sudo -u postgres psql -d postgres -c ${JSON.stringify(sql)} 2>&1`,
-          ],
-          { timeoutMs: 15_000 },
+      const dropRes = await dropTempDbUserOnHost(input.host, u);
+      if (dropRes.ok) {
+        dropped++;
+        notes.push(
+          u.engine === 'postgres'
+            ? `${u.username}: PostgreSQL role dropped`
+            : `${u.username}: MySQL user dropped`,
         );
-        if (r.exitCode === 0) {
-          dropped++;
-          notes.push(`${u.username}: PostgreSQL role dropped`);
-          // remove from store after drop
-          continue;
-        }
-        notes.push(tl('notes.auto.t0264', { v0: (u.username), v1: ((r.stderr || r.stdout).slice(0, 120)) }));
-        next.push(row);
-      } else {
-        const sql = `DROP USER IF EXISTS '${u.username}'@'localhost'; FLUSH PRIVILEGES;`;
-        const r = await input.host.runCommand(
-          [
-            'bash',
-            '-c',
-            `mysql -e ${JSON.stringify(sql)} 2>&1 || mariadb -e ${JSON.stringify(sql)} 2>&1`,
-          ],
-          { timeoutMs: 15_000 },
-        );
-        if (r.exitCode === 0) {
-          dropped++;
-          notes.push(`${u.username}: MySQL user dropped`);
-          continue;
-        }
-        notes.push(tl('notes.auto.t0265', { v0: (u.username), v1: ((r.stderr || r.stdout).slice(0, 120)) }));
-        next.push(row);
+        continue;
       }
+      notes.push(
+        u.engine === 'postgres'
+          ? tl('notes.auto.t0264', { v0: (u.username), v1: (dropRes.detail ?? '') })
+          : tl('notes.auto.t0265', { v0: (u.username), v1: (dropRes.detail ?? '') }),
+      );
+      next.push(row);
     } else {
       next.push(row);
       notes.push(tl('notes.auto.t0266', { v0: (u.username) }));

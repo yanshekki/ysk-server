@@ -10,6 +10,7 @@ import type { ApplyStatus } from 'ysk-server-shared';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { shellQuote } from './project-user-run.js';
 import { shellBinExists } from './software-probe/index.js';
 
 export type DnsClusterPeer = {
@@ -194,8 +195,8 @@ const REMOTE_PROBE_SCRIPT = (zonePath: string) =>
     '  if systemctl is-active --quiet "$u" 2>/dev/null; then svc=$u; break; fi',
     'done',
     'echo ACTIVE:$svc',
-    `if [ -d ${JSON.stringify(zonePath)} ]; then echo ZONE_DIR:ok; else echo ZONE_DIR:missing; fi`,
-    `ls ${JSON.stringify(zonePath)}/*.zone 2>/dev/null | wc -l | awk '{print "ZONE_FILES:"$1}'`,
+    `if [ -d ${shellQuote(zonePath)} ]; then echo ZONE_DIR:ok; else echo ZONE_DIR:missing; fi`,
+    `ls ${shellQuote(zonePath)}/*.zone 2>/dev/null | wc -l | awk '{print "ZONE_FILES:"$1}'`,
   ].join('\n');
 
 /**
@@ -267,7 +268,7 @@ export function remoteReloadScriptForPeer(peerZonePath: string): string {
     : p.includes('/dns/')
       ? p.replace(/\/dns\/.*$/, '')
       : p;
-  return `export YSK_DATA_DIR=${JSON.stringify(dataDir)}; export YSK_ZONE_DIR=${JSON.stringify(p)}; ${REMOTE_RELOAD_SCRIPT}`;
+  return `export YSK_DATA_DIR=${shellQuote(dataDir)}; export YSK_ZONE_DIR=${shellQuote(p)}; ${REMOTE_RELOAD_SCRIPT}`;
 }
 
 /**
@@ -534,7 +535,7 @@ export async function pushDnsZonesToCluster(input: {
     await sshOnPeer(
       input.host,
       peer,
-      `mkdir -p ${JSON.stringify(peer.path)}`,
+      `mkdir -p ${shellQuote(peer.path)}`,
       { dataDir: input.dataDir, timeoutMs: 15_000 },
     );
 

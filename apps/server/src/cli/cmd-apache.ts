@@ -27,16 +27,6 @@ import { cliPositionals } from '../cli-argv.js';
 import type { AppContext } from '../app-context.js';
 import type { CliHelpers } from './cmd-vpn.js';
 
-function needExecute(
-  h: CliHelpers,
-  args: string[],
-  msg: string,
-): number | null {
-  if (h.wantsHostExecute(args)) return null;
-  h.printJson({ ok: false, blocked: true, dryRun: true, notes: [msg] });
-  return 3;
-}
-
 export async function runApacheCommand(
   ctx: AppContext,
   args: string[],
@@ -44,8 +34,32 @@ export async function runApacheCommand(
   h: CliHelpers,
 ): Promise<number> {
   void _json;
+  const needExecute = (
+    helper: CliHelpers,
+    argv: string[],
+    msg: string,
+  ): number | null => {
+    if (helper.wantsHostExecute(argv) && ctx.host.executeEnabled()) return null;
+    helper.printJson({
+      ok: false,
+      blocked: true,
+      dryRun: true,
+      requiresExecute: true,
+      notes: [msg],
+    });
+    return 3;
+  };
   const tokens = cliPositionals(args);
   const sub = tokens[1] ?? 'sites';
+  if (sub === 'help' || h.hasFlag(args, '--help') || h.hasFlag(args, '-h')) {
+    const usage = 'Usage: ysk-server apache sites|settings [sub…] [--execute] [--json]';
+    if (h.hasFlag(args, '--json')) {
+      h.printJson({ ok: true, command: 'apache', usage });
+    } else {
+      process.stderr.write(`${usage}\n`);
+    }
+    return 0;
+  }
 
   if (sub === 'sites' || sub === 'list' || sub === 'status') {
     const action =

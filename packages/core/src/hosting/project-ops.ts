@@ -33,6 +33,7 @@ import {
   defaultProcessCommands,
   defaultRuntimeVersion,
   detectBunEntry,
+  detectInstalledPhpVersion,
   detectJavaEntry,
   isProcessRuntime,
   renderProcessUnit,
@@ -89,11 +90,20 @@ import { loadRealIpConfig, type RealIpProviderId } from './real-ip/index.js';
 import { applyProjectWebGroupAccess } from './project-web-group.js';
 import {
   assertOsIsolationForDeploy,
+  buildCleanProjectEnv,
   canRunAsProjectUser,
+  canSignalProjectPid,
   chownProjectHome,
   runAsProjectUser,
   shellQuote,
   spawnAsProjectUser } from './project-user-run.js';
+import {
+  createProjectReleaseSnapshot,
+  readProjectReleases,
+  restoreProjectReleaseFiles,
+  runNodeProjectBuildPipeline,
+  type ProjectReleaseMeta,
+} from './project-releases.js';
 import {
   applyOsUserLimits,
   chownHomeNow,
@@ -253,6 +263,8 @@ export class ProjectOpsService {
       enableSystemd?: boolean;
       /** Prefer PM2 when not using systemd (needs YSK_EXECUTE + pm2 on PATH) */
       preferPm2?: boolean;
+      skipBuild?: boolean;
+      skipSnapshot?: boolean;
       healthTimeoutMs?: number;
       memoryMax?: string;
       cpuQuotaPercent?: number;
@@ -339,13 +351,58 @@ export class ProjectOpsService {
 
     const unitName = `ysk-project-${row.linux_user}.service`;
 
+    // Run Node build pipeline (`npm ci` / `npm run build`) BEFORE stopping the live app
+    // so a broken build never causes downtime!
+    const preAppDir = join(row.home_dir, 'app');
+    mkdirSync(preAppDir, { recursive: true });
+    await chownProjectHome(this.host, row, notes);
+    const buildRes = await runNodeProjectBuildPipeline({
+      host: this.host,
+      row,
+      appDir: preAppDir,
+      nodeBinary,
+      skipBuild: opts.skipBuild,
+      extraEnv: tuningEnv,
+      notes,
+    });
+    if (!buildRes.ok) {
+      this.projects.updateRuntimeState(projectId, {
+        process_status: 'failed',
+        status: 'failed',
+        last_health: {
+          ok: false,
+          error: buildRes.error ?? 'Node build failed',
+          at: new Date().toISOString(),
+        },
+        last_deploy_at: new Date().toISOString(),
+        last_deploy_notes: clipDeployNotes(notes),
+      });
+      return {
+        ok: false,
+        projectId,
+        port,
+        processStatus: 'failed',
+        listening: false,
+        notes,
+        written,
+        degraded: true,
+        deployMode: 'none',
+        requiresRoot: !this.host.isRoot(),
+        requiresExecute: !this.host.executeEnabled(),
+      };
+    }
+
     // Clean slate: always release both runners before starting one (systemd↔PM2 switch)
     if (this.host.executeEnabled()) {
       if (this.host.isRoot()) {
         const stopNotes = await stopAndDisableProjectUnit(this.host, unitName);
         notes.push(...stopNotes);
       }
-      const pm2Stop = await applyPm2Stop({ host: this.host, linuxUser: row.linux_user });
+      const pm2Stop = await applyPm2Stop({
+        host: this.host,
+        linuxUser: row.linux_user,
+        homeDir: row.home_dir,
+      });
       notes.push(...pm2Stop.notes);
     }
     await this.stopProcess(row, notes);
@@ -366,7 +423,7 @@ export class ProjectOpsService {
       entry,
       port,
       host: this.host,
-      enableService: preferSystemd,
+      enableService: false,
       nodeBinary,
       memoryMax,
       cpuQuotaPercent,
@@ -457,9 +514,12 @@ export class ProjectOpsService {
       }
     }
 
-    // PM2 when not on systemd (explicit enableSystemd:false or systemd failed)
+    // PM2 when not on systemd (always runs under runuser -u <linuxUser> when linux_user is set; never root PM2!)
     const tryPm2 =
-      deployMode !== 'systemd' && opts.preferPm2 !== false && this.host.executeEnabled();
+      deployMode !== 'systemd' &&
+      opts.preferPm2 !== false &&
+      this.host.executeEnabled() &&
+      (!isolatedDeploy || Boolean(row.linux_user));
 
     if (tryPm2) {
       // Belt-and-suspenders: unit must stay down so PM2 can bind PORT
@@ -513,12 +573,12 @@ export class ProjectOpsService {
           host: this.host,
           shellCmd,
           cwd: appDir,
-          env: {
-            ...process.env,
+          env: buildCleanProjectEnv(row, {
             NODE_ENV: 'production',
             PORT: String(port),
             HOST: '127.0.0.1',
-            ...tuningEnv },
+            ...tuningEnv,
+          }),
           logOutFd: outFd,
           logErrFd: errFd,
           notes });
@@ -639,7 +699,20 @@ export class ProjectOpsService {
       detail: { port, pid, health, listening, nginxPath, deployMode, degraded, ...live },
       ok: health.ok && listening });
 
-    notes.push(tl('notes.auto.t0172', { v0: nodeBinary }));
+    if (health.ok && listening && !opts.skipSnapshot) {
+      const snap = createProjectReleaseSnapshot({
+        homeDir: row.home_dir,
+        projectId,
+        actor: opts.actor,
+        runtime: row.runtime,
+        runtimeVersion: nodeVer,
+        entry,
+        gitCommit: row.git_commit,
+        deployMode,
+      });
+      if (snap) notes.push(`Release snapshot saved: ${snap.id}`);
+    }
+
     return {
       ok: health.ok && listening,
       projectId,
@@ -680,7 +753,11 @@ export class ProjectOpsService {
       notes.push(`systemctl stop ${unitName} exit=${r.exitCode}`);
     }
     if (this.host.executeEnabled()) {
-      const pm2Stop = await applyPm2Stop({ host: this.host, linuxUser: row.linux_user });
+      const pm2Stop = await applyPm2Stop({
+        host: this.host,
+        linuxUser: row.linux_user,
+        homeDir: row.home_dir,
+      });
       notes.push(...pm2Stop.notes);
     }
     await this.stopProcess(row, notes);
@@ -716,6 +793,7 @@ export class ProjectOpsService {
       actor: string;
       ssl?: boolean;
       reload?: boolean;
+      skipSnapshot?: boolean;
     },
   ): Promise<OpsApplyResult> {
     const row = this.require(projectId);
@@ -845,6 +923,18 @@ export class ProjectOpsService {
       resource: projectId,
       detail: { nginxPath, docRoot, nginxReloaded },
       ok: true });
+
+    if (!opts.skipSnapshot) {
+      const snap = createProjectReleaseSnapshot({
+        homeDir: row.home_dir,
+        projectId,
+        actor: opts.actor,
+        runtime: row.runtime,
+        gitCommit: row.git_commit,
+        deployMode: 'static_nginx',
+      });
+      if (snap) notes.push(`Release snapshot saved: ${snap.id}`);
+    }
 
     return {
       ok: true,
@@ -1053,18 +1143,26 @@ export class ProjectOpsService {
           upstream: `http://127.0.0.1:${port}`,
           ...commonSsl });
       } else {
-      // Nginx → Apache backend → PHP-FPM (never direct fastcgi from nginx)
-      kind = 'php-apache';
-      const docRoot = resolveProjectDocRoot(row);
-      const phpVer = selectPhpRuntime(row.runtime_version || '8.2').version;
-      const fpmSocket = `/run/php/php${phpVer}-fpm-${row.linux_user}.sock`;
-      conf = renderNginxPhpFpm({
-        serverName,
-        docRoot,
-        fpmSocket,
-        apacheUpstream: apacheBackendUpstream(),
-        ...commonSsl });
-
+        const docRoot = resolveProjectDocRoot(row);
+        const phpVer = selectPhpRuntime(
+          row.runtime_version || detectInstalledPhpVersion(this.host),
+        ).version;
+        const fpmSocket = `/run/php/php${phpVer}-fpm-${row.linux_user}.sock`;
+        const lastDeployMode = String(
+          (row.last_health as { deployMode?: string } | undefined)?.deployMode ?? '',
+        );
+        const useDirectFastcgi =
+          lastDeployMode === 'php_fpm' ||
+          (lastDeployMode !== 'php_apache_fpm' && this.host.pathExists(fpmSocket));
+        kind = useDirectFastcgi ? 'php-fpm-direct' : 'php-apache';
+        conf = renderNginxPhpFpm({
+          serverName,
+          docRoot,
+          fpmSocket,
+          ...(useDirectFastcgi
+            ? { directFastcgi: true }
+            : { apacheUpstream: apacheBackendUpstream() }),
+          ...commonSsl });
       }
     } else {
       // Process runtimes: require a real port — never invent 3000/3100
@@ -1385,11 +1483,15 @@ export class ProjectOpsService {
     actor: string,
   ): Promise<OpsApplyResult> {
     const row = this.require(projectId);
-    const serverName = buildServerNameList(
-      row.domain ?? `${row.linux_user}.local`,
-      row.domain_aliases,
-    );
-    const conf = renderNginxSuspended(serverName);
+    const primary = row.domain ?? `${row.linux_user}.local`;
+    const serverName = buildServerNameList(primary, row.domain_aliases);
+    const cert = resolveBestCertPaths(this.dataDir, primary);
+    const conf = renderNginxSuspended(serverName, {
+      ssl: cert.exists,
+      sslCertificate: cert.exists ? cert.fullchain : undefined,
+      sslCertificateKey: cert.exists ? cert.privkey : undefined,
+      bindIp: row.bind_ip,
+    });
     const nginxPath = writeManagedNginxConf(this.dataDir, `${row.linux_user}.conf`, conf);
     const systemDir =
       this.host.executeEnabled() && this.host.isRoot() ? '/etc/nginx/conf.d' : undefined;
@@ -1555,7 +1657,8 @@ export class ProjectOpsService {
       if (row.runtime === 'node') {
         redeployResult = await this.deployNode(projectId, {
           actor: opts.actor,
-          entry: savedEntry });
+          entry: savedEntry,
+          skipBuild: opts.skipBuild });
         notes.push(...redeployResult.notes);
       } else if (row.runtime === 'static') {
         redeployResult = await this.deployStatic(projectId, { actor: opts.actor });
@@ -1973,11 +2076,15 @@ export class ProjectOpsService {
       actor: string;
       port?: number;
       phpVersion?: string;
+      /** Opt-in Apache :8080 `.htaccess` backend mode (default false → direct Nginx → PHP-FPM socket) */
       enableApache?: boolean;
-      /** Prefer production Apache+FPM path (default true when root+EXECUTE) */
+      /** Prefer direct Nginx → PHP-FPM Unix socket FastCGI mode */
+      directFastcgi?: boolean;
+      /** Prefer production PHP-FPM path (default true when root+EXECUTE) */
       preferFpm?: boolean;
-      /** Force php -S even if FPM/Apache available */
+      /** Force dev `php -S` built-in server (only used when forceBuiltin === true) */
       forceBuiltin?: boolean;
+      skipSnapshot?: boolean;
       healthTimeoutMs?: number;
     },
   ): Promise<OpsApplyResult> {
@@ -2025,23 +2132,22 @@ export class ProjectOpsService {
       .map((a) => String(a).trim())
       .filter(Boolean);
 
-    const phpVersion = opts.phpVersion ?? row.runtime_version ?? '8.2';
+    const phpVersion =
+      opts.phpVersion ?? row.runtime_version ?? detectInstalledPhpVersion(this.host);
     const phpRt = selectPhpRuntime(phpVersion);
     if (opts.phpVersion && opts.phpVersion !== row.runtime_version) {
       this.projects.updateMeta(projectId, { runtime_version: phpRt.version });
       notes.push(tl('notes.auto.t0195', { v0: (phpRt.version) }));
     }
-    // Production = Nginx → Apache → FPM (default on when root+EXECUTE)
     const canProd =
       this.host.executeEnabled() &&
       this.host.isRoot() &&
       opts.forceBuiltin !== true &&
       opts.preferFpm !== false;
 
-    // FPM first so Apache SetHandler sock exists when site reloads
     const mergedIni = mergePhpIni(
-      loadPhpIniSettings(this.dataDir, phpVersion),
-      loadProjectPhpIni(this.dataDir, projectId, phpVersion),
+      loadPhpIniSettings(this.dataDir, phpRt.version),
+      loadProjectPhpIni(this.dataDir, projectId, phpRt.version),
     );
     const adminValueLines = renderPhpAdminValueLines(mergedIni);
     if (adminValueLines.length) {
@@ -2051,27 +2157,27 @@ export class ProjectOpsService {
       dataDir: this.dataDir,
       poolName: row.linux_user,
       linuxUser: row.linux_user,
-      phpVersion,
+      phpVersion: phpRt.version,
       host: this.host,
       enable: canProd,
       adminValueLines });
     written.push(...fpm.written);
     notes.push(...fpm.notes);
 
-    // Apache vhost always enabled on production path (Nginx must proxy via Apache)
+    // Apache `:8080` is opt-in `.htaccess` mode (`enableApache: true`); default production uses direct Nginx → PHP-FPM socket
     const apply = await applyPhpHosting({
       dataDir: this.dataDir,
       domain,
       serverAliases: aliases,
       docRoot,
-      phpVersion,
+      phpVersion: phpRt.version,
       poolName: row.linux_user,
       host: this.host,
-      enableSite: canProd || opts.enableApache === true,
+      enableSite: Boolean(canProd && opts.enableApache === true),
       projects: this.projects.list().map((p) => ({ ...p }) as Record<string, unknown>),
     });
     await chownProjectHome(this.host, row, notes);
-    // Re-apply ysk-web so Apache/www-data can read DocumentRoot after chown
+    // Re-apply ysk-web so Nginx/Apache/www-data can read DocumentRoot after chown
     const wg = await applyProjectWebGroupAccess({
       host: this.host,
       linuxUser: row.linux_user,
@@ -2084,10 +2190,10 @@ export class ProjectOpsService {
 
     await this.stopProcess(row, notes);
 
-    // —— Production: FPM + Apache site → Nginx proxy_pass Apache ——
-    if (fpm.enabled && apply.siteEnabled) {
-      const fpmSocket =
-        `/run/php/php${phpRt.version}-fpm-${row.linux_user}.sock`;
+    const fpmSocket = `/run/php/php${phpRt.version}-fpm-${row.linux_user}.sock`;
+
+    // —— Production Option A: Opt-in Apache `.htaccess` mode (Nginx → Apache :8080 → PHP-FPM) ——
+    if (fpm.enabled && apply.siteEnabled && opts.directFastcgi !== true) {
       const authPhp = await this.writeProjectHtpasswd(row);
       const certProd = resolveBestCertPaths(this.dataDir, domain);
       const conf = renderNginxPhpFpm({
@@ -2111,7 +2217,6 @@ export class ProjectOpsService {
       notes.push(tl('notes.auto.t0197', { v0: (nginxPath) }));
       notes.push(`nginx proxy_pass ${apply.apacheUpstream} → Apache → FPM ${fpmSocket}`);
 
-      // best-effort system sync + nginx -t + reload
       let nginxReloaded = false;
       if (this.host.executeEnabled() && this.host.isRoot()) {
         const sync = await syncNginxConfigs({
@@ -2163,6 +2268,19 @@ export class ProjectOpsService {
         },
         ok: true });
 
+      if (!opts.skipSnapshot) {
+        const snap = createProjectReleaseSnapshot({
+          homeDir: row.home_dir,
+          projectId,
+          actor: opts.actor,
+          runtime: row.runtime,
+          runtimeVersion: phpRt.version,
+          gitCommit: row.git_commit,
+          deployMode: 'php_apache_fpm',
+        });
+        if (snap) notes.push(`Release snapshot saved: ${snap.id}`);
+      }
+
       return {
         ok: true,
         projectId,
@@ -2179,15 +2297,167 @@ export class ProjectOpsService {
         nginxReloaded };
     }
 
-    if (canProd && (!fpm.enabled || !apply.siteEnabled)) {
-      notes.push(
-        `Production path incomplete (fpm=${fpm.enabled} apacheSite=${apply.siteEnabled}) — falling back to php -S (degraded)`,
-      );
-    } else {
-      notes.push(
-        tl('notes.auto.n1269'),
-      );
+    // —— Production Option B (Default): Direct Nginx → PHP-FPM Unix Socket ——
+    if (
+      opts.forceBuiltin !== true &&
+      (fpm.enabled || (canProd && this.host.pathExists(fpmSocket)))
+    ) {
+      const authPhp = await this.writeProjectHtpasswd(row);
+      const certProd = resolveBestCertPaths(this.dataDir, domain);
+      const conf = renderNginxPhpFpm({
+        serverName: buildServerNameList(domain, row.domain_aliases),
+        docRoot,
+        fpmSocket,
+        directFastcgi: true,
+        ssl: certProd.exists,
+        sslCertificate: certProd.exists ? certProd.fullchain : undefined,
+        sslCertificateKey: certProd.exists ? certProd.privkey : undefined,
+        ...this.nginxRealIpOpts(row),
+        forceHttps: certProd.exists && Boolean(row.force_https),
+        hsts: certProd.exists && Boolean(row.hsts),
+        siteRedirectUrl: row.site_redirect_url,
+        authBasicUserFile: authPhp.path,
+        authBasicRealm: row.http_auth_user ? 'Restricted' : undefined,
+        bindIp: row.bind_ip });
+      notes.push(...authPhp.notes);
+      const nginxPath = writeManagedNginxConf(this.dataDir, `${row.linux_user}.conf`, conf);
+      written.push(nginxPath);
+      notes.push(tl('notes.auto.t0197', { v0: (nginxPath) }));
+      notes.push(`Direct FastCGI: Nginx → unix:${fpmSocket} (PHP ${phpRt.version})`);
+
+      let nginxReloaded = false;
+      if (this.host.executeEnabled() && this.host.isRoot()) {
+        const sync = await syncNginxConfigs({
+          dataDir: this.dataDir,
+          systemConfDir: '/etc/nginx/conf.d',
+          host: this.host,
+          dryRun: false });
+        written.push(...sync.copied);
+        notes.push(...sync.notes);
+        if (sync.tested) {
+          const rel = await this.host.runCommand(['systemctl', 'reload', 'nginx'], {
+            timeoutMs: 15_000 });
+          nginxReloaded = rel.exitCode === 0;
+          notes.push(
+            nginxReloaded
+              ? tl('notes.nginx.reloaded')
+              : tl('notes.auto.t0198', { v0: (rel.exitCode), v1: (rel.stderr) }),
+          );
+        }
+      }
+
+      this.projects.updateRuntimeState(projectId, {
+        port: undefined,
+        pid: undefined,
+        pidfile: undefined,
+        process_status: 'running',
+        status: 'running',
+        nginx_config_path: nginxPath,
+        last_health: {
+          ok: true,
+          at: new Date().toISOString(),
+          deployMode: 'php_fpm',
+          degraded: false,
+          fpmSocket,
+          nginxReloaded },
+        last_deploy_at: new Date().toISOString() });
+
+      this.audit?.append({
+        actor: opts.actor,
+        action: 'project.deploy_php',
+        resource: projectId,
+        detail: {
+          deployMode: 'php_fpm',
+          fpmSocket,
+          nginxPath,
+          nginxReloaded,
+        },
+        ok: true });
+
+      if (!opts.skipSnapshot) {
+        const snap = createProjectReleaseSnapshot({
+          homeDir: row.home_dir,
+          projectId,
+          actor: opts.actor,
+          runtime: row.runtime,
+          runtimeVersion: phpRt.version,
+          gitCommit: row.git_commit,
+          deployMode: 'php_fpm',
+        });
+        if (snap) notes.push(`Release snapshot saved: ${snap.id}`);
+      }
+
+      return {
+        ok: true,
+        projectId,
+        processStatus: 'running',
+        listening: false,
+        nginxPath,
+        notes: [
+          ...notes,
+          `Production: Direct Nginx → PHP-FPM (${fpmSocket})`,
+        ],
+        written,
+        degraded: false,
+        deployMode: 'none',
+        nginxReloaded };
     }
+
+    // Never silently launch single-threaded dev `php -S` unless `forceBuiltin === true`!
+    if (opts.forceBuiltin !== true) {
+      const authPhp = await this.writeProjectHtpasswd(row);
+      const certProd = resolveBestCertPaths(this.dataDir, domain);
+      const conf = renderNginxPhpFpm({
+        serverName: buildServerNameList(domain, row.domain_aliases),
+        docRoot,
+        fpmSocket,
+        directFastcgi: true,
+        ssl: certProd.exists,
+        sslCertificate: certProd.exists ? certProd.fullchain : undefined,
+        sslCertificateKey: certProd.exists ? certProd.privkey : undefined,
+        ...this.nginxRealIpOpts(row),
+        forceHttps: certProd.exists && Boolean(row.force_https),
+        hsts: certProd.exists && Boolean(row.hsts),
+        siteRedirectUrl: row.site_redirect_url,
+        authBasicUserFile: authPhp.path,
+        authBasicRealm: row.http_auth_user ? 'Restricted' : undefined,
+        bindIp: row.bind_ip,
+      });
+      notes.push(...authPhp.notes);
+      const nginxPath = writeManagedNginxConf(this.dataDir, `${row.linux_user}.conf`, conf);
+      written.push(nginxPath);
+      notes.push(
+        `PHP-FPM socket ${fpmSocket} unavailable (need root + YSK_EXECUTE and php${phpRt.version}-fpm; pass forceBuiltin:true only for dev php -S)`,
+      );
+      this.projects.updateRuntimeState(projectId, {
+        nginx_config_path: nginxPath,
+        last_health: {
+          ok: false,
+          at: new Date().toISOString(),
+          deployMode: 'php_fpm',
+          degraded: true,
+          fpmSocket,
+          error: 'php-fpm not active',
+        },
+        last_deploy_at: new Date().toISOString(),
+        last_deploy_notes: clipDeployNotes(notes),
+      });
+      return {
+        ok: false,
+        projectId,
+        processStatus: (row.process_status as OpsProcessStatus) ?? 'stopped',
+        listening: false,
+        nginxPath,
+        notes,
+        written,
+        degraded: true,
+        deployMode: 'none',
+        requiresRoot: !this.host.isRoot(),
+        requiresExecute: !this.host.executeEnabled(),
+      };
+    }
+
+    notes.push(tl('notes.auto.n1269'));
 
     // —— Degraded path: php -S ——
     const phpBin = await resolvePhpBinary(this.host, phpVersion);
@@ -2221,7 +2491,7 @@ export class ProjectOpsService {
       host: this.host,
       shellCmd: phpShell,
       cwd: docRoot,
-      env: { ...process.env, PORT: String(port) },
+      env: buildCleanProjectEnv(row, { PORT: String(port) }),
       logOutFd: outFd,
       logErrFd: errFd,
       notes });
@@ -2575,16 +2845,20 @@ export class ProjectOpsService {
       if (Number.isFinite(n) && n > 0) pid = n;
     }
     if (pid && isPidAlive(pid)) {
-      try {
-        process.kill(pid, 'SIGTERM');
-        notes.push(tl('notes.auto.t0200', { v0: (pid) }));
-        await waitUntilDead(pid, 3000);
-        if (isPidAlive(pid)) {
-          process.kill(pid, 'SIGKILL');
-          notes.push(tl('notes.auto.t0201', { v0: (pid) }));
+      if (!(await canSignalProjectPid(this.host, row, pid))) {
+        notes.push(`refused signal to pid=${pid} (uid mismatch)`);
+      } else {
+        try {
+          process.kill(pid, 'SIGTERM');
+          notes.push(tl('notes.auto.t0200', { v0: (pid) }));
+          await waitUntilDead(pid, 3000);
+          if (isPidAlive(pid)) {
+            process.kill(pid, 'SIGKILL');
+            notes.push(tl('notes.auto.t0201', { v0: (pid) }));
+          }
+        } catch (e) {
+          notes.push(`kill ${pid}: ${e instanceof Error ? e.message : String(e)}`);
         }
-      } catch (e) {
-        notes.push(`kill ${pid}: ${e instanceof Error ? e.message : String(e)}`);
       }
     } else if (pid) {
       notes.push(tl('notes.auto.t0202', { v0: (pid) }));
@@ -2610,6 +2884,7 @@ export class ProjectOpsService {
       entry?: string;
       port?: number;
       skipBuild?: boolean;
+      skipSnapshot?: boolean;
       healthTimeoutMs?: number;
     },
   ): Promise<OpsApplyResult> {
@@ -2653,7 +2928,7 @@ export class ProjectOpsService {
         [
           'bash',
           '-c',
-          `dpkg -s ${JSON.stringify(pkg)} >/dev/null 2>&1 || apt-get install -y -o APT::Get::AllowUnauthenticated=false ${JSON.stringify(pkg)} python3-venv`,
+          `dpkg -s ${shellQuote(pkg)} >/dev/null 2>&1 || apt-get install -y -o APT::Get::AllowUnauthenticated=false ${shellQuote(pkg)} python3-venv`,
         ],
         { timeoutMs: 180_000 },
       );
@@ -2849,9 +3124,7 @@ export class ProjectOpsService {
           host: this.host,
           shellCmd: cmds.execStart,
           cwd: appDir,
-          env: {
-            ...process.env,
-            ...processEnv },
+          env: buildCleanProjectEnv(row, processEnv),
           logOutFd: outFd,
           logErrFd: errFd,
           notes });
@@ -2937,6 +3210,20 @@ export class ProjectOpsService {
       detail: { runtime: row.runtime, port, processStatus, entry: cmds.entry, ...live },
       ok: processStatus === 'running' });
 
+    if (processStatus === 'running' && !opts.skipSnapshot) {
+      const snap = createProjectReleaseSnapshot({
+        homeDir: row.home_dir,
+        projectId,
+        actor: opts.actor,
+        runtime: row.runtime,
+        runtimeVersion: row.runtime_version,
+        entry: cmds.entry,
+        gitCommit: row.git_commit,
+        deployMode: unitActive ? 'systemd' : 'pidfile',
+      });
+      if (snap) notes.push(`Release snapshot saved: ${snap.id}`);
+    }
+
     return {
       ok: processStatus === 'running',
       projectId,
@@ -2953,6 +3240,83 @@ export class ProjectOpsService {
       nginxStatus: live.nginxStatus,
       requiresRoot: !this.host.isRoot(),
       requiresExecute: !this.host.executeEnabled() };
+  }
+
+  /**
+   * List working deployment release snapshots for a project (newest first, up to 5).
+   */
+  listProjectReleases(projectId: string): {
+    projectId: string;
+    releases: ProjectReleaseMeta[];
+  } {
+    const row = this.require(projectId);
+    return {
+      projectId,
+      releases: readProjectReleases(row.home_dir),
+    };
+  }
+
+  /**
+   * Atomically roll `<homeDir>/app` back to a saved release snapshot (defaults to previous release)
+   * and redeploy the project runtime.
+   */
+  async rollbackProjectRelease(
+    projectId: string,
+    opts: { actor: string; releaseId?: string },
+  ): Promise<OpsApplyResult & { releaseId: string; release: ProjectReleaseMeta }> {
+    const row = this.require(projectId);
+    const target = restoreProjectReleaseFiles({
+      homeDir: row.home_dir,
+      releaseId: opts.releaseId,
+    });
+    const rollbackNotes: string[] = [`Rolled back app files to release ${target.id}`];
+    await chownProjectHome(this.host, row, rollbackNotes);
+
+    let deployResult: OpsApplyResult;
+    if (row.runtime === 'php') {
+      deployResult = await this.deployPhp(projectId, {
+        actor: opts.actor,
+        skipSnapshot: true,
+      });
+    } else if (row.runtime === 'static') {
+      deployResult = await this.deployStatic(projectId, {
+        actor: opts.actor,
+        skipSnapshot: true,
+      });
+    } else if (isProcessRuntime(row.runtime) && row.runtime !== 'node') {
+      deployResult = await this.deployProcess(projectId, {
+        actor: opts.actor,
+        entry: target.entry ?? row.deploy_entry,
+        skipBuild: true,
+        skipSnapshot: true,
+      });
+    } else {
+      deployResult = await this.deployNode(projectId, {
+        actor: opts.actor,
+        entry: target.entry ?? row.deploy_entry,
+        skipBuild: true,
+        skipSnapshot: true,
+      });
+    }
+
+    this.audit?.append({
+      actor: opts.actor,
+      action: 'project.rollback',
+      resource: projectId,
+      detail: {
+        releaseId: target.id,
+        releaseCreatedAt: target.createdAt,
+        ok: deployResult.ok,
+      },
+      ok: deployResult.ok,
+    });
+
+    return {
+      ...deployResult,
+      notes: [...rollbackNotes, ...(deployResult.notes ?? [])],
+      releaseId: target.id,
+      release: target,
+    };
   }
 }
 
@@ -3133,7 +3497,15 @@ export function resolveNodeBinaryPath(
 }
 
 function clipDeployNotes(notes: string[]): string[] {
-  return notes.filter(Boolean).slice(-8);
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const n of notes) {
+    const k = String(n ?? '').trim();
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    unique.push(n);
+  }
+  return unique.slice(-8);
 }
 
 /**

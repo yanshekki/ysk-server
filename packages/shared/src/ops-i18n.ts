@@ -29,12 +29,28 @@ export function translateNote(
   return note;
 }
 
+export function dedupeOpsNotes(
+  notes: string[] | readonly string[] | undefined,
+): string[] {
+  if (!notes?.length) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of notes) {
+    const raw = String(item ?? '');
+    const key = raw.trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(raw);
+  }
+  return out;
+}
+
 export function translateNotes(
   notes: string[] | readonly string[] | undefined,
   locale?: string | null,
 ): string[] {
   if (!notes?.length) return [];
-  return notes.map((n) => translateNote(String(n), locale));
+  return dedupeOpsNotes(notes.map((n) => translateNote(String(n), locale)));
 }
 
 /** Standard blocked-for-EXECUTE result (localized). */

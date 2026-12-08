@@ -10,8 +10,15 @@ describe('sshd sftp snippet', () => {
     expect(s).toContain('PasswordAuthentication no');
   });
 
-  it('optional chroot', () => {
-    const s = buildSshdSftpSnippet({ chroot: true });
-    expect(s).toContain('ChrootDirectory %h');
+  it('optional chroot requires root-owned chrootDirectory to avoid bad ownership or modes (OPS-17)', () => {
+    const withoutRootBase = buildSshdSftpSnippet({ chroot: true });
+    expect(withoutRootBase).toContain('ChrootDirectory');
+    expect(withoutRootBase).not.toMatch(/^\s*ChrootDirectory\s+%h\s*$/m);
+
+    const withRootBase = buildSshdSftpSnippet({
+      chroot: true,
+      chrootDirectory: '/var/chroot/ysk-sftp/%u',
+    });
+    expect(withRootBase).toContain('    ChrootDirectory /var/chroot/ysk-sftp/%u');
   });
 });

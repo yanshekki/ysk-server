@@ -35,8 +35,27 @@ describe('cliPositionals', () => {
     ]);
   });
 
-  it('skips --flag=value', () => {
+  it('skips --flag=value and short value flags (-p, -e, -v)', () => {
     expect(cliPositionals(['--data-dir=/x', 'users', 'list'])).toEqual(['users', 'list']);
+    expect(
+      cliPositionals([
+        '--data-dir',
+        '/var/lib/ysk-server',
+        'docker',
+        'run',
+        '-p',
+        '8080:80',
+        '-e',
+        'FOO=bar',
+        '-v',
+        'data:/data',
+        '--restart',
+        'unless-stopped',
+        '--network',
+        'appnet',
+        'nginx:alpine',
+      ]),
+    ).toEqual(['docker', 'run', 'nginx:alpine']);
   });
 });
 
@@ -84,6 +103,7 @@ describe('resolveCliDataDir', () => {
         existsSync: () => true,
       }),
     ).toBeUndefined();
+    expect(resolveCliDataDir(['--data-dir', '/from-args', 'projects', 'list'])).toBe('/from-args');
   });
 });
 
@@ -162,6 +182,39 @@ describe('main --help is a no-op', () => {
       expect(blob).toMatch(/email send --from/);
       expect(blob).toMatch(/ssl issue --domain/);
       expect(blob).toMatch(/users delete/);
+    },
+    20_000,
+  );
+
+  it(
+    'serve/setup/ask/tools/stack/system/health/templates --help exit 0 with zero side effects',
+    async () => {
+      const { mkdtempSync, existsSync, rmSync } = await import('node:fs');
+      const { tmpdir } = await import('node:os');
+      const { join } = await import('node:path');
+      const { main } = await import('./cli.js');
+      const tmp = mkdtempSync(join(tmpdir(), 'ysk-help-safe-'));
+      try {
+        for (const cmd of [
+          'serve',
+          'setup',
+          'ask',
+          'tools',
+          'stack',
+          'system',
+          'health',
+          'templates',
+        ]) {
+          expect(await main(['node', 'cli', cmd, '--help', '--data-dir', tmp])).toBe(0);
+          expect(await main(['node', 'cli', cmd, '-h', '--data-dir', tmp])).toBe(0);
+          expect(await main(['node', 'cli', cmd, 'help', '--data-dir', tmp, '--json'])).toBe(0);
+        }
+        // Must never have initialized config.json or ysk.json!
+        expect(existsSync(join(tmp, 'config.json'))).toBe(false);
+        expect(existsSync(join(tmp, 'ysk.json'))).toBe(false);
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
     },
     20_000,
   );

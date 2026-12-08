@@ -17,6 +17,7 @@ import {
   Badge,
   Button,
   DataTable,
+  DefenseWorkspaceBar,
   EmptyState,
   FeaturePageLayout,
   Field,
@@ -413,6 +414,7 @@ export function FirewallPage() {
         </div>
       }
     >
+      <DefenseWorkspaceBar />
       <div className="stack-role">
         <Alert variant="info">
           <strong>{t('firewall.toolHintPrefix')}</strong> {t('firewall.toolHintBody')}{' '}

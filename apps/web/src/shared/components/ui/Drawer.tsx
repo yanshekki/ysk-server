@@ -30,6 +30,8 @@ export function Drawer({
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -44,6 +46,7 @@ export function Drawer({
       (firstInput ?? panelRef.current)?.focus();
     });
     return () => {
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKey);
       prevFocus?.focus?.();
     };

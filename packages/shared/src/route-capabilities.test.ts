@@ -78,6 +78,17 @@ describe('matchMutatingRouteCap', () => {
     expect(matchGetRouteCaps('/api/v1/validators')).toEqual(
       expect.arrayContaining(['validators.read']),
     );
+    // SEC-02 & SEC-16 GET inventory rules
+    expect(matchGetRouteCaps('/api/v1/approvals')).toEqual(['approvals.respond']);
+    expect(matchGetRouteCaps('/api/v1/files')).toEqual(
+      expect.arrayContaining(['files.project']),
+    );
+    expect(matchGetRouteCaps('/api/v1/cron')).toEqual(['cron.manage']);
+    expect(matchGetRouteCaps('/api/v1/system/migrate')).toEqual(['settings.system']);
+    expect(matchMutatingRouteAnyOf('POST', '/api/v1/auth/api-keys')).toEqual([
+      'users.self',
+      'security.api_keys.admin',
+    ]);
   });
 
   it('gates validator mutations by wipe vs manage', () => {

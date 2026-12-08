@@ -20,7 +20,7 @@ export function attachHostBrowseWebSocket(
   ctx: AppContext,
   tickets: HostBrowseLiveTicketStore,
 ): void {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 * 1024 });
 
   server.on('upgrade', (req, socket, head) => {
     try {

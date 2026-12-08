@@ -257,4 +257,51 @@ describe('executeToolCall (real host)', () => {
     );
     expect(denied.allowed).toBe(false);
   });
+
+  it('blocks protected control-plane files and approval replay (SEC-01 & SEC-02)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ysk-tool-sec-'));
+    try {
+      const host = new LocalHostExecutor({ allowedWriteRoots: [dir], executeEnabled: false });
+      const allowlist = createDefaultAllowlist();
+      const approvals = new ApprovalQueue();
+
+      for (const bad of [
+        join(dir, 'ysk.json'),
+        join(dir, 'ysk.sqlite'),
+        join(dir, '.master.key'),
+        join(dir, 'secrets', 'master.key'),
+        join(dir, 'config.json'),
+        join(dir, 'BOOTSTRAP-CREDENTIALS.txt'),
+      ]) {
+        await expect(
+          executeToolCall(
+            { tool: 'fs.read', args: { path: bad } },
+            { allowlist, approvals, actor: 'admin', roles: ['admin'], host, dataDir: dir },
+          ),
+        ).rejects.toThrow();
+      }
+
+      const file = join(dir, 'once.txt');
+      const pending = await executeToolCall(
+        { tool: 'fs.write', args: { path: file, content: 'v1' } },
+        { allowlist, approvals, actor: 'admin', roles: ['admin'], host, dataDir: dir },
+      );
+      approvals.approve(pending.approvalId!, 'admin');
+      const first = await executeToolCall(
+        { tool: 'fs.write', args: { path: file, content: 'v1' } },
+        { allowlist, approvals, actor: 'admin', roles: ['admin'], host, dataDir: dir },
+        pending.approvalId,
+      );
+      expect(first.allowed).toBe(true);
+      await expect(
+        executeToolCall(
+          { tool: 'fs.write', args: { path: file, content: 'v1' } },
+          { allowlist, approvals, actor: 'admin', roles: ['admin'], host, dataDir: dir },
+          pending.approvalId,
+        ),
+      ).rejects.toThrow();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

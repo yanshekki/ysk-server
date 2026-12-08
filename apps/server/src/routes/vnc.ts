@@ -18,6 +18,7 @@ import { ErrorCodes } from 'ysk-server-shared';
 import type { AppContext } from '../app-context.js';
 import { getBearer, readBody, sendJson, sendOpsResult } from '../http/util.js';
 import { requireCap } from '../http/rbac-guard.js';
+import { closeVncShareSessions, registerVncShareSession } from '../vnc/ws-handler.js';
 import { clientIp, PUBLIC_AUTH_RL } from './files-shared.js';
 
 const VNC_SHARE_WINDOW = { max: 30, windowMs: 15 * 60_000 };
@@ -110,6 +111,11 @@ export async function handleVncRoutes(
         rfbPort: prepared.rfbPort,
         viewOnly: share.viewOnly,
       });
+      registerVncShareSession(
+        ticketRec.sessionId,
+        token,
+        Math.max(60_000, share.expiresAt - Date.now()),
+      );
       sendJson(res, 200, {
         ok: true,
         ticket: ticketRec.ticket,
@@ -250,14 +256,15 @@ export async function handleVncRoutes(
       if (rev) {
         const token = decodeURIComponent(rev[1] ?? '');
         const ok = revokeVncShareLink(ctx.dataDir, token);
+        const closedSessions = closeVncShareSessions(token);
         ctx.audit.append({
           actor: user.username,
           action: 'vnc.share.revoke',
           resource: token.slice(0, 8),
           ok,
-          detail: {},
+          detail: { closedSessions },
         });
-        sendJson(res, 200, { ok });
+        sendJson(res, 200, { ok, closedSessions });
         return true;
       }
     }

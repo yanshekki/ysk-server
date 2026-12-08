@@ -40,18 +40,23 @@ const MIME: Record<string, string> = {
 
 /**
  * Resolve default web dist:
+ * - explicit path
  * - YSK_WEB_ROOT env
+ * - join(dataDir, 'web') / /var/lib/ysk-server/web (OPS-04)
  * - monorepo apps/web/dist relative to server package
  * - sibling web/dist for packaged installs
  */
-export function resolveWebRoot(explicit?: string): string | null {
+export function resolveWebRoot(explicit?: string, dataDir?: string): string | null {
   if (explicit && existsSync(explicit)) return resolve(explicit);
   if (process.env.YSK_WEB_ROOT && existsSync(process.env.YSK_WEB_ROOT)) {
     return resolve(process.env.YSK_WEB_ROOT);
   }
+  const envDataDir = process.env.YSK_DATA_DIR?.trim();
   // apps/server/dist -> ../../../apps/web/dist (from dist/) or ../../web/dist
   const here = fileURLToPath(new URL('.', import.meta.url));
   const candidates = [
+    ...(dataDir ? [join(dataDir, 'web'), join(dataDir, 'web/dist')] : []),
+    ...(envDataDir ? [join(envDataDir, 'web')] : []),
     // Packaged next to server dist (install.sh copies web into apps/server/public/web)
     join(here, '../public/web'),
     join(here, '../../public/web'),
@@ -60,6 +65,7 @@ export function resolveWebRoot(explicit?: string): string | null {
     join(process.cwd(), 'apps/web/dist'),
     join(process.cwd(), 'apps/server/public/web'),
     join(process.cwd(), 'web/dist'),
+    '/var/lib/ysk-server/web',
   ];
   for (const c of candidates) {
     if (existsSync(join(c, 'index.html'))) return resolve(c);

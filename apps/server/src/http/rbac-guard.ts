@@ -61,7 +61,6 @@ const PUBLIC_MUTATING_PREFIXES = [
   '/api/v1/auth/sessions',
   '/api/v1/auth/devices',
   '/api/v1/auth/webauthn',
-  '/api/v1/auth/api-keys', // handler still checks; self-service keys
   '/api/v1/hooks/git', // inbound Git push — secret checked in handler
   // Fleet/agent register is NOT public — requires panel auth or enroll token in handler
 ];
@@ -145,6 +144,7 @@ function skipGetRouteCaps(pathname: string): boolean {
     return true;
   }
   if (pathname.startsWith('/api/v1/vnc/share/')) return true;
+  if (pathname.startsWith('/api/v1/files/share/')) return true;
   if (isHostBrowseTokenPath(pathname)) return true;
   // Agent poller pull (history=1 still gated in the handler)
   if (/^\/api\/v1\/fleet\/agents\/[^/]+\/commands$/.test(pathname)) return true;

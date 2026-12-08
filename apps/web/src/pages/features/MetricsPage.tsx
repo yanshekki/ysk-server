@@ -17,14 +17,23 @@ import {
   DataTable,
   EmptyState,
   FeaturePageLayout,
+  Field,
+  FormLayout,
   LoadingBlock,
   Modal,
+  ObservabilityWorkspaceBar,
   OpsResultPanel,
   PageTabs,
+  PasswordInput,
+  Sparkline,
   buttonClassName } from '../../shared/components/ui';
 import { usePageTab } from '../../shared/hooks/usePageTab';
+import { toast } from '../../shared/stores/toast-store';
 import {
   metricsApi,
+  type AlertChannelKind,
+  type AlertChannelRow,
+  type MetricsHistoryPointDto,
   type MetricsSnapshot,
   type ProcessSnapshot,
   type ProcessRow,
@@ -194,17 +203,43 @@ export function MetricsPage() {
     useState<ProjectsDiskUsageSnapshot | null>(null);
   const [projectUsageLoading, setProjectUsageLoading] = useState(false);
   const [projectUsageErr, setProjectUsageErr] = useState<string | null>(null);
+  const [historyPoints, setHistoryPoints] = useState<MetricsHistoryPointDto[]>([]);
+  const [alertChannels, setAlertChannels] = useState<AlertChannelRow[]>([]);
+  const [chBusy, setChBusy] = useState(false);
+  const [chKind, setChKind] = useState<AlertChannelKind>('webhook');
+  const [chName, setChName] = useState('');
+  const [chUrl, setChUrl] = useState('');
+  const [chBotToken, setChBotToken] = useState('');
+  const [chChatId, setChChatId] = useState('');
+  const [chDelTarget, setChDelTarget] = useState<AlertChannelRow | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const m = await metricsApi.snapshot();
+      const [m, h] = await Promise.all([
+        metricsApi.snapshot(),
+        metricsApi.history().catch(() => ({ items: [] as MetricsHistoryPointDto[] })),
+      ]);
       setMetrics(m);
+      if (Array.isArray(h?.items) && h.items.length > 0) {
+        setHistoryPoints(h.items);
+      } else if (Array.isArray(m?.history) && m.history.length > 0) {
+        setHistoryPoints(m.history);
+      }
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('metrics.loadFailed'));
     } finally {
       setLoading(false);
+    }
+  }, [t]);
+
+  const refreshAlertChannels = useCallback(async () => {
+    try {
+      const r = await metricsApi.listAlertChannels();
+      setAlertChannels(r.items ?? r.channels ?? []);
+    } catch {
+      /* optional / non-admin */
     }
   }, []);
 
@@ -225,7 +260,10 @@ export function MetricsPage() {
     if (tab === 'projects' || tab === 'storage' || tab === 'overview') {
       void refreshProjectUsage();
     }
-  }, [tab, refreshProjectUsage]);
+    if (tab === 'alerts') {
+      void refreshAlertChannels();
+    }
+  }, [tab, refreshProjectUsage, refreshAlertChannels]);
 
   const refreshProcesses = useCallback(async () => {
     try {
@@ -537,6 +575,7 @@ export function MetricsPage() {
         </>
       }
     >
+      <ObservabilityWorkspaceBar />
       {error ? <Alert variant="error">{error}</Alert> : null}
       {loading && !metrics ? <LoadingBlock label={t('metrics.loading')} /> : null}
 
@@ -567,6 +606,98 @@ export function MetricsPage() {
           >
             {tab === 'overview' ? (
               <div className="tab-panel">
+                {(() => {
+                  const pts =
+                    historyPoints.length > 0
+                      ? historyPoints
+                      : (metrics.history ?? []);
+                  const cpuSeries =
+                    pts.length > 0
+                      ? pts.map((p) => p.cpuLoadPct)
+                      : [
+                          loadPressure != null
+                            ? Math.min(100, Math.round(loadPressure * 100))
+                            : 0,
+                        ];
+                  const memSeries =
+                    pts.length > 0
+                      ? pts.map((p) => p.memUsedPct)
+                      : [memPct ?? 0];
+                  const diskSeries =
+                    pts.length > 0
+                      ? pts.map((p) => p.diskUsedPct ?? diskPct ?? 0)
+                      : [diskPct ?? 0];
+                  return (
+                    <div className="met-history-grid u-mb-3">
+                      <div className="met-history-card">
+                        <div className="met-history-card__head">
+                          <span className="met-history-card__title">
+                            {t('metrics.cpu')} · {t('metrics.load1m')}
+                          </span>
+                          <span className="met-history-card__val">
+                            {load1 != null ? load1.toFixed(2) : '—'}
+                          </span>
+                        </div>
+                        <Sparkline
+                          values={cpuSeries}
+                          max={100}
+                          tone={
+                            loadPressure != null && loadPressure > 2
+                              ? 'danger'
+                              : loadPressure != null && loadPressure > 1
+                                ? 'warn'
+                                : 'blue'
+                          }
+                          ariaLabel={t('metrics.cpu')}
+                        />
+                      </div>
+                      <div className="met-history-card">
+                        <div className="met-history-card__head">
+                          <span className="met-history-card__title">
+                            {t('common.memory')}
+                          </span>
+                          <span className="met-history-card__val">
+                            {memPct != null ? `${memPct}%` : '—'}
+                          </span>
+                        </div>
+                        <Sparkline
+                          values={memSeries}
+                          max={100}
+                          tone={
+                            memPct != null && memPct >= 90
+                              ? 'danger'
+                              : memPct != null && memPct >= 75
+                                ? 'warn'
+                                : 'ok'
+                          }
+                          ariaLabel={t('common.memory')}
+                        />
+                      </div>
+                      <div className="met-history-card">
+                        <div className="met-history-card__head">
+                          <span className="met-history-card__title">
+                            {t('metrics.disk')}
+                          </span>
+                          <span className="met-history-card__val">
+                            {diskPct != null ? `${diskPct}%` : '—'}
+                          </span>
+                        </div>
+                        <Sparkline
+                          values={diskSeries}
+                          max={100}
+                          tone={
+                            diskPct != null && diskPct >= 90
+                              ? 'danger'
+                              : diskPct != null && diskPct >= 75
+                                ? 'warn'
+                                : 'blue'
+                          }
+                          ariaLabel={t('metrics.disk')}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="met-grid met-grid--3">
                   <section className="met-card">
                     <header className="met-card__head">
@@ -1644,6 +1775,299 @@ export function MetricsPage() {
                     </ul>
                   )}
                 </section>
+
+                <Card>
+                  <CardSection
+                    title={`${t('metrics.alerts')} · Telegram / Slack / Discord / Webhook`}
+                  >
+                    <FormLayout columns={2} className="u-mb-3">
+                      <Field label={t('common.type')} htmlFor="met-ch-kind">
+                        <select
+                          id="met-ch-kind"
+                          value={chKind}
+                          onChange={(e) =>
+                            setChKind(e.target.value as AlertChannelKind)
+                          }
+                        >
+                          <option value="telegram">Telegram</option>
+                          <option value="slack">Slack</option>
+                          <option value="discord">Discord</option>
+                          <option value="webhook">Webhook</option>
+                        </select>
+                      </Field>
+                      <Field label={t('common.name')} htmlFor="met-ch-name">
+                        <input
+                          id="met-ch-name"
+                          value={chName}
+                          onChange={bindInput(setChName)}
+                          placeholder="Ops Alerts"
+                        />
+                      </Field>
+                      {chKind === 'telegram' ? (
+                        <>
+                          <Field label="Bot Token" htmlFor="met-ch-token">
+                            <PasswordInput
+                              id="met-ch-token"
+                              value={chBotToken}
+                              onChange={bindInput(setChBotToken)}
+                              autoComplete="off"
+                            />
+                          </Field>
+                          <Field label="Chat ID" htmlFor="met-ch-chat">
+                            <input
+                              id="met-ch-chat"
+                              value={chChatId}
+                              onChange={bindInput(setChChatId)}
+                              placeholder="-1001234567890"
+                            />
+                          </Field>
+                        </>
+                      ) : (
+                        <Field
+                          label={t('common.url')}
+                          htmlFor="met-ch-url"
+                          fullWidth
+                        >
+                          <input
+                            id="met-ch-url"
+                            type="url"
+                            value={chUrl}
+                            onChange={bindInput(setChUrl)}
+                            placeholder="https://hooks.slack.com/services/..."
+                          />
+                        </Field>
+                      )}
+                    </FormLayout>
+                    <ActionBar className="u-mb-3">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        loading={chBusy}
+                        disabled={
+                          !chName.trim() ||
+                          (chKind === 'telegram'
+                            ? !chBotToken.trim() || !chChatId.trim()
+                            : !chUrl.trim())
+                        }
+                        title={
+                          !chName.trim() ||
+                          (chKind === 'telegram'
+                            ? !chBotToken.trim() || !chChatId.trim()
+                            : !chUrl.trim())
+                            ? t('common.pleaseFill')
+                            : t('common.create')
+                        }
+                        onClick={() => {
+                          setChBusy(true);
+                          void metricsApi
+                            .createAlertChannel({
+                              name: chName.trim(),
+                              kind: chKind,
+                              type: chKind,
+                              url:
+                                chKind === 'telegram'
+                                  ? undefined
+                                  : chUrl.trim(),
+                              webhookUrl:
+                                chKind === 'telegram'
+                                  ? undefined
+                                  : chUrl.trim(),
+                              botToken:
+                                chKind === 'telegram'
+                                  ? chBotToken.trim()
+                                  : undefined,
+                              token:
+                                chKind === 'telegram'
+                                  ? chBotToken.trim()
+                                  : undefined,
+                              chatId:
+                                chKind === 'telegram'
+                                  ? chChatId.trim()
+                                  : undefined,
+                              enabled: true,
+                            })
+                            .then((r) => {
+                              if (r.ok === false) {
+                                toast.error(
+                                  r.message ||
+                                    (r.notes ?? []).join(' · ') ||
+                                    t('common.saveFailed'),
+                                );
+                                return;
+                              }
+                              toast.ok(t('common.savedOk'));
+                              setChName('');
+                              setChUrl('');
+                              setChBotToken('');
+                              setChChatId('');
+                              return refreshAlertChannels();
+                            })
+                            .catch((e: Error) => toast.error(e.message))
+                            .finally(() => setChBusy(false));
+                        }}
+                      >
+                        {t('common.create')}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={chBusy}
+                        disabled={alertChannels.length === 0}
+                        title={
+                          alertChannels.length === 0
+                            ? t('common.noData')
+                            : t('network.test')
+                        }
+                        onClick={() => {
+                          setChBusy(true);
+                          void metricsApi
+                            .testAlertChannel()
+                            .then((r) => {
+                              if (r.ok === false) {
+                                toast.error(
+                                  r.message ||
+                                    (r.notes ?? []).join(' · ') ||
+                                    t('common.opFailed'),
+                                );
+                              } else {
+                                toast.ok(
+                                  (r.notes ?? []).join(' · ') || t('common.ok'),
+                                );
+                              }
+                            })
+                            .catch((e: Error) => toast.error(e.message))
+                            .finally(() => setChBusy(false));
+                        }}
+                      >
+                        {t('network.test')}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        loading={chBusy}
+                        onClick={() => void refreshAlertChannels()}
+                      >
+                        {t('common.refresh')}
+                      </Button>
+                    </ActionBar>
+
+                    <DataTable<AlertChannelRow>
+                      columns={[
+                        {
+                          key: 'name',
+                          header: t('common.name'),
+                          render: (r) => <strong>{r.name}</strong>,
+                        },
+                        {
+                          key: 'kind',
+                          header: t('common.type'),
+                          render: (r) => (
+                            <Badge tone="info">
+                              {(r.kind ?? r.type ?? 'webhook').toUpperCase()}
+                            </Badge>
+                          ),
+                        },
+                        {
+                          key: 'target',
+                          header: t('common.target'),
+                          render: (r) => (
+                            <code className="inline">
+                              {r.chatId
+                                ? `chat:${r.chatId}`
+                                : (r.url ?? r.webhookUrl ?? '—')}
+                            </code>
+                          ),
+                        },
+                        {
+                          key: 'status',
+                          header: t('common.status'),
+                          render: (r) => (
+                            <Badge tone={r.enabled === false ? 'neutral' : 'ok'}>
+                              {r.enabled === false
+                                ? t('common.disabled')
+                                : t('common.enabled')}
+                            </Badge>
+                          ),
+                        },
+                      ]}
+                      rows={alertChannels}
+                      rowKey={(r) => r.id}
+                      empty={<EmptyState title={t('common.noData')} />}
+                      rowActions={(r) => (
+                        <ActionBar size="sm" wrap={false}>
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={chBusy}
+                            onClick={() => {
+                              setChBusy(true);
+                              void metricsApi
+                                .testAlertChannel(r.id)
+                                .then((res) => {
+                                  if (res.ok === false) {
+                                    toast.error(
+                                      res.message ||
+                                        (res.notes ?? []).join(' · ') ||
+                                        t('common.opFailed'),
+                                    );
+                                  } else {
+                                    toast.ok(
+                                      (res.notes ?? []).join(' · ') ||
+                                        t('common.ok'),
+                                    );
+                                  }
+                                })
+                                .catch((e: Error) => toast.error(e.message))
+                                .finally(() => setChBusy(false));
+                            }}
+                          >
+                            {t('network.test')}
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            loading={chBusy}
+                            onClick={() => setChDelTarget(r)}
+                          >
+                            {t('common.delete')}
+                          </Button>
+                        </ActionBar>
+                      )}
+                    />
+                  </CardSection>
+                </Card>
+
+                <ConfirmDialog
+                  open={Boolean(chDelTarget)}
+                  onClose={() => !chBusy && setChDelTarget(null)}
+                  title={`${t('common.delete')} · ${chDelTarget?.name ?? ''}`}
+                  description={chDelTarget?.name ?? ''}
+                  confirmLabel={t('common.delete')}
+                  danger
+                  busy={chBusy}
+                  onConfirm={() => {
+                    if (!chDelTarget) return;
+                    const id = chDelTarget.id;
+                    setChDelTarget(null);
+                    setChBusy(true);
+                    void metricsApi
+                      .deleteAlertChannel(id)
+                      .then((r) => {
+                        if (r.ok === false) {
+                          toast.error(
+                            r.message ||
+                              (r.notes ?? []).join(' · ') ||
+                              t('common.deleteFailed'),
+                          );
+                        } else {
+                          toast.ok(t('common.deletedOk'));
+                        }
+                        return refreshAlertChannels();
+                      })
+                      .catch((e: Error) => toast.error(e.message))
+                      .finally(() => setChBusy(false));
+                  }}
+                />
               </div>
             ) : null}
           

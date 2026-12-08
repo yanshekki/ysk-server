@@ -32,6 +32,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  white-space: nowrap;
   padding: 0.4rem 0.75rem;
   border-radius: var(--radius-full);
   border: 1px solid var(--border-color);
@@ -309,6 +310,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  white-space: nowrap;
   height: 2rem;
   padding: 0 0.7rem;
   border-radius: var(--radius-full);

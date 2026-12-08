@@ -10,6 +10,7 @@ import { ROUNDCUBE_VERSION } from './webmail-project.js';
 import type { HostExecutor } from '../host/executor.js';
 import { renderNginxProxy } from '../hosting/nginx-ssl.js';
 import { writeManagedNginxConf } from '../hosting/nginx-sync.js';
+import { shellQuote } from '../hosting/project-user-run.js';
 
 export interface WebmailApplyResult {
   ok: boolean;
@@ -43,7 +44,7 @@ export async function applyWebmail(input: {
   systemInstall?: boolean;
 }): Promise<WebmailApplyResult> {
   const domain = input.domain.trim().toLowerCase();
-  if (!domain || domain.includes('..')) {
+  if (!domain || domain.includes('..') || !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(domain)) {
     throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n0207'), { httpStatus: 400 });
   }
 
@@ -108,8 +109,8 @@ echo "IMAP: ${imapHost}:993  SMTP: ${smtpHost}:587\\n";
       '#!/usr/bin/env bash',
       `# YSK Server — install Roundcube for ${domain}`,
       'set -euo pipefail',
-      `ROOT=${JSON.stringify(webRoot)}`,
-      `CFG=${JSON.stringify(configPath)}`,
+      `ROOT=${shellQuote(webRoot)}`,
+      `CFG=${shellQuote(configPath)}`,
       'TMP=$(mktemp -d)',
       'cd "$TMP"',
       `VER=\${ROUNDCUBE_VERSION:-${ROUNDCUBE_VERSION}}`,
@@ -198,8 +199,10 @@ echo "IMAP: ${imapHost}:993  SMTP: ${smtpHost}:587\\n";
     notes.push(tl('notes.auto.n0731'));
     if (input.systemInstall && input.host.isRoot()) {
       const dest = `/var/www/ysk-webmail/${domain}`;
-      const cp = await input.host.runCommand(['bash', '-c', `mkdir -p ${dest} && cp -a ${webRoot}/. ${dest}/`], {
-        timeoutMs: 60_000 });
+      const cp = await input.host.runCommand(
+        ['bash', '-c', `mkdir -p ${shellQuote(dest)} && cp -a ${shellQuote(webRoot)}/. ${shellQuote(dest)}/`],
+        { timeoutMs: 60_000 },
+      );
       commandResults.push({
         argv: ['cp', '-a', webRoot, dest],
         exitCode: cp.exitCode,

@@ -21,7 +21,8 @@ import {
   FormLayout,
   LoadingBlock,
   OpsResultPanel,
-  PageTabs } from '../../shared/components/ui';
+  PageTabs,
+  SystemWorkspaceBar } from '../../shared/components/ui';
 import { usePageTab } from '../../shared/hooks/usePageTab';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../shared/lib/datetime';
@@ -248,6 +249,7 @@ export function MigrateHostPage() {
         </ActionBar>
       }
     >
+      <SystemWorkspaceBar />
       {err ? (
         <Alert variant="error">
           {err}

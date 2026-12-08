@@ -343,6 +343,10 @@ EOF
 # YSK: Apache backend for Nginx reverse proxy
 # Listen is set in ports.conf → ${bind}:${port}
 EOF
+  if command -v a2enmod >/dev/null 2>&1; then
+    # shellcheck disable=SC2086
+    $SUDO a2enmod proxy proxy_fcgi setenvif rewrite headers ssl >/dev/null 2>&1 || true
+  fi
   if command -v a2enconf >/dev/null 2>&1; then
     # shellcheck disable=SC2086
     $SUDO a2enconf ysk-backend-port 2>/dev/null || true
@@ -457,6 +461,57 @@ skip_exclusive_sql_if_peer_present() {
   return 1
 }
 
+# Ubuntu 24.04 systemd-resolved stub holds 127.0.0.53:53, causing pdns-server postinst / start to fail.
+resolve_pdns_systemd_resolved_conflict() {
+  resolve_sudo
+  if ! command -v systemctl >/dev/null 2>&1; then
+    return 0
+  fi
+  if ! systemctl is-active --quiet systemd-resolved 2>/dev/null; then
+    return 0
+  fi
+  local holding53=0
+  if command -v ss >/dev/null 2>&1; then
+    if ss -lntu 2>/dev/null | grep -qE ':53[[:space:]]'; then
+      holding53=1
+    fi
+  else
+    holding53=1
+  fi
+  if [[ "$holding53" -ne 1 ]]; then
+    return 0
+  fi
+  log "pdns-server: disabling systemd-resolved DNSStubListener on :53"
+  # shellcheck disable=SC2086
+  $SUDO mkdir -p /etc/systemd/resolved.conf.d
+  # shellcheck disable=SC2086
+  $SUDO tee /etc/systemd/resolved.conf.d/ysk-pdns.conf >/dev/null <<'EOF'
+[Resolve]
+DNSStubListener=no
+EOF
+  if [[ -L /etc/resolv.conf ]]; then
+    local target
+    target="$(readlink /etc/resolv.conf 2>/dev/null || true)"
+    if [[ "$target" == *stub-resolv.conf* && -f /run/systemd/resolve/resolv.conf ]]; then
+      local hn
+      hn="$(hostname 2>/dev/null || true)"
+      if [[ -n "$hn" && -f /etc/hosts ]] && ! grep -qw "$hn" /etc/hosts 2>/dev/null; then
+        # shellcheck disable=SC2086
+        echo "127.0.1.1 $hn" | $SUDO tee -a /etc/hosts >/dev/null || true
+      fi
+      log "pdns-server: pointing /etc/resolv.conf -> /run/systemd/resolve/resolv.conf"
+      # shellcheck disable=SC2086
+      $SUDO ln -sfn /run/systemd/resolve/resolv.conf /etc/resolv.conf
+    fi
+  fi
+  # shellcheck disable=SC2086
+  $SUDO systemctl restart systemd-resolved 2>/dev/null || true
+  # shellcheck disable=SC2086
+  $SUDO systemctl reset-failed pdns 2>/dev/null || true
+  # shellcheck disable=SC2086
+  $SUDO systemctl restart pdns 2>/dev/null || true
+}
+
 install_component_apt() {
   local id="$1"
   if skip_exclusive_sql_if_peer_present "$id"; then
@@ -512,6 +567,11 @@ install_component_apt() {
   # incomplete configure). Heal before enable/start so unit is not permanently skipped.
   if [[ "$id" == "postfix" ]]; then
     ensure_postfix_main_cf || true
+  fi
+
+  # PowerDNS vs systemd-resolved :53 stub listener conflict on Ubuntu 24.04
+  if [[ "$id" == "pdns-server" ]]; then
+    resolve_pdns_systemd_resolved_conflict || true
   fi
 
   # Package postinst may leave unit failed (e.g. bind conflict). Re-assert + verify.
@@ -674,18 +734,20 @@ remove_component() {
 
   if [[ "$id" == "control-plane-product" ]]; then
     log "  removing ysk-server product bits..."
+    # shellcheck disable=SC2086
+    $SUDO systemctl disable --now ysk-server 2>/dev/null || true
+    # shellcheck disable=SC2086
+    $SUDO rm -f /etc/systemd/system/ysk-server.service 2>/dev/null || true
     if require_cmd npm; then
       # Prefer scoped publish name; also drop legacy unscoped if present
       npm uninstall -g "${PKG:-ysk-server}" 2>/dev/null || true
       npm uninstall -g ysk-server 2>/dev/null || true
     fi
     # shellcheck disable=SC2086
-    $SUDO rm -f /usr/local/bin/ysk-server 2>/dev/null || true
+    $SUDO rm -f /usr/local/bin/ysk-server /usr/bin/ysk-server 2>/dev/null || true
+    # shellcheck disable=SC2086
+    $SUDO rm -rf /usr/lib/node_modules/ysk-server 2>/dev/null || true
     rm -f "${HOME}/.local/bin/ysk-server" 2>/dev/null || true
-    # shellcheck disable=SC2086
-    $SUDO systemctl disable --now ysk-server 2>/dev/null || true
-    # shellcheck disable=SC2086
-    $SUDO rm -f /etc/systemd/system/ysk-server.service 2>/dev/null || true
     if [[ "$data_policy" == "purge" ]]; then
       local dd
       dd="$(printf '%s' "$MANIFEST_JSON" | jq -r '.dataDir // empty')"

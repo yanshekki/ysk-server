@@ -102,8 +102,10 @@ wizard_uninstall_run() {
   echo "Step 3/4 — Remove YSK control plane product (npm CLI / unit)?"
   if prompt_yn "Also remove ysk-server product?" default_n; then
     REMOVE_PRODUCT=1
-    UN_COMPONENT_LIST+=("control-plane-product")
+    array_contains "control-plane-product" "${UN_COMPONENT_LIST[@]+"${UN_COMPONENT_LIST[@]}"}" || \
+      UN_COMPONENT_LIST+=("control-plane-product")
   fi
+  order_uninstall_components
 
   echo ""
   echo "Step 4/4 — Confirm"
@@ -185,7 +187,34 @@ wizard_uninstall_noninteractive() {
     array_contains "control-plane-product" "${UN_COMPONENT_LIST[@]+"${UN_COMPONENT_LIST[@]}"}" || \
       UN_COMPONENT_LIST+=("control-plane-product")
   fi
+  order_uninstall_components
   log "Uninstall scope=$UN_SCOPE data=$DATA_POLICY components=${UN_COMPONENT_LIST[*]:-}"
+}
+
+# Ensure control-plane-product is uninstalled BEFORE node so npm/node are still intact
+# during npm uninstall and systemd stop/cleanup.
+order_uninstall_components() {
+  local ordered=()
+  local rest=()
+  local has_node=0
+  local c
+  for c in "${UN_COMPONENT_LIST[@]+"${UN_COMPONENT_LIST[@]}"}"; do
+    [[ -z "$c" ]] && continue
+    if [[ "$c" == "control-plane-product" ]]; then
+      array_contains "$c" "${ordered[@]+"${ordered[@]}"}" || ordered+=("$c")
+    elif [[ "$c" == "node" ]]; then
+      has_node=1
+    else
+      array_contains "$c" "${rest[@]+"${rest[@]}"}" || rest+=("$c")
+    fi
+  done
+  for c in "${rest[@]+"${rest[@]}"}"; do
+    ordered+=("$c")
+  done
+  if [[ "$has_node" -eq 1 ]]; then
+    ordered+=("node")
+  fi
+  UN_COMPONENT_LIST=("${ordered[@]+"${ordered[@]}"}")
 }
 
 wizard_uninstall_summary() {

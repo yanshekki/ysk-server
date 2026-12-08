@@ -575,6 +575,7 @@ export function UpdatesPage() {
       if (started && stream) {
         stream.finish(started.id, {
           ok: result.fail.length === 0,
+          toast: false,
           error: result.fail.length
             ? t('updates.batchPartialFail', {
                 list: result.fail

@@ -16,6 +16,7 @@ import {
   CheckboxField,
   ConfirmDialog,
   DataTable,
+  Drawer,
   EmptyState,
   FeaturePageLayout,
   Field,
@@ -118,9 +119,20 @@ function isValidatorImage(ref: string): boolean {
   return /avalanchego|gaia|bitcoind|cardano|yskval|polkadot|solana|agave/i.test(ref);
 }
 
-function loopbackHref(ports: string): string | null {
-  const m = String(ports ?? '').match(/127\.0\.0\.1:(\d+)/);
-  return m ? `http://127.0.0.1:${m[1]}/` : null;
+const DEFAULT_COMPOSE_YAML = `services:
+  app:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+`;
+
+export function loopbackHref(ports: string): string | null {
+  const m = String(ports ?? '').match(/(?:127\.0\.0\.1|0\.0\.0\.0|\[::\]):(\d+)/);
+  if (!m) return null;
+  const host =
+    (typeof window !== 'undefined' && window.location?.hostname) || '127.0.0.1';
+  return `http://${host}:${m[1]}/`;
 }
 
 const DOCKER_STATE_KEYS = [
@@ -224,6 +236,12 @@ export function DockerPage() {
   const [runCmdErr, setRunCmdErr] = useState<string | null>(null);
   const [runNewVol, setRunNewVol] = useState('');
   const [volErr, setVolErr] = useState<string | null>(null);
+  const [composeDrawerOpen, setComposeDrawerOpen] = useState(false);
+  const [composeEditMode, setComposeEditMode] = useState(false);
+  const [composeName, setComposeName] = useState('');
+  const [composeYaml, setComposeYaml] = useState(DEFAULT_COMPOSE_YAML);
+  const [composeEnv, setComposeEnv] = useState('');
+  const [composeFormErr, setComposeFormErr] = useState<string | null>(null);
   const stream = useOpsStreamOptional();
 
   const engineInstalled = status?.installed === true;
@@ -720,11 +738,11 @@ export function DockerPage() {
                             {t('docker.ui.loopbackUrl')}
                           </a>
                           {' · '}
-                          <a
-                            href={`/nginx?create=1&upstream=${encodeURIComponent(href)}`}
+                          <Link
+                            to={`/nginx?create=1&upstream=${encodeURIComponent(href)}`}
                           >
                             {t('docker.ui.nginxProxy')}
-                          </a>
+                          </Link>
                         </>
                       ) : null}
                     </span>
@@ -843,6 +861,23 @@ export function DockerPage() {
         {tab === 'compose' ? (
           <DataTable<DockerComposeProject>
               rowKey={(row) => row.name}
+              toolbar={
+                <Button
+                  variant="primary"
+                  disabled={!engineInstalled || busy}
+                  title={!engineInstalled ? needEngine : undefined}
+                  onClick={() => {
+                    setComposeEditMode(false);
+                    setComposeName('');
+                    setComposeYaml(DEFAULT_COMPOSE_YAML);
+                    setComposeEnv('');
+                    setComposeFormErr(null);
+                    setComposeDrawerOpen(true);
+                  }}
+                >
+                  + {t('common.create')}
+                </Button>
+              }
               empty={
                 <EmptyState
                   title={t('docker.empty.compose')}
@@ -862,6 +897,33 @@ export function DockerPage() {
               rows={compose}
               rowActions={(row) => (
                 <ActionBar size="sm">
+                  {!row.validatorId ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={!engineInstalled || busy}
+                      onClick={() => {
+                        setComposeEditMode(true);
+                        setComposeName(row.name);
+                        setComposeFormErr(null);
+                        setComposeDrawerOpen(true);
+                        void dockerApi
+                          .composeRead(row.name)
+                          .then((res) => {
+                            const y = res.yaml ?? res.composeYaml ?? res.content;
+                            if (typeof y === 'string' && y.trim()) setComposeYaml(y);
+                            const ev = res.env ?? res.envText;
+                            setComposeEnv(typeof ev === 'string' ? ev : '');
+                          })
+                          .catch(() => {
+                            setComposeYaml(DEFAULT_COMPOSE_YAML);
+                            setComposeEnv('');
+                          });
+                      }}
+                    >
+                      {t('common.edit')}
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
                     disabled={!engineInstalled || busy}
@@ -1105,6 +1167,129 @@ export function DockerPage() {
 
         {tab === 'about' ? <PageGuide guideId="docker" /> : null}
       </PageTabs>
+
+      <Drawer
+        open={composeDrawerOpen}
+        onClose={() => !busy && setComposeDrawerOpen(false)}
+        title={
+          composeEditMode
+            ? `${t('common.edit')} · ${composeName}`
+            : `${t('common.create')} · ${t('docker.tab.compose')}`
+        }
+        size="lg"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              disabled={busy}
+              onClick={() => setComposeDrawerOpen(false)}
+            >
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="secondary"
+              loading={busy}
+              disabled={!composeName.trim() || !composeYaml.trim()}
+              onClick={() => {
+                const nm = composeName.trim();
+                if (!isSafeDockerName(nm)) {
+                  setComposeFormErr(t('docker.errors.badName'));
+                  return;
+                }
+                setComposeFormErr(null);
+                void run(() =>
+                  dockerApi.composeSave({
+                    name: nm,
+                    yaml: composeYaml,
+                    env: composeEnv,
+                    up: false,
+                  }),
+                ).then((res) => {
+                  if (res?.ok !== false) setComposeDrawerOpen(false);
+                });
+              }}
+            >
+              {t('common.save')}
+            </Button>
+            <Button
+              variant="primary"
+              loading={busy}
+              disabled={!composeName.trim() || !composeYaml.trim()}
+              onClick={() => {
+                const nm = composeName.trim();
+                if (!isSafeDockerName(nm)) {
+                  setComposeFormErr(t('docker.errors.badName'));
+                  return;
+                }
+                setComposeFormErr(null);
+                void run(async () => {
+                  const saved = await dockerApi.composeSave({
+                    name: nm,
+                    yaml: composeYaml,
+                    env: composeEnv,
+                    up: true,
+                  });
+                  if (saved.ok !== false && !saved.blocked) {
+                    return dockerApi.composeAction(nm, 'up');
+                  }
+                  return saved;
+                }).then((res) => {
+                  if (res?.ok !== false) setComposeDrawerOpen(false);
+                });
+              }}
+            >
+              {t('common.saveAndApply')}
+            </Button>
+          </>
+        }
+      >
+        <div className="stack">
+          {composeFormErr ? <Alert variant="error">{composeFormErr}</Alert> : null}
+          <Field
+            htmlFor="dock-compose-name"
+            label={t('docker.col.name')}
+            hint={t('docker.nameHint')}
+            flush
+            required
+          >
+            <input
+              id="dock-compose-name"
+              value={composeName}
+              readOnly={composeEditMode}
+              disabled={composeEditMode}
+              onChange={(e) => setComposeName(e.target.value)}
+              placeholder="my-stack"
+              spellCheck={false}
+            />
+          </Field>
+          <Field htmlFor="dock-compose-yaml" label="docker-compose.yml" flush required>
+            <textarea
+              id="dock-compose-yaml"
+              className="code-textarea"
+              rows={14}
+              value={composeYaml}
+              onChange={(e) => setComposeYaml(e.target.value)}
+              spellCheck={false}
+            />
+          </Field>
+          <Field
+            htmlFor="dock-compose-env"
+            label={t('docker.runEnv')}
+            hint={t('docker.runEnvHint')}
+            flush
+          >
+            <textarea
+              id="dock-compose-env"
+              className="code-textarea code-textarea--sm"
+              rows={5}
+              value={composeEnv}
+              onChange={(e) => setComposeEnv(e.target.value)}
+              placeholder="PORT=8080"
+              spellCheck={false}
+            />
+          </Field>
+        </div>
+      </Drawer>
 
       <Modal
         open={runOpen}

@@ -8,9 +8,11 @@ import { Link } from 'react-router-dom';
 import {
   PageGuide,
   ActionBar,
+  DatabaseWorkspaceBar,
   Alert,
   Badge,
   Button,
+  buttonClassName,
   Card,
   CardSection,
   DescriptionList,
@@ -777,10 +779,11 @@ export function ServiceConsolePage({ engine }: { engine: DbServiceEngine }) {
           : undefined
       }
       actions={<ActionBar>
-          <Link to={link.path}>
-            <Button variant="secondary" size="sm">
-              {link.label}
-            </Button>
+          <Link
+            to={link.path}
+            className={buttonClassName({ variant: 'secondary', size: 'sm' })}
+          >
+            {link.label}
           </Link>
           <Button
             variant="secondary"
@@ -797,6 +800,7 @@ export function ServiceConsolePage({ engine }: { engine: DbServiceEngine }) {
         </ActionBar>
       }
     >
+      <DatabaseWorkspaceBar engine={engine} />
       {loadError ? <Alert variant="error">{loadError}</Alert> : null}
       {error ? <Alert variant="error">{error}</Alert> : null}
       {console?.blockedByExclusive === 'mariadb-server' ? (

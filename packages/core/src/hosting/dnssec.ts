@@ -6,6 +6,7 @@ import { tl } from 'ysk-server-shared';
 import { mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HostExecutor } from '../host/executor.js';
+import { shellQuote } from './project-user-run.js';
 
 export async function generateDnssecKeys(input: {
   dataDir: string;
@@ -46,7 +47,7 @@ export async function generateDnssecKeys(input: {
           [
             'bash',
             '-c',
-            `cd ${JSON.stringify(dir)} && dnssec-keygen -a ECDSAP256SHA256 -n ZONE ${zone} 2>&1`,
+            `cd ${shellQuote(dir)} && dnssec-keygen -a ECDSAP256SHA256 -n ZONE ${shellQuote(zone)} 2>&1`,
           ],
           { timeoutMs: 30_000 },
         );
@@ -69,7 +70,7 @@ export async function generateDnssecKeys(input: {
           [
             'bash',
             '-c',
-            `cd ${JSON.stringify(dir)} && dnssec-dsfromkey ${JSON.stringify(keyFile)} 2>&1`,
+            `cd ${shellQuote(dir)} && dnssec-dsfromkey ${shellQuote(keyFile)} 2>&1`,
           ],
           { timeoutMs: 10_000 },
         );
@@ -115,7 +116,7 @@ export async function generateDnssecKeys(input: {
             [
               'bash',
               '-c',
-              `cd ${JSON.stringify(dir)} && dnssec-signzone -A -3 $(head -c 16 /dev/urandom | xxd -p) -N INCREMENT -o ${JSON.stringify(zone)} -t ${JSON.stringify(zone + '.zone')} 2>&1`,
+              `cd ${shellQuote(dir)} && dnssec-signzone -A -3 $(head -c 16 /dev/urandom | xxd -p) -N INCREMENT -o ${shellQuote(zone)} -t ${shellQuote(zone + '.zone')} 2>&1`,
             ],
             { timeoutMs: 60_000 },
           );

@@ -18,6 +18,7 @@ import { ActionBar,
   Modal,
   PromptDialog } from '../../../shared/components/ui';
 import { api } from '../../../shared/services/api';
+import { TotpQr } from '../TotpQr';
 import {
   bindCall1,
   bindClear2,
@@ -594,6 +595,9 @@ export function Ssh2faPanel({ onFlash }: Props) {
       >
         {reveal ? (
           <>
+            <div className="u-mb-3">
+              <TotpQr otpauthUrl={reveal.otpauthUrl} size={180} />
+            </div>
             <FormHint>
               otpauth：
               <code className="inline u-break-all">{reveal.otpauthUrl}</code>

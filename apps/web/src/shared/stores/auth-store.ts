@@ -7,6 +7,7 @@ export interface AuthUser {
   locale?: string;
   /** Effective capabilities from last /auth/me */
   capabilities?: string[];
+  mustChangePassword?: boolean;
 }
 
 function safeGet(key: string): string | null {

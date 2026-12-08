@@ -110,6 +110,22 @@ export function envPlaceholder(runtime: string, deployIsPhp: boolean): string {
   return 'NODE_ENV=production\n# KEY=value';
 }
 
+export function maskEnvText(raw: string): string {
+  if (!raw) return raw;
+  return raw
+    .split('\n')
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) return line;
+      const eq = line.indexOf('=');
+      if (eq <= 0) return line;
+      const key = line.slice(0, eq);
+      const val = line.slice(eq + 1);
+      return val.length > 0 ? `${key}=••••••••` : line;
+    })
+    .join('\n');
+}
+
 function supportsPm2ForProject(runtime: string): boolean {
   return runtime === 'node' || runtime === 'bun';
 }
@@ -158,6 +174,20 @@ export function ProjectDeployTab({
       detail: unknown;
     }>
   >([]);
+  const [releases, setReleases] = useState<
+    Array<{
+      id: string;
+      name?: string;
+      createdAt?: string;
+      mtime?: string;
+      current?: boolean;
+      active?: boolean;
+      commit?: string;
+    }>
+  >([]);
+  const [currentRelease, setCurrentRelease] = useState<string | null>(null);
+  const [rollbackBusy, setRollbackBusy] = useState<string | null>(null);
+  const [envRevealed, setEnvRevealed] = useState(false);
   const prefs = useMemo(() => loadDeployPrefs(project.id), [project.id]);
   // Prefer server-side deployEntry, then localStorage
   const [entry, setEntry] = useState(
@@ -304,12 +334,27 @@ export function ProjectDeployTab({
       });
   }, [project.id, project.runtime, project.runtimeVersion]);
 
+  const loadReleases = useCallback(() => {
+    void projectsApi
+      .releases(project.id)
+      .then((r) => {
+        const list = r.releases ?? r.items ?? [];
+        setReleases(Array.isArray(list) ? list : []);
+        setCurrentRelease(r.current ?? null);
+      })
+      .catch(() => {
+        setReleases([]);
+        setCurrentRelease(null);
+      });
+  }, [project.id]);
+
   useEffect(() => {
     void projectsApi
       .deployHistory(project.id, 12)
       .then((r) => setHistory(r.items ?? []))
       .catch(() => setHistory([]));
-  }, [project.id, project.lastDeployAt]);
+    loadReleases();
+  }, [project.id, project.lastDeployAt, loadReleases]);
 
   useEffect(() => {
     if (!processRuntime) {
@@ -927,6 +972,58 @@ export function ProjectDeployTab({
         </Card>
       ) : null}
 
+      {releases.length > 0 ? (
+        <Card>
+          <CardSection title={`${t('files.versions')} (${releases.length})`}>
+            <ul className="list-plain list-spaced u-mb-0">
+              {releases.map((rel) => {
+                const relId = rel.id || rel.name || '';
+                const isActive =
+                  Boolean(rel.current || rel.active) ||
+                  (Boolean(currentRelease) && currentRelease === relId);
+                const ts = rel.createdAt || rel.mtime;
+                return (
+                  <li key={relId} className="u-justify-between u-flex-wrap">
+                    <span className="u-flex-gap">
+                      <code className="inline u-text-sm">{rel.name || relId}</code>
+                      {rel.commit ? (
+                        <code className="inline u-text-xs muted">{rel.commit.slice(0, 8)}</code>
+                      ) : null}
+                      {isActive ? <Badge tone="ok">{t('common.enabled')}</Badge> : null}
+                      {ts ? <span className="muted u-text-sm">{formatDateTime(ts)}</span> : null}
+                    </span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isActive || Boolean(rollbackBusy) || anyBusy}
+                      loading={rollbackBusy === relId}
+                      onClick={() => {
+                        setRollbackBusy(relId);
+                        void projectsApi
+                          .rollback(project.id, relId)
+                          .then((res) => {
+                            const notes = res.notes?.join(' · ');
+                            onOpsMessage?.(
+                              notes ||
+                                (res.ok !== false ? t('common.applyDone') : t('common.applyIncomplete')),
+                            );
+                            loadReleases();
+                            onGitChanged?.();
+                          })
+                          .catch((e: Error) => onOpsMessage?.(e.message))
+                          .finally(() => setRollbackBusy(null));
+                      }}
+                    >
+                      {t('files.restore')}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </CardSection>
+        </Card>
+      ) : null}
+
       {history.length > 0 ? (
         <Card>
           <CardSection
@@ -985,12 +1082,25 @@ export function ProjectDeployTab({
       {ui.showEnv ? (
         <Card>
           <CardSection title={t('projects.sectionEnv')}>
+            <div className="env-mask-header">
+              <span className="muted u-text-sm">{t('projects.envFile')}</span>
+              {envText.trim().length > 0 ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setEnvRevealed((v) => !v)}
+                >
+                  {envRevealed ? t('common.hidePassword') : t('common.showPassword')}
+                </Button>
+              ) : null}
+            </div>
             <FormLayout>
               <Field label={t('projects.envFile')} htmlFor="penv" flush>
                 <textarea
                   id="penv"
                   rows={8}
-                  value={envText}
+                  value={!envRevealed && envText.trim().length > 0 ? maskEnvText(envText) : envText}
+                  readOnly={!envRevealed && envText.trim().length > 0}
                   onChange={bindInput(setEnvText)}
                   placeholder={envPlaceholder(project.runtime, ui.deployIsPhp)}
                 />
