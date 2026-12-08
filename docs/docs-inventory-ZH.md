@@ -2,8 +2,8 @@
 
 > 語言：中文（香港書面語）| [English](./docs-inventory.md)
 
-追蹤截至 **YSK Server v1.3.0**（`2026-12-08`）的**文件**覆蓋率與對齊狀態。  
-標準：[docs-standard-ZH.md](./docs-standard-ZH.md)。計劃切片：**D0–D5** + **v1.2.0／v1.3.0 封板**。
+追蹤截至 **YSK Server v1.4.0**（`2026-12-08`）的**文件**覆蓋率與對齊狀態。  
+標準：[docs-standard-ZH.md](./docs-standard-ZH.md)。計劃切片：**D0–D5** + **v1.2.0／v1.3.0／v1.4.0 封板**。
 
 | 狀態 | 含義 |
 |------|------|

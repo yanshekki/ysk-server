@@ -3,7 +3,7 @@
 > 語言：中文（香港書面語）| [English](./product-feature-matrix.md)
 
 **狀態：** 產品契約（唯一真相來源）  
-**重新評分：** 2026-12-08 — **v1.3.0**（`ysk-server`、`ysk-server-core`、`ysk-server-shared` 同步 `1.3.0`）。所有標記均對應已交付的網頁面板、56 個一級 CLI 命令（59 個處理器維持 `0` 個未解缺口）及 HTTP API 實作，絕非行銷口號。  
+**重新評分：** 2026-12-08 — **v1.4.0**（`ysk-server`、`ysk-server-core`、`ysk-server-shared` 同步 `1.4.0`）。所有標記均對應已交付的網頁面板、56 個一級 CLI 命令（59 個處理器維持 `0` 個未解缺口）及 HTTP API 實作，絕非行銷口號。  
 **研究基準：** 對照 Hestia Control Panel v1.9.x 與 DirectAdmin 官方功能範圍，並結合 YSK Server 單機自主與 AI 安全控制平面定位。  
 **規則：** 介面絕不提及競品名稱；所有按鈕必須執行真實操作，或開啟帶預設上下文的深層連結。
 

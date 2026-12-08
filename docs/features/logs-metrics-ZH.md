@@ -24,7 +24,7 @@
 |----------|-----|------|------|
 | 日誌來源／查詢／journal | `ysk-server logs sources\|query\|journal\|overview\|vacuum` | read／write-host | 經 `GET /api/v1/logs/stream` 提供真實增量 `journalctl -f`／`tail -F` SSE 即時串流；`vacuum` 需 execute |
 | 主機指標／總覽 | `ysk-server host metrics\|overview` | read | 附每 30 秒採樣的環形時序歷史（`GET /api/v1/metrics/history`，最多 120 筆） |
-| 加密主動告警通道 | `/api/v1/metrics/alerts/channels` · `/test` · `/history` | write-panel | 支援 Telegram、Slack、Discord 與 HMAC-SHA256 Webhook，密鑰以 `yskenc:v1:` AES-256-GCM 加密儲存 |
+| 加密主動告警通道 | `/api/v1/metrics/alerts/channels` · `/test` · `/history` | write-panel | 支援 Telegram、Slack、Discord 與 HMAC-SHA256 Webhook（`yskenc:v1:` AES-256-GCM 靜態加密），涵蓋 CPU／記憶體／磁碟、SSL ≤14 日、systemd 異常及 Validator OOMKilled／0 Peers／15 分鐘高度停滯／Cardano KES ≤7 日 |
 
 ## CLI 速查
 

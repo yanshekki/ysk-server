@@ -39,6 +39,26 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 |:----------------|:------------------|:-------------|:-----------------|
 | One Linux host you operate — VPS or bare metal | Panel, CLI, and API share one model | Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success | Sites, mail, databases, DNS/SSL, defense, Docker |
 
+## What's new in 1.4.0
+
+### New features
+- **10-chain production `rpc` mode & Nginx HTTPS/WSS RPC Gateway** — all 10 L1 chains (`eth`, `avax`, `near`, `ada` with Ogmios v7 JSON-RPC/WS sidecar, `btc` Bitcoin Core 31.3 + `testnet4`/`txindex`/`rest`, `cosmos` Tendermint + LCD REST `1317` / gRPC `9090`, `sui` with index processing, `aptos`, `dot`, `sol` Agave HTTP `8899` + PubSub WS `8900`) support production `rpc` profiles plus one-click Nginx HTTPS + WSS publishing (`ysk-server validators rpc-publish|rpc-unpublish|rpc-gateway`), dual-mode `yskrpc_<32hex>` API-key auth (`X-YSK-RPC-Key` / `Bearer` headers and `/k/<key>` URL paths), rate limiting, CORS allowlists, admin/debug method blocking, and ready-to-paste `viem` / `@solana/web3.js` / `@mysten/sui` / `cosmjs` / `@ysk-kit/rpc` snippets.
+- **Validator proactive alerting & slashing-safety guards** — duplicate consensus/producer public-key detection blocks accidental double-sign starts, and `/metrics` proactive alerting dispatches Telegram, Slack, Discord, or HMAC Webhook notifications on container `OOMKilled` (exit 137), `peers === 0`, 15-minute block height stalls, and Cardano KES certificate expiry (`<= 7d`).
+
+### Improvements & Dependency upgrades
+- **16+1 verified Dec 2026 L1 client upgrades** — Reth **v2.12.1**, Geth **v1.17.11**, Nethermind **2.3.0**, Lighthouse **v8.3.3**, Prysm **v7.4.0** (GCR), Teku **26.11.1**, Nimbus **multiarch-v26.11.2**, AvalancheGo **v1.15.3**, NEAR **2.15.0**, Cardano **11.1.3** + Ogmios **v7.0.0** + Mithril **2624.0-c1c8be9**, Bitcoin Core **31.3**, Gaia **v29.2.1**, Sui **v1.85.2/v1.85.3**, Aptos **v1.50.1**, Polkadot **stable2611**, and Agave **v3.1.14**, backed by OCI Registry Manifest tag verification.
+
+### Fixes
+- **Realistic validator RAM budgets, 10-chain health probes & firewall accuracy** — raised default memory limits on Sui (`24g`/`32g`), Aptos (`16g`), and Solana (`32g`/`48g`), split dual-service Ethereum `el`/`cl` RAM `65%/35%`, preserved custom `limits` across upgrades/edits, wired all 10 chains in `defaultHealthProbe`, allocated non-overlapping 21-port Solana gossip spans, and enforced exact TCP/UDP/range P2P UFW rules with cleanup on delete.
+
+### Security
+- **Validator Compose sandbox & RPC auth hardening** — `validateValidatorComposeSafety` rejects `privileged`, host namespaces, `cap_add`, `devices`, `docker.sock`, and out-of-instance host bind-mounts; validator directories enforce `0700` and key files `0600`; strict IPv4 regex blocks `sed` config injection; Bitcoin Core enforces deterministic HMAC-SHA256 `-rpcauth` (`0600`) and `-disablewallet=1`.
+
+### Internal & CI
+- Added RPC Gateway and proactive validator alerting test suites, aligned Ubuntu CI PHP version detection assertions, and expanded 13-locale parity catalogs (`12,997` keys per locale).
+- This page keeps the latest three versions.
+- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.0** together.
+
 ## What's new in 1.3.0
 
 ### New features
@@ -78,19 +98,6 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 - Added `pnpm i18n:check-placeholders` to `pnpm gates` and updated bilingual docs.
 - This page keeps the latest three versions.
 - **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.2.0** together.
-
-## What's new in 1.1.39
-
-### Security
-- Weekly supply-chain pass. New SnappyMail installs default to **3.2.1** (upstream 3.2.0 security release, 2026-11-30; 3.2.1, 2026-12-02, is the first 3.2.x used). Roundcube stays **1.7.7**. Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged (no upstream patch). `cross-spawn` override **7.1.2**. Report: [docs/security/2026-12-06-supply-chain.md](docs/security/2026-12-06-supply-chain.md).
-
-### Dependency upgrades
-- Vite **8.4.1**, `@vitejs/plugin-react` **6.3.1**, i18next **27.2.11**, `maxmind` **5.1.1**, `playwright-core` **1.65.2**, `@testing-library/user-event` **14.6.14**. Override: `cross-spawn` **7.1.2**. Release npm CLI stays **11.21.3**. pnpm stays **9.15.9**.
-
-### Internal & CI
-- `actions/setup-node` SHA-pinned at **v7.2.0**. checkout stays **v7.0.1**, `pnpm/action-setup` stays **v6.1.1**.
-- This page keeps the latest three versions.
-- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.39** together.
 
 [Full changelog](./CHANGELOG.md)
 
@@ -164,7 +171,7 @@ Guides: [install](docs/getting-started/install.md) · [uninstall](docs/getting-s
 | **Security** | Protection, SSH / 2FA, VPN, VNC |
 | **Containers** | Docker engine |
 | **Ops** | Metrics, logs, terminal, cron, backups, updates |
-| **Validators** | L1 nodes (Beta) |
+| **Validators** | 10-chain L1 nodes & HTTPS/WSS RPC Gateway |
 
 ## CLI
 

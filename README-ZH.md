@@ -39,6 +39,26 @@
 |:-----------|:-------------|:---------|:---------|
 | 你操作的一台 Linux — VPS 或實體機 | 面板、CLI 與 API 同一模型 | 改主機需要 **root** + `YSK_EXECUTE=1`。預演不會報成功 | 網站、電郵、資料庫、DNS／SSL、防護、Docker |
 
+## 1.4.0 新內容
+
+### 新功能
+- **10 條公鏈生產級 `rpc` 模式與內建 Nginx HTTPS/WSS RPC Gateway** — 全部 10 條 L1 公鏈（`eth`、`avax`、`near`、`ada` 配 Ogmios v7 JSON-RPC/WS Sidecar、`btc` Bitcoin Core 31.3 + `testnet4`／`txindex`／`rest`、`cosmos` Tendermint + LCD REST `1317`／gRPC `9090`、`sui` Indexer、`aptos`、`dot`、`sol` Agave HTTP `8899` + PubSub WS `8900`）均完整支援生產級 `rpc` 模式，並提供一鍵發佈 Nginx HTTPS + WSS 網關（`ysk-server validators rpc-publish|rpc-unpublish|rpc-gateway`）、雙模式 `yskrpc_<32hex>` API 金鑰認證（`X-YSK-RPC-Key`／`Bearer` Header 與 `/k/<key>` 網址路徑）、速率限制、CORS 白名單、高危管理方法攔截，以及一鍵複製 `viem`／`@solana/web3.js`／`@mysten/sui`／`cosmjs`／`@ysk-kit/rpc` 連線片段。
+- **Validator 主動式運維告警與防雙簽罰沒保護** — 啟動節點時自動比對同機共識／出塊公鑰指紋防止雙開雙簽（Slashing Guard），並接通 `/metrics` 加密告警管道，於容器 `OOMKilled`（Exit 137）、`peers === 0`、區塊高度停滯 ≥15 分鐘及 Cardano KES 證書剩餘有效期 ≤7 日時自動推送 Telegram、Slack、Discord 或 HMAC Webhook 告警。
+
+### 改進與客戶端升級
+- **16+1 款 L1 客戶端升級至 2026-12 實測穩定版** — Reth **v2.12.1**、Geth **v1.17.11**、Nethermind **2.3.0**、Lighthouse **v8.3.3**、Prysm **v7.4.0**（修正 GCR 路徑）、Teku **26.11.1**、Nimbus **multiarch-v26.11.2**、AvalancheGo **v1.15.3**、NEAR **2.15.0**、Cardano **11.1.3** + Ogmios **v7.0.0** + Mithril **2624.0-c1c8be9**、Bitcoin Core **31.3**、Gaia **v29.2.1**、Sui **v1.85.2／v1.85.3**、Aptos **v1.50.1**、Polkadot **stable2611** 及 Agave **v3.1.14**，並加入 OCI Registry Manifest 標籤存在性預檢。
+
+### 修正
+- **真實鏈上記憶體配額、10 鏈升級健康探針與防火牆精準開埠** — 上調 Sui（`24g`／`32g`）、Aptos（`16g`）與 Solana（`32g`／`48g`）預設防 OOM 記憶體、將 Ethereum `el`／`cl` 雙服務記憶體按 `65%/35%` 拆分、於升級與編輯時完整保留自訂 `limits`、補齊 10 條鏈 `defaultHealthProbe`、為 Solana 分配不重疊的 21 埠 Gossip 區段，並按協定精準同步 TCP／UDP／埠段 UFW 規則與刪除時自動清理。
+
+### 安全
+- **Validator Compose 沙箱防逃逸與 RPC 強制認證** — `validateValidatorComposeSafety` 嚴格攔截 `privileged`、宿主機 Namespace、`cap_add`、`devices`、`docker.sock` 及越界宿主機路徑掛載；鎖定 Validator 目錄為 `0700`、私鑰與金鑰檔為 `0600`；嚴格驗證 IPv4 格式杜絕 `sed` 注入；Bitcoin Core 強制啟用 HMAC-SHA256 `-rpcauth`（`0600`）與 `-disablewallet=1`。
+
+### 內部／CI
+- 新增 RPC Gateway 與主動式 Validator 告警測試套件、對齊 Ubuntu CI PHP 版本自動偵測斷言，並擴充 13 語系完整對齊詞庫（每語系 `12,997` 鍵）。
+- 本頁只保留最近三個版本。
+- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.4.0**。
+
 ## 1.3.0 新內容
 
 ### 新功能
@@ -78,19 +98,6 @@
 - 於 `pnpm gates` 新增 `pnpm i18n:check-placeholders` 並同步更新雙語產品文件。
 - 本頁只保留最近三個版本。
 - **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.2.0**。
-
-## 1.1.39 新內容
-
-### 安全
-- 每週供應鏈檢查。新裝 SnappyMail 預設 **3.2.1**（上游 3.2.0 安全發布，2026-11-30；3.2.1，2026-12-02，是今次用嘅第一個 3.2.x）。Roundcube 維持 **1.7.7**。經 `bittorrent-tracker` 的殘餘 `ip@2.0.1` 沒有變（上游沒有修補版）。`cross-spawn` 覆寫 **7.1.2**。報告：[docs/security/2026-12-06-supply-chain-ZH.md](docs/security/2026-12-06-supply-chain-ZH.md)。
-
-### 依賴升級
-- Vite **8.4.1**、`@vitejs/plugin-react` **6.3.1**、i18next **27.2.11**、`maxmind` **5.1.1**、`playwright-core` **1.65.2**、`@testing-library/user-event` **14.6.14**。覆寫：`cross-spawn` **7.1.2**。發布用 npm CLI 維持 **11.21.3**。pnpm 維持 **9.15.9**。
-
-### 內部／CI
-- `actions/setup-node` SHA 釘在 **v7.2.0**。checkout 維持 **v7.0.1**，`pnpm/action-setup` 維持 **v6.1.1**。
-- 本頁只保留最近三個版本。
-- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.1.39**。
 
 [完整變更紀錄](./CHANGELOG.zh.md)
 
@@ -164,7 +171,7 @@ sudo ./uninstall.sh --all --purge-data --yes
 | **安全** | 防護、SSH／2FA、VPN、VNC |
 | **容器** | Docker 引擎 |
 | **運維** | 指標、日誌、終端、cron、備份、更新 |
-| **驗證者** | L1 節點（Beta） |
+| **驗證者** | 10 條公鏈 L1 節點與 HTTPS/WSS RPC Gateway |
 
 ## CLI
 

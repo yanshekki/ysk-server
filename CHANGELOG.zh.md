@@ -4,6 +4,26 @@
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
 
+## 1.4.0 — 2026-12-08
+
+### 新功能
+- **10 條公鏈完整生產級 `rpc` 模式** — 全面升級 10 條 L1 Validator Adapter 以支援生產級 RPC 負載：Ethereum（`8546` WebSocket、`--http.vhosts=*`、`debug`／`trace`／`txpool` 命名空間、Geth `--history.transactions=0`）、Avalanche（`--http-allowed-hosts=*` 與完整 C-Chain EVM API）、NEAR（`tracked_shards_config: "AllShards"`）、Cardano（透過 `/ipc/node.socket` 自動掛載 `ghcr.io/cardanosolutions/ogmios:v7.0.0` `1337` HTTP/WebSocket JSON-RPC Sidecar）、Bitcoin（`txindex=1` + `rest=1` + 預設 `testnet4`）、Cosmos Hub（Tendermint RPC `26657` + LCD REST `1317` + gRPC `9090`）、Sui（`enable-index-processing: true`）、Aptos（`enable_indexer_grpc` + 5,000 萬版本裁剪視窗）、Polkadot（`--rpc-methods=Safe` + Archive 狀態與區塊保留）及 Solana/Agave（HTTP `8899` + PubSub WebSocket `8900` + `--full-rpc-api --private-rpc --enable-rpc-transaction-history`）。
+- **內建多鏈 Nginx HTTPS/WSS + API-Key RPC Gateway** — 支援將任何節點的本機 RPC／REST／WebSocket 埠一鍵發佈為受保護的 Nginx 反向代理網關（`GET/POST/DELETE /api/v1/validators/:id/rpc-gateway`、`POST /api/v1/validators/:id/rpc-unpublish`、`ysk-server validators rpc-gateway|rpc-publish|rpc-unpublish` 及 `/validators` 詳情頁），自動掛載 Let's Encrypt 憑證、提供雙模式 `yskrpc_<32hex>` API 金鑰認證（同時兼容 `X-YSK-RPC-Key`／`Authorization: Bearer` Header 與方便瀏覽器及錢包直連的 `/k/<key>` 網址路徑）、`limit_req_zone` 速率限制、可選 CORS 域名白名單、高危 `admin_*`／`personal_*`／`debug_setHead` 方法攔截、金鑰輪換，以及一鍵複製 `viem`／`@solana/web3.js`／`@mysten/sui`／`cosmjs`／`@ysk-kit/rpc` 連線片段。
+- **Validator 主動式運維告警與防雙簽罰沒保護** — `detectDuplicateConsensusIdentity` 於啟動時攔截同機重用活躍共識／出塊公鑰（`ada`、`near`、`cosmos`）避免雙簽罰沒；`evaluateProactiveAlerts` 自動偵測 Validator 容器 `OOMKilled`（Exit 137）、`peers === 0`、區塊／Slot 高度停滯 ≥15 分鐘及 Cardano KES 證書剩餘有效期 ≤7 日，並經加密通道推送至 Telegram、Slack、Discord 或 HMAC-SHA256 Webhook。
+
+### 改進與客戶端升級
+- **16+1 款 L1 客戶端升級至 2026-12 實測穩定版** — 升級 Reth **v2.12.1**、Geth **v1.17.11**、Nethermind **2.3.0**、Lighthouse **v8.3.3**、Prysm **v7.4.0**（修正 `gcr.io/offchainlabs/prysm/beacon-chain` 路徑）、Teku **26.11.1**、Nimbus **multiarch-v26.11.2**、AvalancheGo **v1.15.3**、NEAR **2.15.0**、Cardano **11.1.3** + Ogmios **v7.0.0** + Mithril **2624.0-c1c8be9**、Bitcoin Core **31.3**（`bitcoin/bitcoin`）、Gaia **v29.2.1**、Sui **testnet-v1.85.2／mainnet-v1.85.3**、Aptos **aptos-node-v1.50.1**、Polkadot **stable2611** 與 Agave **v3.1.14**，並加入 OCI Registry Manifest `HEAD` 標籤存在性預檢（`verifyDockerTagExists`）。
+
+### 修正
+- **真實鏈上記憶體配額、10 鏈升級健康探針與 P2P 防火牆修復** — 上調 Sui（`24g`／`32g`）、Aptos（`16g`）與 Solana（`32g`／`48g`）預設記憶體上限防止 OOM、將 Ethereum `el`／`cl` 雙服務記憶體按 `65%/35%` 拆分、在升級與編輯時完整保留自訂 `limits`、隔離自訂 `dataPath` 的 `jwt.hex`、拒絕非 JSON Cardano `opcert`、補齊 10 條鏈 `defaultHealthProbe`、修正 `switchValidatorNetwork` 前置檢查與孤兒目錄清理、為 Solana 分配不重疊的 21 埠 Gossip 區段，並按協定精準同步 TCP／UDP／埠段 UFW 規則與刪除時自動清理。
+
+### 安全
+- **Validator Compose 沙箱防逃逸與 RPC 憑證加固** — 新增 `validateValidatorComposeSafety` 嚴格攔截 `privileged: true`、`network_mode|pid|ipc|userns_mode|cgroup: host`、`cap_add`、`devices`、`security_opt: unconfined`、`docker.sock` 及越界宿主機路徑掛載；將 `<dataDir>/validators` 與實例目錄鎖定 `0700`、私鑰與憑證檔強制 `0600`；嚴格驗證 IPv4 格式杜絕 `sed` 命令注入；為 Bitcoin Core 強制啟用確定性 HMAC-SHA256 `-rpcauth`（`btc-rpc-auth.json`，`0600`）、`-disablewallet=1` 與受限 `-rpcallowip`。
+
+### 內部／CI
+- 新增 `rpc-gateway.test.ts` 與主動式 Validator 告警單元測試、對齊 Ubuntu CI 預裝 PHP 8.5 的 `runtime.test.ts` 斷言、擴充 13 語系對齊詞庫（每語系 `12,997` 鍵），並同步更新中英雙語 Validator、監控告警與 CLI 手冊。
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.4.0**。
+
 ## 1.3.0 — 2026-12-08
 
 ### 新功能

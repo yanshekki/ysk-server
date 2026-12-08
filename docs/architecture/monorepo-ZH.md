@@ -2,16 +2,16 @@
 
 > 語言：中文 | [English](./monorepo.md)
 
-YSK Server **v1.3.0** 採用 `pnpm@9.15.9` 工作區架構，執行環境要求 **Node.js >= 22**（CI 固定使用 **Node.js 24**），並以 **TypeScript 7**（`7.0.2`）編譯。
+YSK Server **v1.4.0** 採用 `pnpm@9.15.9` 工作區架構，執行環境要求 **Node.js >= 22**（CI 固定使用 **Node.js 24**），並以 **TypeScript 7**（`7.0.2`）編譯。
 
 ```
 ysk-server/
   apps/
-    server/     # ysk-server (1.3.0) — HTTP/WS/SSE 伺服器 + 59 處理器 CLI
+    server/     # ysk-server (1.4.0) — HTTP/WS/SSE 伺服器 + 59 處理器 CLI
     web/        # ysk-server-web — React 19 + TypeScript 7 + Vite 8 網頁面板
   packages/
-    shared/     # ysk-server-shared (1.3.0) — DTO、RBAC 規則表、錯誤、13 語系
-    core/       # ysk-server-core (1.3.0) — 領域邏輯、狀態庫、HostExecutor
+    shared/     # ysk-server-shared (1.4.0) — DTO、RBAC 規則表、錯誤、13 語系
+    core/       # ysk-server-core (1.4.0) — 領域邏輯、狀態庫、HostExecutor
   install/      # 模組化安裝器函式庫 + SHA-256 執行環境校驗碼
   docs/         # 中英雙語產品與架構手冊
   scripts/      # 17 項 CI 品質閘門、OIDC Trusted Publish、e2e 測試套件
@@ -19,16 +19,16 @@ ysk-server/
 
 | 套件 | 版本／發佈角色 | 技術棧與依賴 |
 |------|----------------|--------------|
-| `ysk-server-shared` | `1.3.0`（npm OIDC provenance） | 無內部依賴；DTO、`route-capabilities.ts`、`dedupeOpsNotes()`、13 語系（`12,970` 鍵） |
-| `ysk-server-core` | `1.3.0`（npm OIDC provenance） | 依賴 `shared`；整合 `@simplewebauthn/server`、`node:sqlite`／`sql.js`、`maxmind`、`playwright-core` |
-| `ysk-server` | `1.3.0`（npm CLI + 內嵌面板） | 依賴 `core` + `shared`、`ws`、`node-pty`；發佈時將 `apps/web/dist` 打包至 `public/web` |
+| `ysk-server-shared` | `1.4.0`（npm OIDC provenance） | 無內部依賴；DTO、`route-capabilities.ts`、`dedupeOpsNotes()`、13 語系（`12,997` 鍵） |
+| `ysk-server-core` | `1.4.0`（npm OIDC provenance） | 依賴 `shared`；整合 `@simplewebauthn/server`、`node:sqlite`／`sql.js`、`maxmind`、`playwright-core` |
+| `ysk-server` | `1.4.0`（npm CLI + 內嵌面板） | 依賴 `core` + `shared`、`ws`、`node-pty`；發佈時將 `apps/web/dist` 打包至 `public/web` |
 | `ysk-server-web` | 工作區私有靜態前端建置 | React `19.3`、Vite `8.4`、`i18next` `27.2`、`@xterm/xterm` `6`、`@novnc/novnc`、Design System 2.0 |
 
 ## Core 目錄（`packages/core/src`）
 
 | 路徑 | 領域職責 |
 |------|----------|
-| `hosting/` | 專案（9 種語言環境、`<homeDir>/releases/<ts>` 發佈快照與回滾）、Nginx（PHP-FPM Unix socket 快速通道）、SSL、PowerDNS、SQL/Redis、Docker Compose、Restic/S3 與 `.env.enc` 備份、`software-probe/` |
+| `hosting/` | 專案（9 種語言環境、`<homeDir>/releases/<ts>` 發佈快照與回滾）、Nginx（PHP-FPM Unix socket 快速通道）、SSL、PowerDNS、SQL/Redis、Docker Compose、10 條公鏈 L1 節點與 HTTPS/WSS RPC Gateway、Restic/S3 與 `.env.enc` 備份、`software-probe/` |
 | `email/` | 郵件域名、信箱、Postfix/Dovecot、Roundcube/SnappyMail SSO、DKIM/SPF/DMARC 可送達性 |
 | `security/` | Allowlist、綁定參數的單次 `ApprovalQueue`、`<dataDir>/workspace` 沙箱化 `ToolExecutor`、TOTP、WebAuthn Passkey、`ysk_*` API 金鑰、SSH 身份／2FA、RBAC |
 | `files/` | 經 `realpath` 正規化的沙箱檔案管理員、分享連結、SFTP 金鑰安全護欄 |

@@ -30,6 +30,20 @@ Free, open, **single-host**. Install on your VPS or bare metal. The same core dr
 
 Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 
+## What's new in 1.4.0
+
+### New features
+- **10-chain production `rpc` profiles & Nginx HTTPS/WSS RPC Gateway** — all 10 L1 validators (`eth`, `avax`, `near`, `ada` with Ogmios v7 sidecar, `btc` Bitcoin Core 31.3 + `testnet4`/`txindex`/`rest`, `cosmos` Tendermint + LCD REST/gRPC, `sui` with index processing, `aptos`, `dot`, `sol` Agave HTTP + PubSub WS) now support production `rpc` mode plus one-click Nginx HTTPS + WSS publishing (`ysk-server validators rpc-publish|rpc-unpublish|rpc-gateway`) with dual-mode `yskrpc_<32hex>` API-key auth (`X-YSK-RPC-Key` / `Bearer` headers and `/k/<key>` URL paths), rate limiting, CORS allowlists, dangerous-method blocking, and copy-ready SDK/`@ysk-kit/rpc` snippets.
+- **Proactive validator & slashing-safety alerts** — double-sign duplicate consensus-key guards on validator start plus automatic Telegram/Slack/Discord/Webhook alerts for container `OOMKilled` (exit 137), `peers === 0`, 15-minute block height stalls, and Cardano KES operational certificate expiry (`<= 7d`).
+
+### Security, Client Upgrades & Fixes
+- **Validator sandbox & secret hardening** — blocked privileged/host-namespace/host-bind-mount Compose escapes (`validateValidatorComposeSafety`), locked validator dirs to `0700` and keys to `0600`, hardened IPv4 `sed` injection checks, and enforced HMAC-SHA256 `-rpcauth` + `-disablewallet=1` on Bitcoin Core.
+- **16+1 verified Dec 2026 L1 client releases** — upgraded Reth `v2.12.1`, Geth `v1.17.11`, Nethermind `2.3.0`, Lighthouse `v8.3.3`, Prysm `v7.4.0` (GCR), Teku `26.11.1`, Nimbus `v26.11.2`, AvalancheGo `v1.15.3`, NEAR `2.15.0`, Cardano `11.1.3` + Ogmios `v7.0.0` + Mithril `2624.0`, Bitcoin Core `31.3`, Gaia `v29.2.1`, Sui `v1.85.3`, Aptos `v1.50.1`, Polkadot `stable2611`, and Agave `v3.1.14` with OCI Registry Manifest tag verification, realistic memory limits, 10-chain upgrade health probes, and TCP/UDP/range firewall exposure.
+
+### Internal & CI
+- This page keeps the latest three versions.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.0**.
+
 ## What's new in 1.3.0
 
 ### New features
@@ -60,18 +74,6 @@ Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 ### Internal & CI
 - This page keeps the latest three versions.
 - `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.2.0**.
-
-## What's new in 1.1.39
-
-### Security
-- Weekly supply-chain pass. New SnappyMail installs default to **3.2.1**. Roundcube stays **1.7.7**. Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged. `cross-spawn` override **7.1.2**. Report: [2026-12-06 supply chain](https://github.com/yanshekki/ysk-server/blob/main/docs/security/2026-12-06-supply-chain.md).
-
-### Dependency upgrades
-- Vite **8.4.1**, `@vitejs/plugin-react` **6.3.1**, i18next **27.2.11**, `maxmind` **5.1.1**, `playwright-core` **1.65.2**, `@testing-library/user-event` **14.6.14**. Override: `cross-spawn` **7.1.2**. pnpm stays **9.15.9**.
-
-### Internal & CI
-- This page keeps the latest three versions.
-- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.39**.
 
 [Full changelog](https://github.com/yanshekki/ysk-server/blob/main/CHANGELOG.md)
 
@@ -127,7 +129,7 @@ ysk-server readiness --json
 | **Security** | Protection, SSH / 2FA, VPN, VNC |
 | **Containers** | Docker engine |
 | **Ops** | Metrics, logs, terminal, cron, backups, updates |
-| **Validators** | L1 nodes (Beta) |
+| **Validators** | 10-chain L1 nodes & HTTPS/WSS RPC Gateway |
 
 ## Honesty
 
@@ -140,8 +142,8 @@ ysk-server readiness --json
 | Package | Role |
 |:--------|:-----|
 | **[ysk-server](https://www.npmjs.com/package/ysk-server)** | **This package** — CLI + API + embedded panel |
-| [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) | Types and locales (1.1.39) |
-| [ysk-server-core](https://www.npmjs.com/package/ysk-server-core) | Hosting and security core (1.1.39) |
+| [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) | Types and locales (1.4.0) |
+| [ysk-server-core](https://www.npmjs.com/package/ysk-server-core) | Hosting and security core (1.4.0) |
 
 `ysk-server` **bundles** shared and core so `npm install -g` is reliable.
 

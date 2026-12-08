@@ -2,12 +2,12 @@
 
 > Language: English | [中文](./frontend-ui-ZH.md)
 
-## Stack (`v1.3.0`)
+## Stack (`v1.4.0`)
 
 - App: `apps/web` (React `19` + TypeScript `7` + Vite `8` + Vitest `5`)
 - Design System 2.0: semantic Light & Dark theme tokens (`tokens.css` + `design-system-v2.css`), external pre-paint `/theme-init.js` (`0` CSP inline-script errors), 50+ vector SVG `FeatureIcon` glyphs, single-row touch-scrollable `WorkspaceSwitcher` across 19 pages, slide-over `Drawer`, SVG `Sparkline` & `MetricRing`
 - Data & state: lightweight SWR `query-cache` + reactive stores (`theme-store`, `auth-store`, `toast-store`)
-- i18n: 13-locale catalogs (`12,970` keys/locale + `56` localized About-tab guides) from `ysk-server-shared` (default `zh-HK`)
+- i18n: 13-locale catalogs (`12,997` keys/locale + `56` localized About-tab guides) from `ysk-server-shared` (default `zh-HK`)
 
 ## Principles
 

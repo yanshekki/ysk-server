@@ -2,14 +2,14 @@
 
 > 語言：中文（香港書面語）| [English](./INDEX.md)
 
-**產品：** 單機 Linux 控制平面 + 架站面板（`ysk-server` **v1.3.0**）  
+**產品：** 單機 Linux 控制平面 + 架站面板（`ysk-server` **v1.4.0**）  
 **不是：** 多租戶 Reseller SaaS、託管雲端房東平台，亦不保證全球郵件必然直達收件匣。
 
 ## 由此開始
 
 | 文件 | 用途 |
 |------|------|
-| [../README-ZH.md](../README-ZH.md) | 產品概覽、v1.3.0 重點與快速上手 |
+| [../README-ZH.md](../README-ZH.md) | 產品概覽、v1.4.0 重點與快速上手 |
 | [../CONTRIBUTING-ZH.md](../CONTRIBUTING-ZH.md) | 議題、討論區、17 項 `pnpm gates`、Dependabot、安裝 CI |
 | [testing/README-ZH.md](./testing/README-ZH.md) | 單元測試、Vitest 5 覆蓋率與誠實運維原則 |
 | [getting-started/install-ZH.md](./getting-started/install-ZH.md) | **`install.sh`** 完整系統堆疊（Ubuntu 22.04／24.04／26.04）+ npm／源碼安裝 |

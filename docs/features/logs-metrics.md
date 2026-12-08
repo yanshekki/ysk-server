@@ -24,7 +24,7 @@
 |--------------|-----|------|-------|
 | Log sources / query / journal | `ysk-server logs sources\|query\|journal\|overview\|vacuum` | read / write-host | Live incremental `journalctl -f` / `tail -F` SSE stream via `GET /api/v1/logs/stream`; `vacuum` requires execute |
 | Host metrics / overview | `ysk-server host metrics\|overview` | read | Includes 30s ring-buffer telemetry history (`GET /api/v1/metrics/history`, up to 120 samples) |
-| Proactive alerting channels | `/api/v1/metrics/alerts/channels` · `/test` · `/history` | write-panel | Telegram, Slack, Discord, and HMAC-SHA256 Webhooks with `yskenc:v1:` AES-256-GCM encrypted secrets |
+| Proactive alerting channels | `/api/v1/metrics/alerts/channels` · `/test` · `/history` | write-panel | Telegram, Slack, Discord, and HMAC-SHA256 Webhooks (`yskenc:v1:` AES-256-GCM secrets) covering CPU/RAM/Disk, SSL ≤14d, failed systemd units, and validator OOMKilled / 0-peer / 15m height stall / Cardano KES ≤7d |
 
 ## CLI quick start
 

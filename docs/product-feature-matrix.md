@@ -3,7 +3,7 @@
 > Language: English | [中文](./product-feature-matrix-ZH.md)
 
 **Status:** product contract (source of truth)  
-**Rescored:** 2026-12-08 — **v1.3.0** (`ysk-server`, `ysk-server-core`, `ysk-server-shared` lockstep `1.3.0`). Marks reflect shipped production code across the Web Panel, 56-command CLI (`0` open gaps across 59 handlers), and HTTP API.  
+**Rescored:** 2026-12-08 — **v1.4.0** (`ysk-server`, `ysk-server-core`, `ysk-server-shared` lockstep `1.4.0`). Marks reflect shipped production code across the Web Panel, 56-command CLI (`0` open gaps across 59 handlers), and HTTP API.  
 **Research basis:** Hestia Control Panel v1.9.x and DirectAdmin official documentation benchmarked against YSK Server's single-host AI-ready Linux control plane.  
 **Rule:** UI never markets competitors. Every button executes a real operation or opens a context-carrying preset deep-link.
 

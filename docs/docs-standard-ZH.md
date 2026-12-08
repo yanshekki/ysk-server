@@ -2,7 +2,7 @@
 
 > 語言：中文（香港書面語）| [English](./docs-standard.md)
 
-**範圍：** `docs/` 正式產品文件、`CONTRIBUTING*` 與根目錄 `README*`（v1.3.0 共 **100** 對受 CI 把關的中英文文件）。  
+**範圍：** `docs/` 正式產品文件、`CONTRIBUTING*` 與根目錄 `README*`（v1.4.0 共 **100** 對受 CI 把關的中英文文件）。  
 **不在範圍：** UI 語言包（`packages/shared/locales`）、歷史歸檔筆記（`docs/_archive/`）。
 
 ---
@@ -156,4 +156,4 @@ pnpm docs:check                        # 雙語結構 + CLI 對齊檢查
 - 直接手動修改產出的 UI 語言 JSON（`packages/shared/locales` 由 `pnpm i18n:rebuild` 與 [i18n-ZH.md](./i18n-ZH.md) 管理）  
 - 為 5 項刻意保留的互動式瀏覽器介面虛構無意義的 CLI 包裝
 
-*最後更新：2026-12-08 — YSK Server v1.3.0。*
+*最後更新：2026-12-08 — YSK Server v1.4.0。*

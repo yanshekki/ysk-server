@@ -58,7 +58,7 @@ Deep-link compatibility: `?tab=journal|files|projects` maps to Explore; `?tab=ma
 | `autoVacuumEnabled` / `autoVacuumTime` | Daily scheduled `journalctl` vacuum window (requires `root` + `YSK_EXECUTE=1`) |
 | `journalWarnMb` | Emits disk usage warning to Dashboard notifications (`log_center_disk_hint`) |
 | `customAllowPaths` | Extra allowlisted log paths restricted strictly to `/var/log` and `/run/log` |
-| **Encrypted alert channels (`v1.3.0`)** | Threshold & host health alerts deliver to **Telegram**, **Slack**, **Discord**, and **HMAC-SHA256 Webhooks** (`/api/v1/metrics/alerts/*`) with tokens/secrets encrypted at rest via `yskenc:v1:` AES-256-GCM |
+| **Encrypted alert channels (`v1.3.0` / `v1.4.0`)** | Threshold, host health, and validator alerts (CPU/RAM/Disk, SSL ≤14d, systemd failures, validator `OOMKilled` / `0` peers / 15m height stall / Cardano KES ≤7d) deliver to **Telegram**, **Slack**, **Discord**, and **HMAC-SHA256 Webhooks** (`/api/v1/metrics/alerts/*`) with tokens/secrets encrypted at rest via `yskenc:v1:` AES-256-GCM |
 
 ## Background scheduler
 

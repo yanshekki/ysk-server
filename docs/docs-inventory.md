@@ -2,8 +2,8 @@
 
 > Language: English | [中文](./docs-inventory-ZH.md)
 
-Tracks **documentation** coverage and parity state through **YSK Server v1.3.0** (`2026-12-08`).  
-Standards: [docs-standard.md](./docs-standard.md). Programme slices: **D0–D5** + **v1.2.0 / v1.3.0 seal**.
+Tracks **documentation** coverage and parity state through **YSK Server v1.4.0** (`2026-12-08`).  
+Standards: [docs-standard.md](./docs-standard.md). Programme slices: **D0–D5** + **v1.2.0 / v1.3.0 / v1.4.0 seal**.
 
 | Status | Meaning |
 |--------|---------|

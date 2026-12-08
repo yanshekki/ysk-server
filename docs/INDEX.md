@@ -2,14 +2,14 @@
 
 > Language: English | [中文](./INDEX-ZH.md)
 
-**Product:** single-host Linux control plane + hosting panel (`ysk-server` **v1.3.0**)  
+**Product:** single-host Linux control plane + hosting panel (`ysk-server` **v1.4.0**)  
 **Not:** multi-tenant reseller SaaS, managed cloud landlord, or guaranteed global email inbox delivery.
 
 ## Start here
 
 | Doc | Purpose |
 |-----|---------|
-| [../README.md](../README.md) | Product overview + v1.3.0 highlights + quick start |
+| [../README.md](../README.md) | Product overview + v1.4.0 highlights + quick start |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Issues, Discussions, 17 `pnpm gates`, Dependabot, install CI |
 | [testing/README.md](./testing/README.md) | Unit tests, Vitest 5 coverage, honesty doctrine |
 | [getting-started/install.md](./getting-started/install.md) | **`install.sh`** full system stack (Ubuntu 22.04/24.04/26.04) + npm / source |

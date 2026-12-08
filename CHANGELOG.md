@@ -4,6 +4,26 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
+## 1.4.0 — 2026-12-08
+
+### New features
+- **Full 10-chain production `rpc` profiles** — upgraded all 10 L1 validator adapters to support production RPC workloads: Ethereum (`8546` WebSocket, `--http.vhosts=*`, `debug`/`trace`/`txpool` namespaces, Geth `--history.transactions=0`), Avalanche (`--http-allowed-hosts=*` + full C-Chain EVM APIs), NEAR (`tracked_shards_config: "AllShards"`), Cardano (`ghcr.io/cardanosolutions/ogmios:v7.0.0` HTTP/WebSocket JSON-RPC sidecar on `1337` over `/ipc/node.socket`), Bitcoin (`txindex=1` + `rest=1` + `testnet4` default network), Cosmos Hub (Tendermint RPC `26657` + LCD REST `1317` + gRPC `9090`), Sui (`enable-index-processing: true`), Aptos (`enable_indexer_grpc` + 50M ledger pruner window), Polkadot (`--rpc-methods=Safe` + archive state/block pruning), and Solana/Agave (HTTP `8899` + PubSub WebSocket `8900` + `--full-rpc-api --private-rpc --enable-rpc-transaction-history`).
+- **Built-in Multi-Chain Nginx HTTPS/WSS + API-Key RPC Gateway** — publish any validator's localhost RPC/REST/WebSocket ports behind an Nginx reverse proxy (`GET/POST/DELETE /api/v1/validators/:id/rpc-gateway`, `POST /api/v1/validators/:id/rpc-unpublish`, `ysk-server validators rpc-gateway|rpc-publish|rpc-unpublish`, and `/validators` detail UI) with automatic Let's Encrypt certificate discovery, dual-mode `yskrpc_<32hex>` API-key authentication (`X-YSK-RPC-Key` / `Authorization: Bearer` headers and `/k/<key>` URL paths for browsers & wallets), `limit_req_zone` rate limiting, optional CORS origin allowlists, dangerous `admin_*`/`personal_*`/`debug_setHead` method blocking, key rotation, and one-click `viem` / `@solana/web3.js` / `@mysten/sui` / `cosmjs` / `@ysk-kit/rpc` connection snippets.
+- **Proactive validator alerting & slashing-safety guards** — `detectDuplicateConsensusIdentity` blocks starting a second validator sharing an active consensus/producer public key (`ada`, `near`, `cosmos`), and `evaluateProactiveAlerts` dispatches encrypted Telegram, Slack, Discord, and HMAC-SHA256 Webhook notifications on validator container `OOMKilled` (exit 137), `peers === 0`, 15-minute block/slot height stalls, and Cardano KES operational certificate expiry (`<= 7` days remaining).
+
+### Improvements & Dependency upgrades
+- **16+1 verified Dec 2026 L1 client releases** — upgraded Reth **v2.12.1**, Geth **v1.17.11**, Nethermind **2.3.0**, Lighthouse **v8.3.3**, Prysm **v7.4.0** (`gcr.io/offchainlabs/prysm/beacon-chain`), Teku **26.11.1**, Nimbus **multiarch-v26.11.2**, AvalancheGo **v1.15.3**, NEAR **2.15.0**, Cardano **11.1.3** + Ogmios **v7.0.0** + Mithril **2624.0-c1c8be9**, Bitcoin Core **31.3** (`bitcoin/bitcoin`), Gaia **v29.2.1**, Sui **testnet-v1.85.2 / mainnet-v1.85.3**, Aptos **aptos-node-v1.50.1**, Polkadot **stable2611**, and Agave **v3.1.14**, plus OCI Registry Manifest `HEAD` tag verification (`verifyDockerTagExists`) before offering remote upgrades.
+
+### Fixes
+- **Realistic validator RAM budgets, upgrade probes & P2P firewall rules** — raised default memory caps on Sui (`24g`/`32g`), Aptos (`16g`), and Solana (`32g`/`48g`) to prevent Linux OOM-kills, split dual-service Ethereum `el`/`cl` memory `65%/35%`, preserved custom `limits` across `upgradeValidatorInstance` and `updateValidatorInstance`, isolated custom `dataPath` `jwt.hex`, rejected non-JSON Cardano `opcert` payloads, wired all 10 chains in `defaultHealthProbe`, fixed `switchValidatorNetwork` prerequisite checks and orphan dir cleanup, allocated non-overlapping 21-port Solana gossip spans, and enforced exact TCP/UDP/range UFW P2P rules with cleanup on delete.
+
+### Security
+- **Validator Compose sandbox & RPC credential hardening** — added `validateValidatorComposeSafety` blocking `privileged: true`, `network_mode|pid|ipc|userns_mode|cgroup: host`, `cap_add`, `devices`, `security_opt: unconfined`, `docker.sock`, and out-of-instance host bind-mounts; locked `<dataDir>/validators` and instance roots to `0700` and key files to `0600`; validated IPv4 addresses strictly before `sed` config injection; enforced deterministic HMAC-SHA256 `-rpcauth` (`btc-rpc-auth.json`, `0600`), `-disablewallet=1`, and restricted `-rpcallowip` on Bitcoin Core.
+
+### Internal & CI
+- Added `rpc-gateway.test.ts` and validator proactive alerting tests, aligned `runtime.test.ts` PHP default assertions with Ubuntu CI's pre-installed PHP 8.5, expanded 13-locale parity catalogs (`12,997` keys per locale), and updated bilingual validator, observability, and CLI handbooks.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.4.0**.
+
 ## 1.3.0 — 2026-12-08
 
 ### New features

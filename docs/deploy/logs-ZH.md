@@ -58,7 +58,7 @@
 | `autoVacuumEnabled`／`autoVacuumTime` | 每日排程自動執行 `journalctl` 清理之時間窗（需 `root` + `YSK_EXECUTE=1`） |
 | `journalWarnMb` | 超過門檻時於 Dashboard 通知中心發出磁碟用量提示（`log_center_disk_hint`） |
 | `customAllowPaths` | 額外允許讀取的自訂日誌路徑（嚴格限制於 `/var/log` 與 `/run/log` 內） |
-| **加密告警通道（`v1.3.0`）** | 資源閾值與主機健康告警支援推送至 **Telegram**、**Slack**、**Discord** 及 **HMAC-SHA256 Webhook**（`/api/v1/metrics/alerts/*`），通道權杖與密鑰均以 `yskenc:v1:` AES-256-GCM 靜態加密 |
+| **加密告警通道（`v1.3.0`／`v1.4.0`）** | 資源閾值、主機健康與 Validator 告警（CPU／記憶體／磁碟、SSL ≤14 日、systemd 異常、Validator `OOMKilled`／`0` Peers／15 分鐘高度停滯／Cardano KES ≤7 日）支援推送至 **Telegram**、**Slack**、**Discord** 及 **HMAC-SHA256 Webhook**（`/api/v1/metrics/alerts/*`），通道權杖與密鑰均以 `yskenc:v1:` AES-256-GCM 靜態加密 |
 
 ## 背景排程
 
