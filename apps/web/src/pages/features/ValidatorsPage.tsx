@@ -75,7 +75,12 @@ import {
   type ValidatorStatusResponse,
   type ValidatorSummaryDto,
 } from '../../features/validators';
-import type { ValidatorClientVersionsDto, ValidatorOfficialVersionDto } from 'ysk-server-shared';
+import type {
+  ValidatorClientVersionsDto,
+  ValidatorOfficialVersionDto,
+  ValidatorRpcGatewayAuthMode,
+  ValidatorRpcGatewayDetailDto,
+} from 'ysk-server-shared';
 
 const TABS = ['nodes', 'disk', 'stack', 'about'] as const;
 
@@ -238,6 +243,12 @@ export function ValidatorsPage() {
   const [detail, setDetail] = useState<ValidatorInstanceDto | null>(null);
   const [status, setStatus] = useState<ValidatorStatusResponse | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
+  const [gateway, setGateway] = useState<ValidatorRpcGatewayDetailDto | null>(null);
+  const [gwDomain, setGwDomain] = useState('');
+  const [gwSsl, setGwSsl] = useState(true);
+  const [gwAuthMode, setGwAuthMode] = useState<ValidatorRpcGatewayAuthMode>('api-key');
+  const [gwRps, setGwRps] = useState('50');
+  const [gwCors, setGwCors] = useState('*');
 
   const [dockerInstalled, setDockerInstalled] = useState<boolean | null>(null);
   const [software, setSoftware] = useState<ValidatorSoftwareReportDto | null>(null);
@@ -617,22 +628,37 @@ export function ValidatorsPage() {
     setComposeText('');
     setStats([]);
     setChecklist(null);
+    setGateway(null);
+    setGwDomain(row.rpcGateway?.domain ?? '');
+    setGwSsl(row.rpcGateway?.ssl ?? true);
+    setGwAuthMode(row.rpcGateway?.authMode ?? 'api-key');
+    setGwRps(String(row.rpcGateway?.rateLimitRps ?? 50));
+    setGwCors(row.rpcGateway?.corsOrigins ?? '*');
     setSwitchNet(row.network);
     setRemoveUnit(false);
     setRestoreAfter(false);
     try {
-      const [st, lg, cmp, stt, ck] = await Promise.all([
+      const [st, lg, cmp, stt, ck, gw] = await Promise.all([
         validatorsApi.status(row.id),
         validatorsApi.logs(row.id),
         validatorsApi.compose(row.id),
         validatorsApi.stats(row.id),
         validatorsApi.checklist(row.id),
+        validatorsApi.rpcGateway(row.id).catch(() => null),
       ]);
       setStatus(st);
       setLogs(lg.lines ?? []);
       setComposeText(cmp.content ?? '');
       setStats(stt.items ?? []);
       setChecklist(ck);
+      if (gw?.gateway) {
+        setGateway(gw.gateway);
+        if (gw.gateway.domain) setGwDomain(gw.gateway.domain);
+        setGwSsl(gw.gateway.ssl);
+        setGwAuthMode(gw.gateway.authMode);
+        setGwRps(String(gw.gateway.rateLimitRps || 50));
+        setGwCors(gw.gateway.corsOrigins || '*');
+      }
     } catch {
       setStatus(null);
     }
@@ -1762,17 +1788,250 @@ export function ValidatorsPage() {
                 heading={detail.id}
                 ports={[
                   ...(detail.ports.p2p
-                    ? [{ role: 'p2p', port: String(detail.ports.p2p), proto: 'tcp' }]
+                    ? [
+                        {
+                          role: 'p2p',
+                          port:
+                            detail.chain === 'sol'
+                              ? `${detail.ports.p2p}:${detail.ports.p2p + 20}`
+                              : String(detail.ports.p2p),
+                          proto:
+                            detail.chain === 'sui'
+                              ? ('udp' as const)
+                              : detail.chain === 'eth' || detail.chain === 'sol'
+                                ? ('both' as const)
+                                : ('tcp' as const),
+                        },
+                      ]
                     : []),
-                  ...(detail.ports.rpc
-                    ? [{ role: 'rpc', port: String(detail.ports.rpc), proto: 'tcp' }]
+                  ...(detail.ports.p2pCl
+                    ? [{ role: 'p2p-cl', port: String(detail.ports.p2pCl), proto: 'both' as const }]
+                    : []),
+                  ...(detail.ports.rpc && (detail.chain !== 'ada' || detail.profile === 'rpc')
+                    ? [{ role: 'rpc', port: String(detail.ports.rpc), proto: 'tcp' as const }]
+                    : []),
+                  ...(detail.ports.ws
+                    ? [{ role: 'ws', port: String(detail.ports.ws), proto: 'tcp' as const }]
+                    : []),
+                  ...(detail.ports.rest && detail.profile === 'rpc'
+                    ? [{ role: 'rest', port: String(detail.ports.rest), proto: 'tcp' as const }]
                     : []),
                   ...(detail.ports.beacon
-                    ? [{ role: 'beacon', port: String(detail.ports.beacon), proto: 'tcp' }]
+                    ? [{ role: 'beacon', port: String(detail.ports.beacon), proto: 'tcp' as const }]
                     : []),
                 ]}
                 compact
               />
+            </CardSection>
+
+            <CardSection
+              title={t('validators.rpcGateway.title')}
+              description={t('validators.rpcGateway.desc')}
+            >
+              {detail.chain === 'ada' && detail.profile !== 'rpc' ? (
+                <Alert variant="warn">{t('validators.rpcGateway.adaNeedRpc')}</Alert>
+              ) : (
+                <>
+                  <StructuredFacts
+                    items={[
+                      {
+                        label: t('validators.rpcGateway.statusLabel'),
+                        value: gateway?.enabled ? (
+                          <Badge tone="ok">{t('validators.rpcGateway.statusEnabled')}</Badge>
+                        ) : (
+                          <Badge tone="neutral">{t('validators.rpcGateway.statusDisabled')}</Badge>
+                        ),
+                      },
+                      {
+                        label: t('validators.rpcGateway.localEndpoint'),
+                        value: gateway?.endpoints.localHttp ? (
+                          <code>{gateway.endpoints.localHttp}</code>
+                        ) : (
+                          '—'
+                        ),
+                      },
+                      ...(gateway?.enabled && gateway.endpoints.http
+                        ? [
+                            {
+                              label: t('validators.rpcGateway.httpEndpoint'),
+                              value: <code className="u-break-all">{gateway.endpoints.http}</code>,
+                            },
+                          ]
+                        : []),
+                      ...(gateway?.enabled && gateway.endpoints.ws
+                        ? [
+                            {
+                              label: t('validators.rpcGateway.wsEndpoint'),
+                              value: <code className="u-break-all">{gateway.endpoints.ws}</code>,
+                            },
+                          ]
+                        : []),
+                      ...(gateway?.enabled && (gateway.endpoints.rest || gateway.endpoints.beacon)
+                        ? [
+                            {
+                              label: t('validators.rpcGateway.restEndpoint'),
+                              value: (
+                                <code className="u-break-all">
+                                  {gateway.endpoints.rest ?? gateway.endpoints.beacon}
+                                </code>
+                              ),
+                            },
+                          ]
+                        : []),
+                      ...(gateway?.enabled && gateway.authMode === 'api-key' && gateway.apiKey
+                        ? [
+                            {
+                              label: t('validators.rpcGateway.apiKey'),
+                              value: <code className="u-break-all">{gateway.apiKey}</code>,
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                  <FormLayout columns={2}>
+                    <Field
+                      htmlFor="val-gw-domain"
+                      label={t('validators.rpcGateway.domain')}
+                      hint={t('validators.rpcGateway.domainHint')}
+                    >
+                      <input
+                        id="val-gw-domain"
+                        className="input"
+                        autoComplete="off"
+                        placeholder="rpc.example.com"
+                        value={gwDomain}
+                        onChange={(e) => setGwDomain(e.target.value.trim().toLowerCase())}
+                      />
+                    </Field>
+                    <Field htmlFor="val-gw-auth" label={t('validators.rpcGateway.authMode')}>
+                      <SegRadio
+                        name="val-gw-auth"
+                        aria-label={t('validators.rpcGateway.authMode')}
+                        value={gwAuthMode}
+                        onChange={(v) => setGwAuthMode(v === 'public' ? 'public' : 'api-key')}
+                        options={[
+                          { value: 'api-key', label: t('validators.rpcGateway.authApiKey') },
+                          { value: 'public', label: t('validators.rpcGateway.authPublic') },
+                        ]}
+                      />
+                    </Field>
+                    <Field htmlFor="val-gw-rps" label={t('validators.rpcGateway.rps')}>
+                      <input
+                        id="val-gw-rps"
+                        className="input"
+                        type="number"
+                        min={1}
+                        max={5000}
+                        value={gwRps}
+                        onChange={(e) => setGwRps(e.target.value)}
+                      />
+                    </Field>
+                    <Field htmlFor="val-gw-cors" label={t('validators.rpcGateway.cors')}>
+                      <input
+                        id="val-gw-cors"
+                        className="input"
+                        autoComplete="off"
+                        value={gwCors}
+                        onChange={(e) => setGwCors(e.target.value)}
+                      />
+                    </Field>
+                  </FormLayout>
+                  <CheckboxField
+                    id="val-gw-ssl"
+                    label={t('validators.rpcGateway.ssl')}
+                    checked={gwSsl}
+                    onChange={setGwSsl}
+                  />
+                  <ActionBar>
+                    <Button
+                      variant="primary"
+                      disabled={busy || !gwDomain.trim()}
+                      title={!gwDomain.trim() ? t('validators.rpcGateway.needDomain') : undefined}
+                      onClick={() =>
+                        void runAction(() =>
+                          validatorsApi.publishRpcGateway(detail.id, {
+                            domain: gwDomain.trim(),
+                            ssl: gwSsl,
+                            authMode: gwAuthMode,
+                            rateLimitRps: Number(gwRps) || 50,
+                            corsOrigins: gwCors.trim() || '*',
+                          }),
+                        ).then(() => {
+                          void validatorsApi
+                            .rpcGateway(detail.id)
+                            .then((r) => setGateway(r.gateway))
+                            .catch(() => null);
+                        })
+                      }
+                    >
+                      {t('validators.rpcGateway.publish')}
+                    </Button>
+                    {gateway?.enabled && gateway.authMode === 'api-key' ? (
+                      <Button
+                        disabled={busy || !gwDomain.trim()}
+                        title={!gwDomain.trim() ? t('validators.rpcGateway.needDomain') : undefined}
+                        onClick={() =>
+                          void runAction(() =>
+                            validatorsApi.publishRpcGateway(detail.id, {
+                              domain: gwDomain.trim() || gateway.domain,
+                              ssl: gwSsl,
+                              authMode: gwAuthMode,
+                              rateLimitRps: Number(gwRps) || 50,
+                              corsOrigins: gwCors.trim() || '*',
+                              rotateKey: true,
+                            }),
+                          ).then(() => {
+                            void validatorsApi
+                              .rpcGateway(detail.id)
+                              .then((r) => setGateway(r.gateway))
+                              .catch(() => null);
+                          })
+                        }
+                      >
+                        {t('validators.rpcGateway.rotateKey')}
+                      </Button>
+                    ) : null}
+                    {gateway?.enabled ? (
+                      <Button
+                        variant="danger"
+                        disabled={busy}
+                        title={busy ? t('common.loading') : undefined}
+                        onClick={() =>
+                          void runAction(() => validatorsApi.unpublishRpcGateway(detail.id)).then(
+                            () => {
+                              void validatorsApi
+                                .rpcGateway(detail.id)
+                                .then((r) => setGateway(r.gateway))
+                                .catch(() => null);
+                            },
+                          )
+                        }
+                      >
+                        {t('validators.rpcGateway.unpublish')}
+                      </Button>
+                    ) : null}
+                  </ActionBar>
+                  {gateway?.snippets ? (
+                    <div className="stack">
+                      <Field htmlFor="val-gw-env" label={t('validators.rpcGateway.snippetYskKit')}>
+                        <pre id="val-gw-env" className="cred-row__body cred-row__body--wrap">
+                          {gateway.snippets.yskKitEnv}
+                        </pre>
+                      </Field>
+                      <Field htmlFor="val-gw-sdk" label={t('validators.rpcGateway.snippetSdk')}>
+                        <pre id="val-gw-sdk" className="cred-row__body cred-row__body--wrap">
+                          {gateway.snippets.sdk}
+                        </pre>
+                      </Field>
+                      <Field htmlFor="val-gw-curl" label={t('validators.rpcGateway.snippetCurl')}>
+                        <pre id="val-gw-curl" className="cred-row__body cred-row__body--wrap">
+                          {gateway.snippets.curl}
+                        </pre>
+                      </Field>
+                    </div>
+                  ) : null}
+                </>
+              )}
             </CardSection>
 
             <CardSection

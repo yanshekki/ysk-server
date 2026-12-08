@@ -37,6 +37,7 @@ import {
   composePsRunning,
   composeUp,
   prepareValidatorDataDir,
+  validateValidatorComposeSafety,
   validatorIdFromContainerName,
   writeComposeFile,
 } from './compose-runner.js';
@@ -51,10 +52,9 @@ import {
   upsertValidatorInstance,
 } from './store.js';
 import { collectValidatorDisk } from './disk.js';
-import { statusValidatorInstance } from './manager.js';
+import { clearValidatorInstance, ensureValidatorChainPrerequisites, statusValidatorInstance } from './manager.js';
 import { restoreAdaMithril } from './mithril.js';
 import { loadValidatorSettings } from './settings.js';
-import { clearValidatorInstance } from './manager.js';
 import { nativePruneArgvOk, nativePrunePlan } from './native-prune.js';
 import {
   type AdaProducerSlot,
@@ -237,7 +237,6 @@ export async function switchValidatorNetwork(input: {
   } catch {
     /* continue */
   }
-  prepareValidatorDataDir(inst.dataPath);
   const newId = isValidatorInstanceId(`${inst.chain}-${input.network}-${inst.slug}`)
     ? `${inst.chain}-${input.network}-${inst.slug}`
     : nextValidatorInstanceId(input.dataDir, inst.chain, input.network);
@@ -249,10 +248,19 @@ export async function switchValidatorNetwork(input: {
     desiredState: 'stopped',
     updatedAt: new Date().toISOString(),
   };
-  prepareValidatorDataDir(next.dataPath);
+  const nextInstDir = instanceDir(input.dataDir, next.id);
+  prepareValidatorDataDir(next.dataPath, nextInstDir);
+  await ensureValidatorChainPrerequisites(next);
   const plan = planInstallFor(next);
-  writeComposeFile(composeFilePath(instanceDir(input.dataDir, next.id)), plan.composeYaml, next.id);
-  if (newId !== inst.id) deleteValidatorInstance(input.dataDir, inst.id);
+  writeComposeFile(composeFilePath(nextInstDir), plan.composeYaml, next.id, next.limits);
+  if (newId !== inst.id) {
+    deleteValidatorInstance(input.dataDir, inst.id);
+    try {
+      rmSync(instanceDir(input.dataDir, inst.id), { recursive: true, force: true });
+    } catch {
+      /* best-effort cleanup of old instanceDir */
+    }
+  }
   upsertValidatorInstance(input.dataDir, next);
   return appliedValidatorOp({
     instanceId: next.id,
@@ -277,14 +285,17 @@ export function writeValidatorCompose(input: {
   const inst = getValidatorInstance(input.dataDir, input.id);
   if (!inst) return blockedValidatorOp({ reason: 'validation', notes: [tl('validators.errors.notFound')] });
   const body = String(input.content ?? '');
-  if (!body.includes('ysk-server validators') && !body.includes(inst.id)) {
-    return blockedValidatorOp({ reason: 'validation', notes: [tl('validators.errors.composeNotManaged')] });
+  const instDir = instanceDir(input.dataDir, inst.id);
+  const safetyErr = validateValidatorComposeSafety(body, inst, instDir);
+  if (safetyErr) {
+    const msg = safetyErr === 'composeNotManaged' ? tl('validators.errors.composeNotManaged') : safetyErr;
+    return blockedValidatorOp({ reason: 'validation', instanceId: inst.id, notes: [msg] });
   }
-  const path = composeFilePath(instanceDir(input.dataDir, inst.id));
+  const path = composeFilePath(instDir);
   if (!input.execute) {
     return writtenValidatorOp({ instanceId: inst.id, written: [path], notes: [tl('validators.notes.dryCompose')] });
   }
-  writeComposeFile(path, body, inst.id);
+  writeComposeFile(path, body, inst.id, inst.limits);
   return appliedValidatorOp({ instanceId: inst.id, written: [path], notes: [tl('validators.notes.composeWrote')] });
 }
 
@@ -308,7 +319,7 @@ export function regenerateValidatorCompose(input: {
   }
   const limits = inst.limits?.memory
     ? inst.limits
-    : { ...inst.limits, memory: defaultValidatorMemoryLimit(inst.chain) };
+    : { ...inst.limits, memory: defaultValidatorMemoryLimit(inst.chain, inst.profile) };
   writeComposeFile(path, plan.composeYaml, inst.id, limits);
   return appliedValidatorOp({
     instanceId: inst.id,

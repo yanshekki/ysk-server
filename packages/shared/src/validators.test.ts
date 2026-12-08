@@ -70,9 +70,11 @@ describe('validators DTO helpers', () => {
   it('defaults memory for heavy chains', () => {
     expect(defaultValidatorMemoryLimit('near')).toBe('12g');
     expect(parseValidatorMemoryBytes('12g')).toBe(12 * 1024 ** 3);
-    expect(defaultValidatorMemoryLimit('sui')).toBe('4g');
-    expect(defaultValidatorMemoryLimit('aptos')).toBe('4g');
-    expect(defaultValidatorMemoryLimit('sol')).toBe('4g');
+    expect(defaultValidatorMemoryLimit('sui')).toBe('24g');
+    expect(defaultValidatorMemoryLimit('sui', 'rpc')).toBe('32g');
+    expect(defaultValidatorMemoryLimit('aptos')).toBe('16g');
+    expect(defaultValidatorMemoryLimit('sol')).toBe('32g');
+    expect(defaultValidatorMemoryLimit('sol', 'rpc')).toBe('48g');
     expect(defaultValidatorMemoryLimit('eth')).toBeUndefined();
   });
 

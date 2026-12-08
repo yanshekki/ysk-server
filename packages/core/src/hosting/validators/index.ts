@@ -25,3 +25,4 @@ export * from './adapters/eth-clients.js';
 export * from './snapshots.js';
 export * from './native-prune.js';
 export * from './ada-producer.js';
+export * from './rpc-gateway.js';

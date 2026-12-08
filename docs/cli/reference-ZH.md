@@ -433,14 +433,17 @@ YSK_EXECUTE=1 ysk-server validators delete --id eth-hoodi-1 --confirm --execute 
 ysk-server validators logs --id eth-hoodi-1 --json
 ysk-server validators stats --id eth-hoodi-1 --json
 ysk-server validators software --json
-YSK_EXECUTE=1 ysk-server validators pull --image nearprotocol/nearcore --tag 2.5.0 --execute --json
+YSK_EXECUTE=1 ysk-server validators pull --image nearprotocol/nearcore --tag 2.15.0 --execute --json
 YSK_EXECUTE=1 ysk-server validators leftover-remove --path /var/lib/ysk-server/validators/orphan --confirm orphan --execute --json
 ysk-server validators policy --id eth-hoodi-1 --upgrade notify --json
 YSK_EXECUTE=1 ysk-server validators upgrade --id eth-hoodi-1 --execute --json
 YSK_EXECUTE=1 ysk-server validators mithril --id ada-preview-1 --confirm MITHRIL --execute --json
-ysk-server validators create --chain eth --network hoodi --el geth --cl prysm --json
+ysk-server validators create --chain eth --network hoodi --profile rpc --el reth --cl lighthouse --json
 ysk-server validators compose-write --id near-testnet-1 --file ./compose.yml --json
 YSK_EXECUTE=1 ysk-server validators near-account --id near-testnet-1 --pool-slug demo --confirm near-testnet-1 --execute --json
+ysk-server validators rpc-gateway --id eth-hoodi-1 --json
+YSK_EXECUTE=1 ysk-server validators rpc-publish --id eth-hoodi-1 --domain rpc-eth.example.com --rps 80 --execute --json
+YSK_EXECUTE=1 ysk-server validators rpc-unpublish --id eth-hoodi-1 --execute --json
 ```
 
 未加 `--execute` 的 `create` 只寫入實例規格與 compose 檔（`written`）。`start`／`stop`／`clear` 在具備 `YSK_EXECUTE=1` 與 `--execute` 前維持 **blocked**。真實套用需要 Docker Compose。`checklist` 只讀取公開身分（不含密鑰）。`rewrite-compose` 與 `compose-write` 未加 `--execute` 時為 dry-run（`written`）。`leftover-remove` 與 `pull` 在 execute 前維持 **blocked**。`near-account` 只寫入 `account_id`（確認字串為實例識別碼）。Cosmos 的 `create-validator` 填表只於面板提供複製 `validator.json` 與 gaiad v28 指令 — 無 CLI，亦不會在主機寫入檔案。Hub 舊版文件所示旗標在此節點版本並不適用。

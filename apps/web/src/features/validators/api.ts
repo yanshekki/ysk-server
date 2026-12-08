@@ -10,6 +10,8 @@ import type {
   ValidatorSoftwareReportDto,
   ValidatorClientVersionsDto,
   ValidatorNetIoDto,
+  ValidatorRpcGatewayAuthMode,
+  ValidatorRpcGatewayDetailDto,
   ValidatorSummaryDto,
 } from 'ysk-server-shared';
 import { api } from '../../shared/services/api';
@@ -213,6 +215,32 @@ export const validatorsApi = {
       '/api/v1/validators/software/pull',
       { image, tag, execute: opts?.execute !== false },
       { onLog: opts?.onLog, signal: opts?.signal },
+    ),
+  rpcGateway: (id: string) =>
+    api.requestRaw<{ ok: boolean; gateway: ValidatorRpcGatewayDetailDto }>(
+      `/api/v1/validators/${encodeURIComponent(id)}/rpc-gateway`,
+    ),
+  publishRpcGateway: (
+    id: string,
+    body: {
+      domain: string;
+      ssl?: boolean;
+      authMode?: ValidatorRpcGatewayAuthMode;
+      rateLimitRps?: number;
+      corsOrigins?: string;
+      allowIps?: string[];
+      rotateKey?: boolean;
+      execute?: boolean;
+    },
+  ) =>
+    api.requestRaw<ValidatorOpsResponse & { gateway?: ValidatorRpcGatewayDetailDto }>(
+      `/api/v1/validators/${encodeURIComponent(id)}/rpc-gateway`,
+      { method: 'POST', body: JSON.stringify({ execute: true, ...body }) },
+    ),
+  unpublishRpcGateway: (id: string, execute = true) =>
+    api.requestRaw<ValidatorOpsResponse & { gateway?: ValidatorRpcGatewayDetailDto }>(
+      `/api/v1/validators/${encodeURIComponent(id)}/rpc-unpublish`,
+      { method: 'POST', body: JSON.stringify({ execute }) },
     ),
 };
 

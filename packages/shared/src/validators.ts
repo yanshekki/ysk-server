@@ -42,7 +42,7 @@ export function isLiveValidatorStatus(code: string | undefined | null): boolean 
   return code === 'running' || code === 'syncing' || code === 'starting' || code === 'rpc_wait';
 }
 
-export type ValidatorClientRole = 'el' | 'cl' | 'node';
+export type ValidatorClientRole = 'el' | 'cl' | 'node' | 'sidecar';
 
 export type ValidatorClientSpec = {
   id: string;
@@ -90,6 +90,38 @@ export type ValidatorInstanceClient = {
   tag: string;
 };
 
+export type ValidatorRpcGatewayAuthMode = 'api-key' | 'public';
+
+export type ValidatorRpcGatewayDto = {
+  enabled: boolean;
+  domain: string;
+  ssl: boolean;
+  authMode: ValidatorRpcGatewayAuthMode;
+  apiKeyMasked: string | null;
+  rateLimitRps: number;
+  corsOrigins: string;
+  allowIps?: string[];
+  confPath?: string | null;
+  updatedAt: string | null;
+};
+
+export type ValidatorRpcGatewayDetailDto = ValidatorRpcGatewayDto & {
+  apiKey: string | null;
+  endpoints: {
+    http: string | null;
+    ws: string | null;
+    rest?: string | null;
+    beacon?: string | null;
+    localHttp: string | null;
+    localWs?: string | null;
+  };
+  snippets: {
+    curl: string;
+    yskKitEnv: string;
+    sdk: string;
+  };
+};
+
 export type ValidatorInstanceDto = {
   id: string;
   chain: ValidatorChainId;
@@ -123,6 +155,7 @@ export type ValidatorInstanceDto = {
     memory?: string;
     cpus?: string;
   };
+  rpcGateway?: ValidatorRpcGatewayDto;
   lastStatus?: {
     at: string;
     status: ValidatorRuntimeStatus;
@@ -201,10 +234,12 @@ export function isSafeValidatorLimitMemory(value: string): boolean {
   return /^\d+[mMgGkK]$/.test(String(value ?? '').trim());
 }
 
-/** Heavy chains OOM the host when the wizard leaves memory unlimited. */
-export function defaultValidatorMemoryLimit(chain: string): string | undefined {
+/** Heavy chains OOM the host when the wizard leaves memory unlimited, and OOM-kill themselves at 4g. */
+export function defaultValidatorMemoryLimit(chain: string, profile?: string): string | undefined {
   if (chain === 'near') return '12g';
-  if (chain === 'sui' || chain === 'aptos' || chain === 'sol') return '4g';
+  if (chain === 'aptos') return '16g';
+  if (chain === 'sui') return profile === 'rpc' ? '32g' : '24g';
+  if (chain === 'sol') return profile === 'rpc' ? '48g' : '32g';
   return undefined;
 }
 
@@ -343,6 +378,7 @@ export const VALIDATOR_NETWORK_PROPER: Record<string, string> = {
   westend: 'Westend',
   preview: 'Preview',
   preprod: 'Preprod',
+  testnet4: 'Testnet4',
 };
 
 /** Display name for a (chain, network) pair. Generic `testnet` includes the chain. */

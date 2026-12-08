@@ -14,7 +14,7 @@
 |------|--------|
 | 路徑 | `/validators` |
 | 導覽鍵 | `validators` |
-| 主要分頁／動作 | 節點 · 磁碟 · 說明 |
+| 主要分頁／動作 | 節點 · 磁碟 · 軟件 · 說明 |
 | 能力 | `validators.read`（列表）· `validators.manage`（變更）· `validators.wipe`（清空／刪除） |
 | RBAC | 檢視者可列出；操作者可管理；管理員可清空 |
 
@@ -35,7 +35,10 @@
 | 刪除實例 | `ysk-server validators delete --id ID --confirm --execute --json` | write-host | 停止 Compose、清空資料、刪除紀錄。確認為識別碼或 `CLEAR`。須 `validators.wipe` |
 | 質押憑證／後續步驟 | `ysk-server validators checklist --id ID --json` | read | 與 `GET /api/v1/validators/:id/checklist` 同一資料。只含公開身份。 |
 | 重寫官方 compose | `ysk-server validators rewrite-compose --id ID --execute --json` | write-host | 重生官方 yaml（host P2P 寫入 `public_addr`）。沒有 `--execute` 為 dry-run。 |
-| 儲存 compose YAML | `ysk-server validators compose-write --id ID --file PATH --execute --json` | write-host | 與 `PUT /compose` 相同。內容須含 `ysk-server validators` 或實例識別碼。 |
+| 儲存 compose YAML | `ysk-server validators compose-write --id ID --file PATH --execute --json` | write-host | 與 `PUT /compose` 相同，強制通過容器逃逸與掛載路徑安全檢查。 |
+| 查詢 RPC 網關 | `ysk-server validators rpc-gateway --id ID --json` | read | 檢視 HTTPS/WSS 網址、API 金鑰與 `@ysk-kit/rpc` 程式碼片段。 |
+| 發佈 RPC 網關 | `ysk-server validators rpc-publish --id ID --domain FQDN [--rps 50] [--cors '*'] [--public] [--no-ssl] [--rotate-key] --execute --json` | write-host | 自動產生強化版 Nginx TLS + WSS 反向代理，同時支援 Header (`X-YSK-RPC-Key`) 與 URL (`/k/<key>`) 認證。 |
+| 取消發佈 RPC 網關 | `ysk-server validators rpc-unpublish --id ID --execute --json` | write-host | 移除受管 Nginx RPC 網關設定並重新載入 Nginx。 |
 | 軟件釘選 | `ysk-server validators software [--refresh] --json` | read | 本機／釘選／官方標籤。 |
 | 拉取釘選映像 | `ysk-server validators pull --image IMAGE --tag TAG --execute --json` | write-host | 只允許釘選或已快取的官方標籤。 |
 | 刪除遺留目錄 | `ysk-server validators leftover-remove --path PATH --confirm NAME --execute --json` | write-host | 確認為目錄名稱。須 root + execute。 |
@@ -71,7 +74,8 @@ YSK_EXECUTE=1 ysk-server validators create --chain eth --network hoodi --profile
 - **節點起好之後：** 實例頁列出編號步驟與「請不要」。  
   - AVAX：RPC 可答後顯示 NodeID + BLS。在 Core 的 P-Chain 登記用這些值，不是伺服器 IP。  
   - NEAR：stake public key、factory、表單填好的 `create_staking_pool`（讀磁碟，不等 RPC）。池建立後在本頁寫入 `account_id`。  
-  - Cosmos：共識公鑰、`chain-id`、表單填好的 `validator.json` + `gaiad tx staking create-validator validator.json`（數量、moniker、`--from`）。此節點為 **gaiad v28**（JSON 檔）。Hub 文件仍用 flags — 在此會失敗。gas 為 `0.005uatom` 以對齊此節點，不是 Hub 文件示例的 `0.0025uatom`。面板不代發交易。同儕用主機 P2P（`tcp://WAN:{p2p}`）。  
+  - Cosmos：共識公鑰、`chain-id`、表單填好的 `validator.json` + `gaiad tx staking create-validator validator.json`（數量、moniker、`--from`）。此節點為 **gaiad v29**（JSON 檔）。Hub 文件仍用 flags — 在此會失敗。gas 為 `0.005uatom` 以對齊此節點，不是 Hub 文件示例的 `0.0025uatom`。面板不代發交易。同儕用主機 P2P（`tcp://WAN:{p2p}`）。
+  - **正式環境 RPC（`profile: rpc`）與多鏈 RPC 網關：** 全部 10 條鏈均支援完整 Production `rpc` 設定檔（Ethereum HTTP `8545` + WS `8546` + `--http.vhosts=*` + debug/trace/txpool、Avalanche `--http-allowed-hosts=*` + 完整 C-Chain EVM API、NEAR `tracked_shards_config: "AllShards"`、Cardano `cardano-node` + `cardanosolutions/ogmios:v7.0.0` HTTP/WS JSON-RPC 於 `1337` 埠、Bitcoin `bitcoin/bitcoin:31.3` 支援 `testnet4` + 無修剪 `-txindex=1` + `-rest=1` + 固定 `-rpcauth`、Cosmos CometBFT `26657` + LCD REST `1317` + gRPC `9090`、Sui `enable-index-processing: true`、Aptos 索引與 50M 歷史保留窗口、Polkadot `stable2611` `--rpc-methods=Safe` + Archive 狀態保留，以及 Solana `anzaxyz/agave:v3.1.14` HTTP `8899` + PubSub WS `8900` + `--full-rpc-api --private-rpc`）。可透過 **RPC 網關**（`rpc-publish`）一鍵以 Nginx HTTPS/WSS 連同 `X-YSK-RPC-Key` 或 `/k/<key>` 路徑金鑰安全對外發佈。  
   - ETH：只跑執行層 + beacon，沒有 validator client。複製本機 beacon URL。若 CL 為 Lighthouse，另複製 `lighthouse vc --beacon-nodes`。其他 CL：把你的 VC 指向該 URL。Hoodi 實例只連 Hoodi launchpad。把 keystore 放入 beacon 資料目錄不會開始 attest。  
   - Solana：`--no-voting`；identity pubkey 來自 `getIdentity`。建立 vote account 不會令此進程開始投票。  
   - Polkadot：全節點，沒有 `--validator`；面板不呼叫 `rotateKeys`。  

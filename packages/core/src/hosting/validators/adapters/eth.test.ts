@@ -273,7 +273,40 @@ describe('near + ada adapters', () => {
       },
       ports: { p2p: 3001, metrics: 12798 },
     });
-    expect(remapped).toContain('ghcr.io/intersectmbo/cardano-node:11.0.1');
+    expect(remapped).toContain('ghcr.io/intersectmbo/cardano-node:11.1.3');
     expect(remapped).not.toContain('inputoutput/cardano-node');
+    const rpcAda = buildAdaComposeYaml({
+      ...ethSpec,
+      id: 'ada-preview-rpc',
+      chain: 'ada',
+      network: 'preview',
+      profile: 'rpc',
+      clients: {
+        node: { id: 'cardano-node', image: 'ghcr.io/intersectmbo/cardano-node', tag: '11.1.3' },
+      },
+      ports: { rpc: 1337, p2p: 3001, metrics: 12798 },
+    });
+    expect(rpcAda).toContain('cardanosolutions/ogmios:v7.0.0');
+    expect(rpcAda).toContain('127.0.0.1:1337:1337');
+    expect(rpcAda).toContain('/ipc/node.socket');
+  });
+
+  it('isolates custom ETH dataPath jwt.hex and enables WS + RPC APIs', () => {
+    const custom1 = buildEthComposeYaml({
+      ...ethSpec,
+      id: 'eth-hoodi-a',
+      profile: 'rpc',
+      dataPath: '/mnt/nvme/eth-a',
+    });
+    const custom2 = buildEthComposeYaml({
+      ...ethSpec,
+      id: 'eth-hoodi-b',
+      profile: 'rpc',
+      dataPath: '/mnt/nvme/eth-b',
+    });
+    expect(custom1).toContain('"/mnt/nvme/eth-a/jwt.hex:/jwt/jwt.hex:ro"');
+    expect(custom2).toContain('"/mnt/nvme/eth-b/jwt.hex:/jwt/jwt.hex:ro"');
+    expect(custom1).toContain('127.0.0.1:8546:8546');
+    expect(custom1).toContain('eth,net,web3,txpool,debug,trace,rpc');
   });
 });

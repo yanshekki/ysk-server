@@ -90,7 +90,7 @@ export function validateProducerFile(
   if (type && COLD_TYPE_RE.test(type) && !OPCERT_TYPE_RE.test(type)) {
     return { ok: false, error: 'producerColdRejected' };
   }
-  if (type && !OPCERT_TYPE_RE.test(type)) return { ok: false, error: 'producerBadType' };
+  if (!type || !OPCERT_TYPE_RE.test(type)) return { ok: false, error: 'producerBadType' };
   return { ok: true };
 }
 

@@ -50,6 +50,10 @@ describe('ada producer keys', () => {
     expect(validateProducerFile('opcert', Buffer.from(certJson)).ok).toBe(true);
     expect(validateProducerFile('kes', Buffer.from(coldJson)).ok).toBe(false);
     expect(validateProducerFile('opcert', Buffer.from(coldJson)).error).toBe('producerColdRejected');
+    expect(validateProducerFile('opcert', Buffer.from('not-json-garbage'))).toEqual({
+      ok: false,
+      error: 'producerBadType',
+    });
     expect(validateProducerFile('kes', Buffer.alloc(0)).error).toBe('producerEmpty');
     expect(validateProducerFile('kes', Buffer.alloc(65 * 1024)).error).toBe('producerTooLarge');
   });

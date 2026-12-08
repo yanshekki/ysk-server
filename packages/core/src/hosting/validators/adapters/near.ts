@@ -33,10 +33,19 @@ const SECRET_FIELD = /secret_key|private_key/i;
 
 export function buildNearComposeYaml(spec: ValidatorInstanceDto): string {
   const node = spec.clients.node ?? v1ValidatorClients('near')[0];
-  const img = `${node?.image ?? 'nearprotocol/nearcore'}:${node?.tag ?? '2.5.0'}`;
+  const img = `${node?.image ?? 'nearprotocol/nearcore'}:${node?.tag ?? '2.15.0'}`;
   const rpc = spec.ports.rpc ?? 3030;
   const p2p = spec.ports.p2p ?? 24567;
   const chainId = spec.network === 'mainnet' ? 'mainnet' : 'testnet';
+  const isRpc = spec.profile === 'rpc';
+  const rpcShardPatch = isRpc
+    ? `if [ -f /data/config.json ]; then
+  if grep -q '"tracked_shards_config"' /data/config.json; then
+    sed -i 's/"tracked_shards_config":[^,]*/"tracked_shards_config": "AllShards"/' /data/config.json || true
+  fi
+fi
+`
+    : '';
   return `# ysk-server validators near — generated
 services:
   node:
@@ -52,7 +61,8 @@ ${composeCommandScript(`set -e
 if [ ! -f /data/config.json ]; then
   neard --home /data init --chain-id ${chainId} --download-genesis --download-config
 fi
-${RESOLVE_PUBLIC_IP_SH}
+chmod 600 /data/validator_key.json /data/node_key.json 2>/dev/null || true
+${rpcShardPatch}${RESOLVE_PUBLIC_IP_SH}
 if [ -n "$PUB" ] && [ -f /data/config.json ]; then
   if grep -q '"public_addr"' /data/config.json; then
     sed -i "s/\\"public_addr\\": \\"[^\\"]*\\"/\\"public_addr\\": \\"$PUB:${p2p}\\"/" /data/config.json || true

@@ -40,6 +40,9 @@ import {
   validatorContainerStats,
   refreshOfficialReleases,
   patchNearValidatorAccountId,
+  configureValidatorRpcGateway,
+  getValidatorRpcGateway,
+  removeValidatorRpcGateway,
 } from 'ysk-server-core';
 import { isValidatorInstanceId, tl } from 'ysk-server-shared';
 import { cliPositionals } from '../cli-argv.js';
@@ -125,6 +128,61 @@ export async function runValidatorsCommand(
     }
     h.printJson({ ok: true, instance });
     return 0;
+  }
+
+  if (sub === 'rpc-gateway') {
+    const id = h.getOpt(args, '--id') ?? tokens[2];
+    if (!id || !isValidatorInstanceId(id)) {
+      process.stderr.write(`${tl('validators.cli.usage')}\n`);
+      return 2;
+    }
+    const gateway = getValidatorRpcGateway(ctx.dataDir, id, { revealSecret: true });
+    if (!gateway) {
+      h.printJson({ ok: false, code: 'not_found', message: tl('validators.errors.notFound') });
+      return 4;
+    }
+    h.printJson({ ok: true, id, gateway });
+    return 0;
+  }
+
+  if (sub === 'rpc-publish') {
+    const id = h.getOpt(args, '--id') ?? tokens[2];
+    if (!id || !isValidatorInstanceId(id)) {
+      process.stderr.write(`${tl('validators.cli.usage')}\n`);
+      return 2;
+    }
+    const allowIpsRaw = h.getOpt(args, '--allow-ips');
+    const result = await configureValidatorRpcGateway({
+      dataDir: ctx.dataDir,
+      host: ctx.host,
+      id,
+      domain: h.getOpt(args, '--domain') ?? '',
+      ssl: h.hasFlag(args, '--no-ssl') ? false : true,
+      authMode: h.hasFlag(args, '--public') ? 'public' : 'api-key',
+      rateLimitRps: h.getOpt(args, '--rps') != null ? Number(h.getOpt(args, '--rps')) : undefined,
+      corsOrigins: h.getOpt(args, '--cors') ?? undefined,
+      allowIps: allowIpsRaw ? allowIpsRaw.split(',').map((s) => s.trim()).filter(Boolean) : undefined,
+      rotateKey: h.hasFlag(args, '--rotate-key'),
+      execute,
+    });
+    h.printJson(result);
+    return h.exitFromResult(result);
+  }
+
+  if (sub === 'rpc-unpublish') {
+    const id = h.getOpt(args, '--id') ?? tokens[2];
+    if (!id || !isValidatorInstanceId(id)) {
+      process.stderr.write(`${tl('validators.cli.usage')}\n`);
+      return 2;
+    }
+    const result = await removeValidatorRpcGateway({
+      dataDir: ctx.dataDir,
+      host: ctx.host,
+      id,
+      execute,
+    });
+    h.printJson(result);
+    return h.exitFromResult(result);
   }
 
   if (sub === 'checklist') {

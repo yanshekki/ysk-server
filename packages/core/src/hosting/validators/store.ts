@@ -223,6 +223,10 @@ function normalizeInstance(raw: unknown): ValidatorInstanceDto | null {
       o.limits && typeof o.limits === 'object'
         ? (o.limits as ValidatorInstanceDto['limits'])
         : undefined,
+    rpcGateway:
+      o.rpcGateway && typeof o.rpcGateway === 'object'
+        ? (o.rpcGateway as ValidatorInstanceDto['rpcGateway'])
+        : undefined,
     lastStatus:
       o.lastStatus && typeof o.lastStatus === 'object'
         ? (o.lastStatus as ValidatorInstanceDto['lastStatus'])

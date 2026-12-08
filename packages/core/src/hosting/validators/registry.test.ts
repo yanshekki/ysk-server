@@ -61,26 +61,32 @@ describe('validator registry', () => {
     );
     expect(clients.every((c) => c.image && c.tag)).toBe(true);
     expect(v1ValidatorClients('near').map((c) => c.id)).toEqual(['neard']);
-    expect(v1ValidatorClients('ada').map((c) => c.id)).toEqual(['cardano-node']);
+    expect(v1ValidatorClients('ada').map((c) => c.id)).toEqual(['cardano-node', 'ogmios']);
     expect(v1ValidatorClients('ada')[0]?.image).toBe('ghcr.io/intersectmbo/cardano-node');
-    expect(v1ValidatorClients('ada')[0]?.tag).toBe('11.0.1');
+    expect(v1ValidatorClients('ada')[0]?.tag).toBe('11.1.3');
     expect(v1ValidatorClients('btc').map((c) => c.id)).toEqual(['bitcoind']);
+    expect(v1ValidatorClients('btc')[0]?.image).toBe('bitcoin/bitcoin');
+    expect(v1ValidatorClients('btc')[0]?.tag).toBe('31.3');
     expect(getValidatorChain('sol')?.heavy).toBe(true);
-    expect(defaultValidatorNetwork('btc')).toBe('testnet');
+    expect(defaultValidatorNetwork('btc')).toBe('testnet4');
     expect(defaultValidatorNetwork('dot')).toBe('westend');
   });
 
   it('pins Sui testnet and mainnet to tags that exist', () => {
-    expect(suiNodeTag('testnet')).toBe('testnet-v1.78.0');
-    expect(suiNodeTag('mainnet')).toBe('mainnet-v1.77.2');
+    expect(suiNodeTag('testnet')).toBe('testnet-v1.85.2');
+    expect(suiNodeTag('mainnet')).toBe('mainnet-v1.85.3');
     expect(suiNodeImagePins().some((r) => r.includes('mainnet-v1.44.2'))).toBe(false);
   });
 
   it('finds catalog clients by id', () => {
-    expect(findValidatorClient('lighthouse')?.tag).toBe('v8.2.2');
+    expect(findValidatorClient('lighthouse')?.tag).toBe('v8.3.3');
+    expect(findValidatorClient('prysm')?.image).toBe('gcr.io/offchainlabs/prysm/beacon-chain');
+    expect(findValidatorClient('prysm')?.tag).toBe('v7.4.0');
     expect(findValidatorClient('agave')?.image).toBe('anzaxyz/agave');
-    expect(findValidatorClient('agave')?.tag).toBe('v2.1.11');
-    expect(findValidatorClient('avalanchego')?.tag).toBe('v1.14.1');
+    expect(findValidatorClient('agave')?.tag).toBe('v3.1.14');
+    expect(findValidatorClient('avalanchego')?.tag).toBe('v1.15.3');
+    expect(findValidatorClient('polkadot')?.tag).toBe('stable2611');
+    expect(findValidatorClient('ogmios')?.tag).toBe('v7.0.0');
     expect(findValidatorClient('sui-node')?.image).toBe('mysten/sui-node');
     expect(findValidatorClient('nope')).toBeUndefined();
   });

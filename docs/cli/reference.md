@@ -433,14 +433,17 @@ YSK_EXECUTE=1 ysk-server validators delete --id eth-hoodi-1 --confirm --execute 
 ysk-server validators logs --id eth-hoodi-1 --json
 ysk-server validators stats --id eth-hoodi-1 --json
 ysk-server validators software --json
-YSK_EXECUTE=1 ysk-server validators pull --image nearprotocol/nearcore --tag 2.5.0 --execute --json
+YSK_EXECUTE=1 ysk-server validators pull --image nearprotocol/nearcore --tag 2.15.0 --execute --json
 YSK_EXECUTE=1 ysk-server validators leftover-remove --path /var/lib/ysk-server/validators/orphan --confirm orphan --execute --json
 ysk-server validators policy --id eth-hoodi-1 --upgrade notify --json
 YSK_EXECUTE=1 ysk-server validators upgrade --id eth-hoodi-1 --execute --json
 YSK_EXECUTE=1 ysk-server validators mithril --id ada-preview-1 --confirm MITHRIL --execute --json
-ysk-server validators create --chain eth --network hoodi --el geth --cl prysm --json
+ysk-server validators create --chain eth --network hoodi --profile rpc --el reth --cl lighthouse --json
 ysk-server validators compose-write --id near-testnet-1 --file ./compose.yml --json
 YSK_EXECUTE=1 ysk-server validators near-account --id near-testnet-1 --pool-slug demo --confirm near-testnet-1 --execute --json
+ysk-server validators rpc-gateway --id eth-hoodi-1 --json
+YSK_EXECUTE=1 ysk-server validators rpc-publish --id eth-hoodi-1 --domain rpc-eth.example.com --rps 80 --execute --json
+YSK_EXECUTE=1 ysk-server validators rpc-unpublish --id eth-hoodi-1 --execute --json
 ```
 
 Create without `--execute` writes the instance spec and compose file (`written`). Start / stop / clear stay **blocked** until `YSK_EXECUTE=1` and `--execute`. Docker Compose is required to apply. `checklist` is read-only public identity (no secrets). `rewrite-compose` and `compose-write` without `--execute` are dry-run (`written`). `leftover-remove` and `pull` stay **blocked** until execute. `near-account` writes only `account_id` (confirm = instance id). Cosmos `create-validator` fill is panel-only copy of `validator.json` plus the gaiad v28 command — no CLI, nothing is written on the host. Hub docs still show flags; those fail on this node.

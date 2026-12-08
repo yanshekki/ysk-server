@@ -14,7 +14,7 @@ Install and manage **L1 validator-ready nodes** (Ethereum, Avalanche, NEAR, Card
 |------|--------|
 | Route | `/validators` |
 | Nav key | `validators` |
-| Main tabs / actions | Nodes · Disk · About |
+| Main tabs / actions | Nodes · Disk · Software · About |
 | Capability | `validators.read` (list) · `validators.manage` (mutate) · `validators.wipe` (clear / delete) |
 | RBAC | Viewer can list; operator can manage; admin can wipe |
 
@@ -35,7 +35,10 @@ Install and manage **L1 validator-ready nodes** (Ethereum, Avalanche, NEAR, Card
 | Delete instance | `ysk-server validators delete --id ID --confirm --execute --json` | write-host | Stops Compose, wipes data, removes the record. Confirm = id or `CLEAR`. Needs `validators.wipe` |
 | Staking credentials / next steps | `ysk-server validators checklist --id ID --json` | read | Same payload as `GET /api/v1/validators/:id/checklist`. Public identity only. |
 | Rewrite generated compose | `ysk-server validators rewrite-compose --id ID --execute --json` | write-host | Regenerates official yaml (host P2P in `public_addr`). Dry-run without `--execute`. |
-| Save compose YAML | `ysk-server validators compose-write --id ID --file PATH --execute --json` | write-host | Same as `PUT /compose`. Body must mention `ysk-server validators` or the instance id. |
+| Save compose YAML | `ysk-server validators compose-write --id ID --file PATH --execute --json` | write-host | Same as `PUT /compose`. Enforces container-escape & bind-mount safety policy. |
+| RPC Gateway status | `ysk-server validators rpc-gateway --id ID --json` | read | Inspects HTTPS/WSS endpoints, masked/full API key, and `@ysk-kit/rpc` snippets. |
+| Publish RPC Gateway | `ysk-server validators rpc-publish --id ID --domain FQDN [--rps 50] [--cors '*'] [--public] [--no-ssl] [--rotate-key] --execute --json` | write-host | Generates hardened Nginx TLS + WSS reverse-proxy vhost with Header (`X-YSK-RPC-Key`) and URL (`/k/<key>`) authentication. |
+| Unpublish RPC Gateway | `ysk-server validators rpc-unpublish --id ID --execute --json` | write-host | Removes managed Nginx RPC Gateway vhost and reloads Nginx. |
 | Software pins | `ysk-server validators software [--refresh] --json` | read | Local vs pin vs official tag. |
 | Pull pin image | `ysk-server validators pull --image IMAGE --tag TAG --execute --json` | write-host | Allowlisted pins / cached official tags only. |
 | Remove leftover dir | `ysk-server validators leftover-remove --path PATH --confirm NAME --execute --json` | write-host | Confirm = directory basename. Needs root + execute. |
@@ -71,7 +74,8 @@ Full argv: [../cli/reference.md](../cli/reference.md).
 - **After the node is up:** the instance page lists numbered next steps and “do not” lines.  
   - AVAX: NodeID + BLS after RPC answers. P-Chain registration in Core uses those values, not the server IP.  
   - NEAR: stake public key, factory, form-filled `create_staking_pool` (disk; not RPC). After the pool exists, set `account_id` on this page.  
-  - Cosmos: consensus public key, `chain-id`, form-filled `validator.json` + `gaiad tx staking create-validator validator.json` (amount, moniker, `--from`). This node is **gaiad v28** (JSON file). Hub docs still show flags — those fail here. Gas is `0.005uatom` to match the node — not the Hub docs’ `0.0025uatom` example. The panel does not broadcast. Peers use host P2P (`tcp://WAN:{p2p}`).  
+  - Cosmos: consensus public key, `chain-id`, form-filled `validator.json` + `gaiad tx staking create-validator validator.json` (amount, moniker, `--from`). This node is **gaiad v29** (JSON file). Hub docs still show flags — those fail here. Gas is `0.005uatom` to match the node — not the Hub docs’ `0.0025uatom` example. The panel does not broadcast. Peers use host P2P (`tcp://WAN:{p2p}`).
+  - **Production RPC (`profile: rpc`) & Multi-Chain RPC Gateway:** All 10 chains support production `rpc` profiles (Ethereum HTTP `8545` + WS `8546` + `--http.vhosts=*` + debug/trace/txpool, Avalanche `--http-allowed-hosts=*` + full C-Chain EVM APIs, NEAR `tracked_shards_config: "AllShards"`, Cardano `cardano-node` + `cardanosolutions/ogmios:v7.0.0` HTTP/WS JSON-RPC on `1337`, Bitcoin `bitcoin/bitcoin:31.3` with `testnet4` + unpruned `-txindex=1` + `-rest=1` + deterministic `-rpcauth`, Cosmos CometBFT `26657` + LCD REST `1317` + gRPC `9090`, Sui `enable-index-processing: true`, Aptos indexer & 50M ledger window, Polkadot `stable2611` `--rpc-methods=Safe` + archive pruning, and Solana `anzaxyz/agave:v3.1.14` HTTP `8899` + PubSub WS `8900` + `--full-rpc-api --private-rpc`). Use **RPC Gateway** (`rpc-publish`) to expose any RPC node securely over Nginx HTTPS/WSS with `X-YSK-RPC-Key` or `/k/<key>` path tokens.  
   - ETH: execution + beacon only — no validator client. Copy the localhost beacon URL. If the CL is Lighthouse, also copy `lighthouse vc --beacon-nodes`. Other CLs: point your own VC at that URL. Hoodi instances link the Hoodi launchpad only. Putting a keystore in the beacon datadir does not attest.  
   - Solana: `--no-voting`; identity pubkey from `getIdentity`. Creating a vote account does not make this process vote.  
   - Polkadot: full node, no `--validator`; the panel does not call `rotateKeys`.  

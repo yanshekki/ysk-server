@@ -84,7 +84,8 @@
     "testnet": "測試網",
     "preview": "預覽",
     "preprod": "預生產",
-    "westend": "Westend"
+    "westend": "Westend",
+    "testnet4": "Testnet4"
   },
   "networkKind": {
     "testnet": "測試網",
@@ -130,7 +131,7 @@
     "disk": "磁碟"
   },
   "cli": {
-    "usage": "用法： ysk-server validators list|chains|disk|get|status|checklist|logs|create|start|stop|restart|clear|upgrade|set-version|versions|policy|mithril|prune|switch-network|snapshot|compose|compose-write|rewrite-compose|software|pull|leftover-remove|stats|settings|producer-keys|producer-detach|near-account [--chain C] [--network N] [--profile P] [--el EL] [--cl CL] [--el-tag T] [--cl-tag T] [--node-tag T] [--client ID] [--tag T] [--data-path P] [--rpc-port N] [--id ID] [--path PATH] [--file PATH] [--image REF] [--upgrade POLICY] [--confirm TOKEN] [--kes-file P] [--vrf-file P] [--opcert-file P] [--accept-low-disk] [--accept-low-mem] [--accept-mainnet] [--refresh] [--execute] [--json]"
+    "usage": "用法： ysk-server validators list|chains|disk|get|status|checklist|logs|create|start|stop|restart|clear|upgrade|set-version|versions|policy|mithril|prune|switch-network|snapshot|compose|compose-write|rewrite-compose|software|pull|leftover-remove|stats|settings|producer-keys|producer-detach|near-account|rpc-gateway|rpc-publish|rpc-unpublish [--chain C] [--network N] [--profile P] [--el EL] [--cl CL] [--el-tag T] [--cl-tag T] [--node-tag T] [--client ID] [--tag T] [--data-path P] [--rpc-port N] [--domain FQDN] [--rps N] [--cors ORIGINS] [--public] [--no-ssl] [--rotate-key] [--id ID] [--path PATH] [--file PATH] [--image REF] [--upgrade POLICY] [--confirm TOKEN] [--kes-file P] [--vrf-file P] [--opcert-file P] [--accept-low-disk] [--accept-low-mem] [--accept-mainnet] [--refresh] [--execute] [--json]"
   },
   "clients": {
     "el": "執行層客戶端",
@@ -763,5 +764,33 @@
     "running": "運行中",
     "syncing": "同步中",
     "error": "錯誤"
+  },
+  "rpcGateway": {
+    "title": "多鏈 HTTPS/WSS RPC 網關",
+    "desc": "透過 Nginx TLS 發佈本機 RPC、WebSocket 與 REST 介面，內建 API 金鑰認證、速率限制與 CORS。",
+    "statusLabel": "網關狀態",
+    "statusEnabled": "已發佈對外網關",
+    "statusDisabled": "僅限本機 (127.0.0.1)",
+    "domain": "RPC 域名 (FQDN)",
+    "domainHint": "請先於 SSL 頁面簽發證書以啟用受信任的 HTTPS/WSS（例如 rpc-eth.example.com）。",
+    "needDomain": "請先輸入有效的 RPC 域名",
+    "authMode": "認證模式",
+    "authApiKey": "API 金鑰（Header 及 /k/<key> 路徑）",
+    "authPublic": "公開（受速率限制保護）",
+    "ssl": "啟用 HTTPS / WSS (TLS)",
+    "rps": "速率限制（每秒請求數）",
+    "cors": "CORS 允許來源",
+    "httpEndpoint": "HTTP RPC 網址",
+    "wsEndpoint": "WebSocket 網址",
+    "restEndpoint": "REST / Beacon 網址",
+    "localEndpoint": "本機 RPC",
+    "apiKey": "API 金鑰",
+    "publish": "發佈 RPC 網關",
+    "rotateKey": "輪換 API 金鑰",
+    "unpublish": "取消發佈",
+    "adaNeedRpc": "Cardano 中繼／出塊節點只提供內部 node.socket。如需對外提供 Cardano HTTP/WS JSON-RPC，請建立「RPC」設定檔實例（自動整合 Ogmios v7 於 1337 埠）。",
+    "snippetYskKit": "YSK Kit (.env)",
+    "snippetSdk": "@ysk-kit/rpc TypeScript",
+    "snippetCurl": "cURL 測試指令"
   }
 }

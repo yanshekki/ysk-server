@@ -21,4 +21,20 @@ describe('validator ports', () => {
     const ports = allocateValidatorPorts(dir, 'aptos', parseSsListenPortSet(ss));
     expect(ports.rpc).toBe(18081);
   });
+
+  it('allocates non-overlapping 21-port gossip ranges for Solana and WS/REST ports', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ysk-val-sol-ports-'));
+    const eth = allocateValidatorPorts(dir, 'eth');
+    expect(eth.ws).toBe(8546);
+    const cosmos = allocateValidatorPorts(dir, 'cosmos');
+    expect(cosmos.rest).toBe(1317);
+    expect(cosmos.grpc).toBe(9090);
+    const ada = allocateValidatorPorts(dir, 'ada');
+    expect(ada.rpc).toBe(1337);
+    const sol1 = allocateValidatorPorts(dir, 'sol');
+    expect(sol1.p2p).toBe(8000);
+    expect(sol1.ws).toBe(8900);
+    const sol2 = allocateValidatorPorts(dir, 'sol', Array.from({ length: 21 }, (_, i) => 8000 + i));
+    expect(sol2.p2p).toBe(8021);
+  });
 });

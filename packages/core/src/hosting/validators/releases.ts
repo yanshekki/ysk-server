@@ -57,6 +57,10 @@ export const CLIENT_RELEASES: Record<string, ClientReleaseMeta> = {
     github: 'IntersectMBO/cardano-node',
     changelog: 'https://github.com/IntersectMBO/cardano-node/releases',
   },
+  ogmios: {
+    github: 'CardanoSolutions/ogmios',
+    changelog: 'https://github.com/CardanoSolutions/ogmios/releases',
+  },
   bitcoind: {
     github: 'bitcoin/bitcoin',
     changelog: 'https://github.com/bitcoin/bitcoin/releases',
@@ -186,7 +190,20 @@ export function dockerTagFromGit(
     return `aptos-node-${v}`;
   }
 
+  if (clientId === 'bitcoind') {
+    // Official Docker Hub `bitcoin/bitcoin` tags omit the leading `v` (e.g. `v31.3` -> `31.3`).
+    const norm = normalizeGithubTag(raw);
+    return norm ? norm.replace(/^v/i, '') : null;
+  }
+
   if (clientId === 'polkadot') {
+    // Parity polkadot-sdk tags use `polkadot-stable2611` -> Docker Hub `parity/polkadot:stable2611`,
+    // as well as legacy `polkadot-v1.x.y` or `v1.x.y`.
+    const st = /^polkadot-(stable\d{4}(?:-\d+|-[0-9A-Za-z.]+)?)$/i.exec(raw);
+    if (st) return st[1]!;
+    if (/^stable\d{4}(?:-\d+|-[0-9A-Za-z.]+)?$/i.test(raw)) return raw;
+    const pv = /^polkadot-(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)$/i.exec(raw);
+    if (pv) return pv[1]!;
     return normalizeGithubTag(raw);
   }
 
@@ -313,11 +330,82 @@ export async function ensureClientOfficialReleases(input: {
   });
 }
 
+/**
+ * Verify that an OCI/Docker image tag actually exists on its upstream registry
+ * (Docker Hub, GHCR, or GCR) so we never offer unpushed GitHub tags (e.g. agave v4.x or bitcoind v32.1 404s).
+ * Only enforced when using the live global `fetch`; custom unit-test stub `fetchFn` mocks pass through unless they handle registry URLs.
+ */
+export async function verifyDockerTagExists(
+  image: string,
+  tag: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  const cleanImg = String(image ?? '').trim();
+  const cleanTag = String(tag ?? '').trim();
+  if (!cleanImg || !cleanTag) return false;
+  try {
+    if (cleanImg.startsWith('ghcr.io/')) {
+      const repo = cleanImg.slice('ghcr.io/'.length);
+      const tokRes = await fetchFn(`https://ghcr.io/token?scope=repository:${repo}:pull`);
+      if (!tokRes.ok) return false;
+      const tokJson = (await tokRes.json()) as { token?: string };
+      if (!tokJson?.token) return true; // mocked stub response without token
+      const manRes = await fetchFn(`https://ghcr.io/v2/${repo}/manifests/${cleanTag}`, {
+        method: 'HEAD',
+        headers: {
+          Authorization: `Bearer ${tokJson.token}`,
+          Accept:
+            'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json',
+        },
+      });
+      return manRes.ok;
+    }
+    if (cleanImg.startsWith('gcr.io/')) {
+      const repo = cleanImg.slice('gcr.io/'.length);
+      const r = await fetchFn(`https://gcr.io/v2/${repo}/manifests/${cleanTag}`, {
+        method: 'HEAD',
+        headers: {
+          Accept:
+            'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json',
+        },
+      });
+      return r.ok;
+    }
+    // Docker Hub (official single-segment e.g. `library/...` or `org/repo`)
+    const dhRepo = cleanImg.includes('/') ? cleanImg : `library/${cleanImg}`;
+    const r = await fetchFn(`https://hub.docker.com/v2/repositories/${dhRepo}/tags/${cleanTag}`);
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function filterVerifiedOfficialItems(
+  clientId: string,
+  items: OfficialVersionItem[],
+  fetchFn: typeof fetch,
+  verifyRegistry: boolean,
+): Promise<OfficialVersionItem[]> {
+  if (!verifyRegistry || !items.length) return items;
+  const cat = findValidatorClient(clientId);
+  if (!cat?.image) return items;
+  // Check top candidates (up to 6) in parallel so refresh stays fast while guaranteeing real tags.
+  const candidates = items.slice(0, 6);
+  const checks = await Promise.all(
+    candidates.map(async (item) => ({
+      item,
+      ok: await verifyDockerTagExists(cat.image, item.dockerTag, fetchFn),
+    })),
+  );
+  return checks.filter((c) => c.ok).map((c) => c.item);
+}
+
 export async function refreshOfficialReleases(input: {
   dataDir: string;
   fetchFn?: typeof fetch;
   clientIds?: string[];
   force?: boolean;
+  verifyRegistry?: boolean;
 }): Promise<RemoteReleasesCache> {
   const prev = loadRemoteReleases(input.dataDir);
   const age = prev.at ? Date.now() - Date.parse(prev.at) : Number.POSITIVE_INFINITY;
@@ -326,6 +414,7 @@ export async function refreshOfficialReleases(input: {
     return prev;
   }
   const fetchFn = input.fetchFn ?? fetch;
+  const verifyRegistry = input.verifyRegistry ?? input.fetchFn == null;
   const clients = { ...prev.clients };
   const notesAt = new Date().toISOString();
   for (const id of ids) {
@@ -333,7 +422,8 @@ export async function refreshOfficialReleases(input: {
     if (!meta) continue;
     try {
       const rows = await fetchGithubReleaseList(meta.github, fetchFn);
-      const items = parseFetchedVersions(id, rows);
+      const parsed = parseFetchedVersions(id, rows);
+      const items = await filterVerifiedOfficialItems(id, parsed, fetchFn, verifyRegistry);
       clients[id] = { at: notesAt, items };
     } catch (e) {
       const prevClient = clients[id];

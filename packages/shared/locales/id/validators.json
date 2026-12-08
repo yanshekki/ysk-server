@@ -84,7 +84,8 @@
     "testnet": "Jaringan uji",
     "preview": "Pratinjau",
     "preprod": "Persiapan",
-    "westend": "Westend"
+    "westend": "Westend",
+    "testnet4": "Testnet4"
   },
   "networkKind": {
     "testnet": "Jaringan uji",
@@ -130,7 +131,7 @@
     "disk": "Cakram"
   },
   "cli": {
-    "usage": "Pemakaian: ysk-server validators list|chains|disk|get|status|checklist|logs|create|start|stop|restart|clear|upgrade|set-version|versions|policy|mithril|prune|switch-network|snapshot|compose|compose-write|rewrite-compose|software|pull|leftover-remove|stats|settings|producer-keys|producer-detach|near-account [--chain C] [--network N] [--profile P] [--el EL] [--cl CL] [--el-tag T] [--cl-tag T] [--node-tag T] [--client ID] [--tag T] [--data-path P] [--rpc-port N] [--id ID] [--path PATH] [--file PATH] [--image REF] [--upgrade POLICY] [--confirm TOKEN] [--kes-file P] [--vrf-file P] [--opcert-file P] [--accept-low-disk] [--accept-low-mem] [--accept-mainnet] [--refresh] [--execute] [--json]"
+    "usage": "Pemakaian: ysk-server validators list|chains|disk|get|status|checklist|logs|create|start|stop|restart|clear|upgrade|set-version|versions|policy|mithril|prune|switch-network|snapshot|compose|compose-write|rewrite-compose|software|pull|leftover-remove|stats|settings|producer-keys|producer-detach|near-account|rpc-gateway|rpc-publish|rpc-unpublish [--chain C] [--network N] [--profile P] [--el EL] [--cl CL] [--el-tag T] [--cl-tag T] [--node-tag T] [--client ID] [--tag T] [--data-path P] [--rpc-port N] [--domain FQDN] [--rps N] [--cors ORIGINS] [--public] [--no-ssl] [--rotate-key] [--id ID] [--path PATH] [--file PATH] [--image REF] [--upgrade POLICY] [--confirm TOKEN] [--kes-file P] [--vrf-file P] [--opcert-file P] [--accept-low-disk] [--accept-low-mem] [--accept-mainnet] [--refresh] [--execute] [--json]"
   },
   "clients": {
     "el": "Klien eksekusi",
@@ -763,5 +764,33 @@
     "running": "Berlari",
     "syncing": "Sinkronisasi",
     "error": "Kesalahan"
+  },
+  "rpcGateway": {
+    "title": "Multi-Chain HTTPS/WSS RPC Gateway",
+    "desc": "Publish localhost RPC, WebSocket, and REST endpoints behind Nginx TLS with API-key authentication, rate limiting, and CORS.",
+    "statusLabel": "Gateway status",
+    "statusEnabled": "Published",
+    "statusDisabled": "Localhost only (127.0.0.1)",
+    "domain": "RPC domain (FQDN)",
+    "domainHint": "Issue a certificate on SSL first for trusted HTTPS/WSS (e.g. rpc-eth.example.com).",
+    "needDomain": "Enter an RPC domain first",
+    "authMode": "Authentication",
+    "authApiKey": "API Key (Header + /k/<key>)",
+    "authPublic": "Public (rate-limited)",
+    "ssl": "Enable HTTPS / WSS (TLS)",
+    "rps": "Rate limit (req/s)",
+    "cors": "CORS origin",
+    "httpEndpoint": "HTTP RPC URL",
+    "wsEndpoint": "WebSocket URL",
+    "restEndpoint": "REST / Beacon URL",
+    "localEndpoint": "Localhost RPC",
+    "apiKey": "API Key",
+    "publish": "Publish RPC Gateway",
+    "rotateKey": "Rotate API Key",
+    "unpublish": "Unpublish",
+    "adaNeedRpc": "Cardano relay/producer nodes only expose node.socket. Create an instance with the RPC profile to bundle Ogmios v7 JSON-RPC/WS on port 1337.",
+    "snippetYskKit": "YSK Kit (.env)",
+    "snippetSdk": "@ysk-kit/rpc TypeScript",
+    "snippetCurl": "cURL Verify"
   }
 }

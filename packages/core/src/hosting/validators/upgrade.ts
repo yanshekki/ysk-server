@@ -152,7 +152,7 @@ export async function applyValidatorClientTag(input: {
   }
   const prevYaml = existsSync(composePath) && backupPath ? readFileSync(backupPath, 'utf8') : null;
   const plan = planInstallFor(next);
-  writeComposeFile(composePath, plan.composeYaml, next.id);
+  writeComposeFile(composePath, plan.composeYaml, next.id, next.limits);
   upsertValidatorInstance(input.dataDir, next);
   if (!input.execute) {
     return { ok: true, rolledBack: false, notes: ['wrote compose; not applied'], spec: next };
@@ -238,10 +238,10 @@ async function rollbackUpgrade(input: {
   offer: ValidatorUpgradeOffer;
   reason: string;
 }): Promise<{ ok: boolean; rolledBack: boolean; notes: string[]; spec: ValidatorInstanceDto }> {
-  if (input.prevYaml) writeComposeFile(input.composePath, input.prevYaml, input.prev.id);
+  if (input.prevYaml) writeComposeFile(input.composePath, input.prevYaml, input.prev.id, input.prev.limits);
   else {
     const plan = planInstallFor(input.prev);
-    writeComposeFile(input.composePath, plan.composeYaml, input.prev.id);
+    writeComposeFile(input.composePath, plan.composeYaml, input.prev.id, input.prev.limits);
   }
   const restored: ValidatorInstanceDto = {
     ...input.prev,

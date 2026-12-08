@@ -49,17 +49,23 @@ ${buildClService(spec, jwt)}
 }
 
 export function planEthInstall(spec: ValidatorInstanceDto): ValidatorHostPlan {
-  const clients = v1ValidatorClients('eth');
+  const catalog = v1ValidatorClients('eth');
+  const selected = [spec.clients.el, spec.clients.cl].filter(
+    (c): c is NonNullable<typeof c> => Boolean(c?.image && c?.tag),
+  );
+  const images = selected.length
+    ? selected.map((c) => `${c.image}:${c.tag}`)
+    : catalog.map((c) => `${c.image}:${c.tag}`);
   const yaml = buildEthComposeYaml(spec);
   return {
     notes: [
       `eth ${spec.clients.el?.id ?? 'reth'}+${spec.clients.cl?.id ?? 'lighthouse'}`,
-      'rpc localhost only',
+      spec.profile === 'rpc' ? 'rpc + ws localhost (full rpc apis)' : 'rpc + ws localhost only',
       'no staking keys',
     ],
     composeYaml: yaml,
     dataPath: spec.dataPath,
-    images: clients.map((c) => `${c.image}:${c.tag}`),
+    images,
     jwtHex: undefined, // filled by ensureEthJwt
     jwtPath: ethJwtPath(spec),
     ports: spec.ports,

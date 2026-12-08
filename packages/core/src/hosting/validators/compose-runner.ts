@@ -36,14 +36,105 @@ export function composeFilePath(instanceDirPath: string): string {
   return `${instanceDirPath.replace(/\/+$/, '')}/compose.yml`;
 }
 
-/** Bind-mounts are created as root; many images run as nonroot. */
-export function prepareValidatorDataDir(dataPath: string): void {
-  mkdirSync(dataPath, { recursive: true });
-  try {
-    chmodSync(dataPath, 0o777);
-  } catch {
-    /* still usable as root */
+/**
+ * Bind-mounts are created as root; lock parent instanceDir/validators root to 0700
+ * so non-root host users (ysks_*) cannot traverse into validator directories,
+ * and never set world-writable 0777 on custom external paths.
+ */
+export function prepareValidatorDataDir(dataPath: string, instanceRootDir?: string): void {
+  const clean = String(dataPath ?? '').replace(/\/+$/, '');
+  if (!clean) return;
+  const inferredInstDir =
+    instanceRootDir ||
+    (/\/validators\/[a-z0-9-]+\/data$/i.test(clean) ? dirname(clean) : undefined);
+  if (inferredInstDir) {
+    const valRoot = dirname(inferredInstDir);
+    if (valRoot.endsWith('/validators')) {
+      mkdirSync(valRoot, { recursive: true, mode: 0o700 });
+      try {
+        chmodSync(valRoot, 0o700);
+      } catch {
+        /* best-effort */
+      }
+    }
+    mkdirSync(inferredInstDir, { recursive: true, mode: 0o700 });
+    try {
+      chmodSync(inferredInstDir, 0o700);
+    } catch {
+      /* best-effort */
+    }
+    mkdirSync(clean, { recursive: true, mode: 0o775 });
+    try {
+      // Behind a 0700 parent, host users cannot traverse in, while nonroot container UIDs can write /data
+      chmodSync(clean, 0o1777);
+    } catch {
+      /* best-effort */
+    }
+    return;
   }
+  // Custom external path outside validators/<id>: never 0777!
+  mkdirSync(clean, { recursive: true, mode: 0o750 });
+  try {
+    chmodSync(clean, 0o750);
+  } catch {
+    /* best-effort */
+  }
+}
+
+/**
+ * Security policy for custom validator compose.yml edits (VAL-SEC-01).
+ * Blocks container-escape directives and host volume mounts outside the validator's own directories.
+ */
+export function validateValidatorComposeSafety(
+  yaml: string,
+  inst: Pick<ValidatorInstanceDto, 'id' | 'dataPath'>,
+  instDir?: string,
+): string | null {
+  const body = String(yaml ?? '');
+  if (!body.trim()) return 'Compose YAML cannot be empty';
+  if (Buffer.byteLength(body, 'utf8') > 512 * 1024) return 'Compose YAML exceeds 512 KiB limit';
+  if (body.includes('\0')) return 'Compose YAML contains null bytes';
+  if (!/(?:^|\n)\s*services\s*:/m.test(body)) {
+    return 'Compose YAML must define a top-level services: block';
+  }
+  if (!body.includes('ysk-server validators') && !body.includes(inst.id)) {
+    return 'composeNotManaged';
+  }
+  if (/(?:^|\n)\s*privileged\s*:\s*['"]?true['"]?\b/im.test(body)) {
+    return 'privileged: true is not allowed in validator compose files';
+  }
+  if (/(?:^|\n)\s*(?:network_mode|pid|ipc|userns_mode|cgroup)\s*:\s*['"]?host['"]?\b/im.test(body)) {
+    return 'host namespace mode (network_mode/pid/ipc/userns_mode: host) is not allowed';
+  }
+  if (/(?:^|\n)\s*(?:cap_add|devices)\s*:/im.test(body)) {
+    return 'cap_add and raw host devices are not allowed in validator compose files';
+  }
+  if (/(?:^|\n)\s*security_opt\s*:[\s\S]{0,160}unconfined/im.test(body)) {
+    return 'unconfined security_opt is not allowed in validator compose files';
+  }
+  if (/docker\.sock\b/i.test(body)) {
+    return 'Mounting docker.sock is not allowed in validator compose files';
+  }
+  const cleanData = String(inst.dataPath ?? '').replace(/\/+$/, '');
+  const cleanInst = (instDir || (cleanData.endsWith('/data') ? dirname(cleanData) : cleanData)).replace(
+    /\/+$/,
+    '',
+  );
+  const allowedPrefixes = [cleanData, cleanInst].filter(Boolean);
+  for (const line of body.split('\n')) {
+    const m = line.match(/^\s*-\s*['"]?(\/[^:'"\s]*)\s*:/);
+    if (!m) continue;
+    const hostSrc = m[1]!.replace(/\/+$/, '') || '/';
+    if (hostSrc === '/etc/localtime') continue;
+    if (hostSrc.includes('..')) {
+      return `Path traversal in volume mount is not allowed: ${hostSrc}`;
+    }
+    const ok = allowedPrefixes.some((p) => hostSrc === p || hostSrc.startsWith(`${p}/`));
+    if (!ok) {
+      return `Volume host path outside validator directory is not allowed: ${hostSrc}`;
+    }
+  }
+  return null;
 }
 
 /**
@@ -157,16 +248,29 @@ export function stubComposeYaml(inst: ValidatorInstanceDto): string {
   return `# ysk-server validators — generated, do not edit\nservices:\n${services}\n`;
 }
 
-export function applyComposeLimits(
-  yaml: string,
-  limits?: { memory?: string; cpus?: string },
+function splitMemorySpec(memory: string, ratio: number): string {
+  const m = /^(\d+)([mMgGkK])$/.exec(memory.trim());
+  if (!m) return memory;
+  const n = Number(m[1]);
+  const unit = m[2]!.toLowerCase();
+  const bytes = n * (unit === 'k' ? 1024 : unit === 'm' ? 1024 ** 2 : 1024 ** 3);
+  const partMb = Math.max(512, Math.round((bytes * ratio) / 1024 ** 2));
+  if (partMb % 1024 === 0) return `${partMb / 1024}g`;
+  return `${partMb}m`;
+}
+
+function applyServiceLimitsBlock(
+  block: string,
+  limits: { memory?: string; cpus?: string },
 ): string {
-  if (!limits?.memory && !limits?.cpus) return yaml;
+  // Keep lightweight sidecars (e.g. ogmios) at their own cap when already specified.
+  if (/^  ogmios:\s*$/m.test(block) && /mem_limit:/i.test(block)) {
+    return block;
+  }
   const extra: string[] = [];
-  let out = yaml;
+  let out = block;
   const memory = limits.memory && /^\d+[mMgGkK]$/.test(limits.memory) ? limits.memory : undefined;
   const cpus = limits.cpus && /^\d+(\.\d+)?$/.test(limits.cpus) ? limits.cpus : undefined;
-  // Compose rejects distinct legacy vs deploy.resources.limits for memory, pids, and cpus.
   const pids = out.match(/pids_limit:\s*(\d+)/i)?.[1] ?? '4096';
   const hasDeploy = /\n[ \t]+deploy:\s*\n/.test(out);
   if (memory) {
@@ -202,10 +306,41 @@ export function applyComposeLimits(
   return out.replace(/^([ \t]+restart:\s+unless-stopped)\s*$/gm, `$1\n${extra.join('\n')}`);
 }
 
+export function applyComposeLimits(
+  yaml: string,
+  limits?: { memory?: string; cpus?: string },
+): string {
+  if (!limits?.memory && !limits?.cpus) return yaml;
+  const hasDualEth = /^  el:\s*$/m.test(yaml) && /^  cl:\s*$/m.test(yaml);
+  if (hasDualEth && limits.memory && /^\d+[mMgGkK]$/.test(limits.memory)) {
+    const idxCl = yaml.search(/^  cl:\s*$/m);
+    if (idxCl > 0) {
+      const elPart = yaml.slice(0, idxCl);
+      const clPart = yaml.slice(idxCl);
+      const elMem = splitMemorySpec(limits.memory, 0.65);
+      const clMem = splitMemorySpec(limits.memory, 0.35);
+      return (
+        applyServiceLimitsBlock(elPart, { ...limits, memory: elMem }) +
+        applyServiceLimitsBlock(clPart, { ...limits, memory: clMem })
+      );
+    }
+  }
+  if (/^  ogmios:\s*$/m.test(yaml)) {
+    const idxOg = yaml.search(/^  ogmios:\s*$/m);
+    if (idxOg > 0) {
+      return (
+        applyServiceLimitsBlock(yaml.slice(0, idxOg), limits) +
+        applyServiceLimitsBlock(yaml.slice(idxOg), limits)
+      );
+    }
+  }
+  return applyServiceLimitsBlock(yaml, limits);
+}
+
 export function stampYskComposeLabels(yaml: string, instanceId: string): string {
   if (yaml.includes('com.ysk-server.managed')) return yaml;
   return yaml.replace(
-    /^( {2}(?:el|cl|node|reth|lighthouse|geth|nethermind|prysm|teku|nimbus|placeholder):)\s*$/gm,
+    /^( {2}(?:el|cl|node|ogmios|reth|lighthouse|geth|nethermind|prysm|teku|nimbus|placeholder):)\s*$/gm,
     `$1\n    labels:\n      com.ysk-server.managed: "true"\n      com.ysk-server.feature: validators\n      com.ysk-server.instance: ${instanceId}`,
   );
 }

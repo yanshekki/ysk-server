@@ -56,15 +56,19 @@ import {
   deleteValidatorInstance,
   getValidatorInstance,
   instanceDir,
+  listValidatorInstances,
   upsertValidatorInstance,
 } from './store.js';
 import { planInstallFor } from './adapters/index.js';
-import { probeEthStatus } from './adapters/eth.js';
+import { ethJwtPath, probeEthStatus } from './adapters/eth.js';
 import { ensureAvaxChainConfig, probeAvaxStatus } from './adapters/avax.js';
-import { probeNearStatus } from './adapters/near.js';
+import { probeNearStatus, readNearStakingIdentity } from './adapters/near.js';
+import { readCosmosStakingIdentity } from './adapters/cosmos-identity.js';
 import { probeAdaStatus } from './adapters/ada.js';
+import { producerKeysDir, readProducerStatus } from './ada-producer.js';
 import {
   ensureAptosFullnodeFiles,
+  ensureBtcRpcAuth,
   ensureCosmosNodeFiles,
   ensureSuiFullnodeFiles,
   probeAptosStatus,
@@ -74,8 +78,14 @@ import {
   probeSolStatus,
   probeSuiStatus,
 } from './adapters/phase2.js';
-import { allocateValidatorPorts, parseSsListenPortSet, usedValidatorPorts } from './ports.js';
+import {
+  allocateValidatorPorts,
+  parseSsListenPortSet,
+  SOL_GOSSIP_PORT_SPAN,
+  usedValidatorPorts,
+} from './ports.js';
 import { syncServiceExposure } from '../service-exposure/sync.js';
+import type { ServicePortBinding } from 'ysk-server-shared';
 import type { ValidatorNodeStatus } from './adapters/base.js';
 import { applyValidatorClientTag, applyValidatorUpgrade, detectUpgradeForInstance } from './upgrade.js';
 import { isAllowedClientTag } from './software-catalog.js';
@@ -90,6 +100,129 @@ import type { OpsLogFn } from '../ops-log.js';
 /** State-sync for pruned/minimal/validator-ready. Full rpc keeps the full state. */
 export function specProfileStateSync(profile: string): boolean {
   return profile !== 'rpc';
+}
+
+/** Ensure chain-specific config files, JWT secrets, RPC auth, and IPC dirs exist on disk. */
+export async function ensureValidatorChainPrerequisites(
+  inst: ValidatorInstanceDto,
+): Promise<{ ok: boolean; notes: string[] }> {
+  if (inst.chain === 'eth') {
+    const jwtPath = ethJwtPath(inst);
+    mkdirSync(join(jwtPath, '..'), { recursive: true, mode: 0o700 });
+    try {
+      const { existsSync } = await import('node:fs');
+      if (!existsSync(jwtPath)) {
+        writeFileSync(jwtPath, `${randomBytes(32).toString('hex')}\n`, { mode: 0o600 });
+        try {
+          chmodSync(jwtPath, 0o600);
+        } catch {
+          /* best-effort */
+        }
+      }
+    } catch {
+      /* handled by plan.jwtPath fallback */
+    }
+    return { ok: true, notes: [] };
+  }
+  if (inst.chain === 'btc') {
+    ensureBtcRpcAuth(inst);
+    return { ok: true, notes: [] };
+  }
+  if (inst.chain === 'ada' && inst.profile === 'rpc') {
+    const ipcDir = `${inst.dataPath.replace(/\/+$/, '')}/ipc`;
+    mkdirSync(ipcDir, { recursive: true, mode: 0o775 });
+    try {
+      chmodSync(ipcDir, 0o1777);
+    } catch {
+      /* best-effort */
+    }
+    return { ok: true, notes: [] };
+  }
+  if (inst.chain === 'sui') {
+    return ensureSuiFullnodeFiles(inst.dataPath, inst.network, fetch, inst.profile);
+  }
+  if (inst.chain === 'aptos') {
+    return ensureAptosFullnodeFiles(inst.dataPath, inst.network, fetch, inst.profile);
+  }
+  if (inst.chain === 'cosmos') {
+    return ensureCosmosNodeFiles(inst.dataPath, inst.network);
+  }
+  if (inst.chain === 'avax') {
+    ensureAvaxChainConfig(inst.dataPath, specProfileStateSync(inst.profile));
+    return { ok: true, notes: [] };
+  }
+  return { ok: true, notes: [] };
+}
+
+/**
+ * Slashing safety guard: detect if another live instance on the same chain+network
+ * shares identical consensus/producer public key material on this host.
+ */
+export function detectDuplicateConsensusIdentity(
+  dataDir: string,
+  inst: ValidatorInstanceDto,
+): string | null {
+  const peers = listValidatorInstances(dataDir).filter(
+    (other) =>
+      other.id !== inst.id &&
+      other.chain === inst.chain &&
+      other.network === inst.network &&
+      other.desiredState === 'running',
+  );
+  if (!peers.length) return null;
+  if (inst.chain === 'ada') {
+    const myKeys = readProducerStatus(producerKeysDir(dataDir, inst.id));
+    if (!myKeys.attached) return null;
+    for (const other of peers) {
+      const theirKeys = readProducerStatus(producerKeysDir(dataDir, other.id));
+      if (!theirKeys.attached) continue;
+      if (
+        (myKeys.kesFp && myKeys.kesFp === theirKeys.kesFp) ||
+        (myKeys.vrfFp && myKeys.vrfFp === theirKeys.vrfFp)
+      ) {
+        return other.id;
+      }
+    }
+  }
+  if (inst.chain === 'near') {
+    const mine = readNearStakingIdentity(inst);
+    if (!mine.stakePublicKey || !mine.accountId) return null;
+    for (const other of peers) {
+      const theirs = readNearStakingIdentity(other);
+      if (theirs.stakePublicKey === mine.stakePublicKey) return other.id;
+    }
+  }
+  if (inst.chain === 'cosmos') {
+    const mine = readCosmosStakingIdentity(inst);
+    if (!mine.consensusPubkey) return null;
+    // Note: freshly initialized nodes only risk double-sign if registered; still prevent duplicate key reuse
+    for (const other of peers) {
+      const theirs = readCosmosStakingIdentity(other);
+      if (theirs.consensusPubkey === mine.consensusPubkey) return other.id;
+    }
+  }
+  return null;
+}
+
+/** Exact P2P firewall port specs per chain (VAL-BUG-04). */
+export function validatorP2pExposurePorts(inst: ValidatorInstanceDto): ServicePortBinding[] {
+  const p2p = inst.ports.p2p;
+  if (!p2p) return [];
+  if (inst.chain === 'eth') {
+    const out: ServicePortBinding[] = [{ role: 'p2p', port: String(p2p), proto: 'both' }];
+    if (inst.ports.p2pCl) {
+      out.push({ role: 'p2p-cl', port: String(inst.ports.p2pCl), proto: 'both' });
+    }
+    return out;
+  }
+  if (inst.chain === 'sui') {
+    return [{ role: 'p2p', port: String(p2p), proto: 'udp' }];
+  }
+  if (inst.chain === 'sol') {
+    const end = p2p + SOL_GOSSIP_PORT_SPAN - 1;
+    return [{ role: 'p2p', port: `${p2p}:${end}`, proto: 'both' }];
+  }
+  return [{ role: 'p2p', port: String(p2p), proto: 'tcp' }];
 }
 
 function applyRequestedClientTags(
@@ -200,7 +333,7 @@ export async function createValidatorInstance(
   if (input.cpus && !isSafeValidatorLimitCpus(input.cpus)) {
     return blockedValidatorOp({ reason: 'validation', notes: [tl('validators.errors.invalidId')] });
   }
-  const memory = input.memory || defaultValidatorMemoryLimit(chain);
+  const memory = input.memory || defaultValidatorMemoryLimit(chain, profile);
   const memNeed = parseValidatorMemoryBytes(memory);
   const lowMem = Boolean(
     memNeed &&
@@ -277,11 +410,22 @@ export async function createValidatorInstance(
   }
 
   const dir = instanceDir(input.dataDir, inst.id);
-  mkdirSync(dir, { recursive: true });
-  prepareValidatorDataDir(inst.dataPath);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  prepareValidatorDataDir(inst.dataPath, dir);
+  const prereq = await ensureValidatorChainPrerequisites(inst);
+  if (!prereq.ok && (inst.chain === 'sui' || inst.chain === 'cosmos') && input.execute) {
+    return failedValidatorOp({
+      instanceId: inst.id,
+      written: [inst.dataPath],
+      notes: [tl('validators.errors.composeFailed'), ...prereq.notes],
+    });
+  }
   const plan = planInstallFor(inst);
   if (plan.jwtPath) {
-    writeFileSync(plan.jwtPath, randomBytes(32).toString('hex') + '\n', { mode: 0o600 });
+    const { existsSync } = await import('node:fs');
+    if (!existsSync(plan.jwtPath)) {
+      writeFileSync(plan.jwtPath, randomBytes(32).toString('hex') + '\n', { mode: 0o600 });
+    }
     try {
       chmodSync(plan.jwtPath, 0o600);
     } catch {
@@ -289,32 +433,6 @@ export async function createValidatorInstance(
     }
   }
   const composePath = composeFilePath(dir);
-  if (inst.chain === 'sui') {
-    const sui = await ensureSuiFullnodeFiles(inst.dataPath, inst.network);
-    if (!sui.ok && input.execute) {
-      return failedValidatorOp({
-        instanceId: inst.id,
-        written: [inst.dataPath],
-        notes: [tl('validators.errors.composeFailed'), ...sui.notes],
-      });
-    }
-  }
-  if (inst.chain === 'aptos') {
-    await ensureAptosFullnodeFiles(inst.dataPath, inst.network);
-  }
-  if (inst.chain === 'cosmos') {
-    const cosmos = await ensureCosmosNodeFiles(inst.dataPath, inst.network);
-    if (!cosmos.ok && input.execute) {
-      return failedValidatorOp({
-        instanceId: inst.id,
-        written: [inst.dataPath],
-        notes: [tl('validators.errors.composeFailed'), ...cosmos.notes],
-      });
-    }
-  }
-  if (inst.chain === 'avax') {
-    ensureAvaxChainConfig(inst.dataPath, specProfileStateSync(inst.profile));
-  }
   writeComposeFile(composePath, plan.composeYaml, inst.id, inst.limits);
   upsertValidatorInstance(input.dataDir, inst);
   const written = [join(dir, '..', 'instances.json'), composePath, inst.dataPath];
@@ -462,6 +580,16 @@ export async function startValidatorInstance(
         notes: [tl('validators.notes.dryStart')],
       });
     }
+    const dupPeer = detectDuplicateConsensusIdentity(input.dataDir, inst);
+    if (dupPeer) {
+      return blockedValidatorOp({
+        reason: 'validation',
+        instanceId: inst.id,
+        notes: [
+          `Slashing protection: consensus/producer key conflicts with running instance ${dupPeer}. Refusing to start duplicate signer.`,
+        ],
+      });
+    }
     const docker = await probeDockerCompose(input.host);
     if (!docker.ok) {
       return blockedValidatorOp({
@@ -470,24 +598,20 @@ export async function startValidatorInstance(
         notes: [tl('validators.errors.needDocker'), ...docker.notes],
       });
     }
-    const plan = planInstallFor(inst);
-    if (inst.chain === 'sui') await ensureSuiFullnodeFiles(inst.dataPath, inst.network);
-    if (inst.chain === 'aptos') await ensureAptosFullnodeFiles(inst.dataPath, inst.network);
-    if (inst.chain === 'cosmos') {
-      const cosmos = await ensureCosmosNodeFiles(inst.dataPath, inst.network);
-      if (!cosmos.ok) {
-        return failedValidatorOp({
-          instanceId: inst.id,
-          notes: [tl('validators.errors.composeFailed'), ...cosmos.notes],
-        });
-      }
+    const dir = instanceDir(input.dataDir, inst.id);
+    prepareValidatorDataDir(inst.dataPath, dir);
+    const prereq = await ensureValidatorChainPrerequisites(inst);
+    if (!prereq.ok && inst.chain === 'cosmos') {
+      return failedValidatorOp({
+        instanceId: inst.id,
+        notes: [tl('validators.errors.composeFailed'), ...prereq.notes],
+      });
     }
-    if (inst.chain === 'avax') ensureAvaxChainConfig(inst.dataPath, specProfileStateSync(inst.profile));
+    const plan = planInstallFor(inst);
     const limits = inst.limits?.memory
       ? inst.limits
-      : { ...inst.limits, memory: defaultValidatorMemoryLimit(inst.chain) };
+      : { ...inst.limits, memory: defaultValidatorMemoryLimit(inst.chain, inst.profile) };
     writeComposeFile(composePath, plan.composeYaml, inst.id, limits);
-    prepareValidatorDataDir(inst.dataPath);
     const up = await composeUp({
       host: input.host,
       file: composePath,
@@ -609,6 +733,18 @@ export async function clearValidatorInstance(
       });
     }
     if (input.removeUnit) {
+      await maybeSyncExposure(input, inst, 'stop');
+      try {
+        const { removeValidatorRpcGateway } = await import('./rpc-gateway.js');
+        await removeValidatorRpcGateway({
+          dataDir: input.dataDir,
+          host: input.host,
+          id: inst.id,
+          execute: true,
+        });
+      } catch {
+        /* non-fatal */
+      }
       deleteValidatorInstance(input.dataDir, inst.id);
       try {
         rmSync(instanceDir(input.dataDir, inst.id), { recursive: true, force: true });
@@ -617,7 +753,8 @@ export async function clearValidatorInstance(
       }
       return appliedValidatorOp({ instanceId: inst.id, notes: [tl('validators.notes.deleted')] });
     }
-    mkdirSync(inst.dataPath, { recursive: true });
+    await maybeSyncExposure(input, inst, 'stop');
+    prepareValidatorDataDir(inst.dataPath, instanceDir(input.dataDir, inst.id));
     upsertValidatorInstance(input.dataDir, { ...inst, desiredState: 'stopped' });
     return appliedValidatorOp({ instanceId: inst.id, notes: [tl('validators.notes.cleared')] });
   });
@@ -634,14 +771,14 @@ async function maybeSyncExposure(
   inst: ValidatorInstanceDto,
   reason: 'start' | 'stop',
 ): Promise<void> {
-  const p2p = inst.ports.p2p;
-  if (!p2p) return;
+  const ports = validatorP2pExposurePorts(inst);
+  if (!ports.length) return;
   try {
     await syncServiceExposure({
       host: input.host,
       dataDir: input.dataDir,
       serviceId: `val-${inst.id}`.slice(0, 48),
-      ports: [{ role: 'p2p', port: String(p2p), proto: 'tcp' }],
+      ports,
       reason,
       requireDecision: false,
     });

@@ -66,11 +66,16 @@ describe('validator release tags', () => {
     }
   });
 
-  it('maps GitHub tags onto Docker tags for sui/aptos/nimbus', () => {
+  it('maps GitHub tags onto Docker tags for sui/aptos/nimbus/bitcoind/polkadot', () => {
     expect(dockerTagFromGit('nimbus', 'v25.5.0')).toBe('multiarch-v25.5.0');
     expect(dockerTagFromGit('sui-node', 'v1.79.0', 'testnet')).toBe('testnet-v1.79.0');
     expect(dockerTagFromGit('sui-node', 'mainnet-v1.77.2', 'testnet')).toBeNull();
     expect(dockerTagFromGit('aptos-node', 'v1.28.0')).toBe('aptos-node-v1.28.0');
+    expect(dockerTagFromGit('bitcoind', 'v31.3')).toBe('31.3');
+    expect(dockerTagFromGit('polkadot', 'polkadot-stable2611')).toBe('stable2611');
+    expect(dockerTagFromGit('polkadot', 'polkadot-stable2609-2')).toBe('stable2609-2');
+    expect(tagIsNewer('v1.16.1', 'stable2611')).toBe(true);
+    expect(tagIsNewer('stable2609-2', 'stable2611')).toBe(true);
     expect(dockerTagFromGit('reth', 'latest')).toBeNull();
   });
 
@@ -84,10 +89,10 @@ describe('validator release tags', () => {
             at: new Date().toISOString(),
             items: [
               {
-                gitTag: 'v1.15.0',
-                dockerTag: 'v1.15.0',
+                gitTag: 'v1.16.0',
+                dockerTag: 'v1.16.0',
                 prerelease: false,
-                htmlUrl: 'https://github.com/ava-labs/avalanchego/releases/tag/v1.15.0',
+                htmlUrl: 'https://github.com/ava-labs/avalanchego/releases/tag/v1.16.0',
               },
             ],
           },
@@ -96,12 +101,12 @@ describe('validator release tags', () => {
       const listed = listOfficialClientVersions({
         clientId: 'avalanchego',
         dataDir,
-        extraTags: ['v1.13.5'],
+        extraTags: ['v1.14.1'],
       });
-      expect(listed.pin).toBe('v1.14.1');
-      expect(listed.latest).toBe('v1.15.0');
+      expect(listed.pin).toBe('v1.15.3');
+      expect(listed.latest).toBe('v1.16.0');
       expect(listed.github).toBe('ava-labs/avalanchego');
-      expect(listed.versions.map((v) => v.dockerTag)).toEqual(['v1.15.0', 'v1.14.1', 'v1.13.5']);
+      expect(listed.versions.map((v) => v.dockerTag)).toEqual(['v1.16.0', 'v1.15.3', 'v1.14.1']);
     } finally {
       rmSync(dataDir, { recursive: true, force: true });
     }
@@ -130,9 +135,9 @@ describe('validator release tags', () => {
           return {
             ok: true,
             json: async () => [
-              { tag_name: '11.1.0', html_url: 'https://github.com/IntersectMBO/cardano-node/releases/tag/11.1.0' },
-              { tag_name: '11.0.1', html_url: 'https://github.com/IntersectMBO/cardano-node/releases/tag/11.0.1' },
-              { tag_name: '10.7.1' },
+              { tag_name: '11.2.0', html_url: 'https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.0' },
+              { tag_name: '11.1.3', html_url: 'https://github.com/IntersectMBO/cardano-node/releases/tag/11.1.3' },
+              { tag_name: '11.0.1' },
             ],
           };
         }
@@ -144,9 +149,9 @@ describe('validator release tags', () => {
         fetchFn,
       });
       const listed = listOfficialClientVersions({ clientId: 'cardano-node', dataDir });
-      expect(listed.pin).toBe('11.0.1');
-      expect(listed.latest).toBe('11.1.0');
-      expect(listed.versions.map((v) => v.dockerTag)).toEqual(['11.1.0', '11.0.1', '10.7.1']);
+      expect(listed.pin).toBe('11.1.3');
+      expect(listed.latest).toBe('11.2.0');
+      expect(listed.versions.map((v) => v.dockerTag)).toEqual(['11.2.0', '11.1.3', '11.0.1']);
     } finally {
       rmSync(dataDir, { recursive: true, force: true });
     }

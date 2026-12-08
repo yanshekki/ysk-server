@@ -43,12 +43,15 @@ import {
   detachAdaProducerKeys,
   patchNearValidatorAccountId,
   enrichCardanoProducer,
+  configureValidatorRpcGateway,
+  getValidatorRpcGateway,
+  removeValidatorRpcGateway,
 } from 'ysk-server-core';
 import { ErrorCodes, isValidatorInstanceId } from 'ysk-server-shared';
 import type { AppContext } from '../app-context.js';
 import { getBearer, readBody, sendJson, sendOpsResult } from '../http/util.js';
 import { sendMaybeStreamedOps } from '../http/sse-ops.js';
-import { requireAnyCap, requireCap } from '../http/rbac-guard.js';
+import { effectiveCaps, requireAnyCap, requireCap } from '../http/rbac-guard.js';
 
 const BASE = '/api/v1/validators';
 
@@ -288,6 +291,68 @@ export async function handleValidatorsRoutes(
         return true;
       }
       sendJson(res, 200, { ok: true, instance: enrichCardanoProducer(instance, ctx.dataDir) });
+      return true;
+    }
+
+    if (id && isValidatorInstanceId(id) && action === 'rpc-gateway' && method === 'GET') {
+      const canManage = effectiveCaps(ctx, user).includes('validators.manage');
+      const gateway = getValidatorRpcGateway(ctx.dataDir, id, { revealSecret: canManage });
+      if (!gateway) {
+        sendJson(res, 404, { ok: false, code: ErrorCodes.NOT_FOUND });
+        return true;
+      }
+      sendJson(res, 200, { ok: true, gateway });
+      return true;
+    }
+
+    if (id && isValidatorInstanceId(id) && action === 'rpc-gateway' && method === 'POST') {
+      const body = JSON.parse((await readBody(req)) || '{}') as Record<string, unknown>;
+      const execute = wantsExecute(ctx, body);
+      const result = await configureValidatorRpcGateway({
+        dataDir: ctx.dataDir,
+        host: ctx.host,
+        id,
+        domain: String(body.domain ?? ''),
+        ssl: body.ssl !== undefined ? body.ssl !== false : undefined,
+        authMode: body.authMode === 'public' ? 'public' : 'api-key',
+        rateLimitRps: body.rateLimitRps != null ? Number(body.rateLimitRps) : undefined,
+        corsOrigins: body.corsOrigins != null ? String(body.corsOrigins) : undefined,
+        allowIps: Array.isArray(body.allowIps) ? body.allowIps.map(String) : undefined,
+        rotateKey: body.rotateKey === true,
+        execute,
+      });
+      ctx.audit.append({
+        actor: user.username,
+        action: 'validators.rpc-gateway.publish',
+        detail: { id, domain: body.domain, authMode: body.authMode, execute },
+        ok: result.ok,
+      });
+      sendOpsResult(res, result);
+      return true;
+    }
+
+    if (
+      id &&
+      isValidatorInstanceId(id) &&
+      ((action === 'rpc-gateway' && method === 'DELETE') ||
+        (action === 'rpc-unpublish' && method === 'POST'))
+    ) {
+      const raw = await readBody(req);
+      const body = JSON.parse(raw || '{}') as Record<string, unknown>;
+      const execute = wantsExecute(ctx, body);
+      const result = await removeValidatorRpcGateway({
+        dataDir: ctx.dataDir,
+        host: ctx.host,
+        id,
+        execute,
+      });
+      ctx.audit.append({
+        actor: user.username,
+        action: 'validators.rpc-gateway.unpublish',
+        detail: { id, execute },
+        ok: result.ok,
+      });
+      sendOpsResult(res, result);
       return true;
     }
 

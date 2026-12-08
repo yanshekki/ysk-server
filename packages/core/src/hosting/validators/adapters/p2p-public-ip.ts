@@ -7,6 +7,8 @@ PUB=$(wget -qO- --timeout=5 https://ifconfig.me 2>/dev/null || true)
 if [ -z "$PUB" ]; then PUB=$(curl -fsS --max-time 5 https://ifconfig.me 2>/dev/null || true); fi
 if [ -z "$PUB" ]; then PUB=$(wget -qO- --timeout=5 https://ident.me 2>/dev/null || true); fi
 if [ -z "$PUB" ]; then PUB=$(curl -fsS --max-time 5 https://ident.me 2>/dev/null || true); fi
+PUB=$(printf '%s' "$PUB" | tr -d ' \\t\\r\\n')
+if ! printf '%s' "$PUB" | grep -Eq '^([0-9]{1,3}\\.){3}[0-9]{1,3}$'; then PUB=""; fi
 `;
 
 /**

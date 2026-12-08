@@ -41,11 +41,11 @@ export function ethNetworkFlag(network: string): 'hoodi' | 'sepolia' | 'mainnet'
 
 function elImage(spec: ValidatorInstanceDto): { id: string; image: string } {
   const c = spec.clients.el;
-  return { id: c?.id ?? 'reth', image: `${c?.image ?? 'ghcr.io/paradigmxyz/reth'}:${c?.tag ?? 'v1.4.8'}` };
+  return { id: c?.id ?? 'reth', image: `${c?.image ?? 'ghcr.io/paradigmxyz/reth'}:${c?.tag ?? 'v2.12.1'}` };
 }
 function clImage(spec: ValidatorInstanceDto): { id: string; image: string } {
   const c = spec.clients.cl;
-  return { id: c?.id ?? 'lighthouse', image: `${c?.image ?? 'sigp/lighthouse'}:${c?.tag ?? 'v8.2.2'}` };
+  return { id: c?.id ?? 'lighthouse', image: `${c?.image ?? 'sigp/lighthouse'}:${c?.tag ?? 'v8.3.3'}` };
 }
 
 function p2pTcpUdp(hostPort: number, containerPort: number): string {
@@ -57,10 +57,14 @@ export function buildElService(spec: ValidatorInstanceDto, jwt: string): string 
   const net = ethNetworkFlag(spec.network);
   const { id, image } = elImage(spec);
   const rpc = spec.ports.rpc ?? 8545;
+  const ws = spec.ports.ws ?? (rpc === 8545 ? 8546 : rpc + 1);
   const p2p = spec.ports.p2p ?? 30303;
+  const isRpc = spec.profile === 'rpc';
   const jwtVol = composeBind(jwtHost(spec), jwt, 'ro');
   if (id === 'geth') {
     const netFlag = net === 'mainnet' ? [] : [`      - --${net}`];
+    const apis = isRpc ? 'eth,net,web3,txpool,debug' : 'eth,net,web3';
+    const rpcExtra = isRpc ? ['      - --history.transactions=0'] : [];
     return `  el:
     image: ${image}
     restart: unless-stopped
@@ -72,8 +76,18 @@ export function buildElService(spec: ValidatorInstanceDto, jwt: string): string 
       - 0.0.0.0
       - --http.port
       - "8545"
+      - --http.vhosts=*
+      - --http.corsdomain=*
       - --http.api
-      - eth,net,web3
+      - ${apis}
+      - --ws
+      - --ws.addr
+      - 0.0.0.0
+      - --ws.port
+      - "8546"
+      - --ws.origins=*
+      - --ws.api
+      - ${apis}
       - --authrpc.addr
       - 0.0.0.0
       - --authrpc.port
@@ -83,15 +97,19 @@ export function buildElService(spec: ValidatorInstanceDto, jwt: string): string 
       - --port
       - "30303"
       - --nat=stun
-${netFlag.join('\n')}
+${[...rpcExtra, ...netFlag].join('\n')}
     ports:
       - "127.0.0.1:${rpc}:8545"
+      - "127.0.0.1:${ws}:8546"
 ${p2pTcpUdp(p2p, 30303)}
     volumes:
       - ${composeBind(`${spec.dataPath}/${id}`, '/data/geth')}
       - ${jwtVol}`;
   }
   if (id === 'nethermind') {
+    const modules = isRpc
+      ? 'Eth,Subscribe,Trace,TxPool,Web3,Net,Proof,Debug,Rpc'
+      : 'Eth,Subscribe,Web3,Net';
     return `  el:
     image: ${image}
     restart: unless-stopped
@@ -100,12 +118,18 @@ ${p2pTcpUdp(p2p, 30303)}
       - ${net}
       - --datadir
       - /data/nethermind
+      - --Init.WebSocketsEnabled
+      - "true"
       - --JsonRpc.Enabled
       - "true"
       - --JsonRpc.Host
       - 0.0.0.0
       - --JsonRpc.Port
       - "8545"
+      - --JsonRpc.WebSocketsPort
+      - "8546"
+      - --JsonRpc.EnabledModules
+      - ${modules}
       - --JsonRpc.EngineHost
       - 0.0.0.0
       - --JsonRpc.EnginePort
@@ -118,11 +142,13 @@ ${p2pTcpUdp(p2p, 30303)}
       - "30303"
     ports:
       - "127.0.0.1:${rpc}:8545"
+      - "127.0.0.1:${ws}:8546"
 ${p2pTcpUdp(p2p, 30303)}
     volumes:
       - ${composeBind(`${spec.dataPath}/${id}`, '/data/nethermind')}
       - ${jwtVol}`;
   }
+  const rethApis = isRpc ? 'eth,net,web3,txpool,debug,trace,rpc' : 'eth,net,web3';
   return `  el:
     image: ${image}
     restart: unless-stopped
@@ -137,8 +163,19 @@ ${p2pTcpUdp(p2p, 30303)}
       - 0.0.0.0
       - --http.port
       - "8545"
+      - --http.corsdomain
+      - "*"
       - --http.api
-      - eth,net,web3
+      - ${rethApis}
+      - --ws
+      - --ws.addr
+      - 0.0.0.0
+      - --ws.port
+      - "8546"
+      - --ws.origins
+      - "*"
+      - --ws.api
+      - ${rethApis}
       - --authrpc.addr
       - 0.0.0.0
       - --authrpc.port
@@ -151,6 +188,7 @@ ${p2pTcpUdp(p2p, 30303)}
       - publicip
     ports:
       - "127.0.0.1:${rpc}:8545"
+      - "127.0.0.1:${ws}:8546"
 ${p2pTcpUdp(p2p, 30303)}
     volumes:
       - ${composeBind(`${spec.dataPath}/${id}`, '/data/reth')}
@@ -159,9 +197,10 @@ ${p2pTcpUdp(p2p, 30303)}
 
 export function jwtHost(spec: ValidatorInstanceDto): string {
   const trimmed = spec.dataPath.replace(/\/+$/, '');
-  const slash = trimmed.lastIndexOf('/');
-  const dir = slash >= 0 ? trimmed.slice(0, slash) : trimmed;
-  return `${dir}/jwt.hex`;
+  if (trimmed.endsWith('/data')) {
+    return `${trimmed.slice(0, -5)}/jwt.hex`;
+  }
+  return `${trimmed}/jwt.hex`;
 }
 
 export function buildClService(spec: ValidatorInstanceDto, jwt: string): string {

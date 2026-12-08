@@ -48,13 +48,22 @@ function spec(over: Partial<ValidatorInstanceDto> & Pick<ValidatorInstanceDto, '
 }
 
 describe('phase 2 compose + status parsers', () => {
-  it('Bitcoin prune + localhost rpc', () => {
+  it('Bitcoin prune + full txindex rpc + testnet4', () => {
     const y = buildBtcComposeYaml(spec({ id: 'btc-testnet-1', chain: 'btc', network: 'testnet', ports: { rpc: 18332, p2p: 18333 } }));
-    expect(y).toContain('lncm/bitcoind');
+    expect(y).toContain('bitcoin/bitcoin:31.3');
     expect(y).not.toMatch(/command:\n\s+- bitcoind\n/);
     expect(y).toContain('-prune=550');
+    expect(y).toContain('-disablewallet=1');
+    expect(y).not.toContain('-rpcallowip=0.0.0.0/0');
     expect(y).toContain('-testnet=1');
     expect(y).toContain('127.0.0.1:18332:18332');
+    const rpcT4 = buildBtcComposeYaml(
+      spec({ id: 'btc-testnet4-1', chain: 'btc', network: 'testnet4', profile: 'rpc', ports: { rpc: 48332, p2p: 48333 } }),
+    );
+    expect(rpcT4).toContain('-testnet4=1');
+    expect(rpcT4).toContain('-txindex=1');
+    expect(rpcT4).toContain('-rest=1');
+    expect(rpcT4).not.toContain('-prune=550');
     expect(parseBtcInfo({ result: { verificationprogress: 0.5, connections: 8, chain: 'test' } }).syncProgress).toBe(0.5);
   });
 
@@ -107,7 +116,7 @@ describe('phase 2 compose + status parsers', () => {
     expect(y).toContain('--chain-id provider');
     expect(y).toContain('provider-seed-01');
     expect(y).toContain('--p2p.seeds=');
-    expect(y).toContain('v28.0.0-rc0');
+    expect(y).toContain('v29.2.1');
     expect(y).toContain('statesync.env');
     expect(y).toContain('[statesync]');
     expect(y).toContain('s/^enable = .*/enable = true/');
@@ -171,33 +180,56 @@ describe('phase 2 compose + status parsers', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('Sui / Aptos / Polkadot / Solana heavy', () => {
+  it('Sui / Aptos / Polkadot / Solana heavy + full rpc flags', () => {
     const sui = buildSuiComposeYaml(spec({ id: 'sui-testnet-1', chain: 'sui', network: 'testnet', ports: { rpc: 9002 } }));
     expect(sui).toContain('sui-node');
     expect(sui).toContain('8084/udp');
-    expect(sui).toContain('testnet-v1.78.0');
+    expect(sui).toContain('testnet-v1.85.2');
     expect(sui).not.toContain('mainnet-v1.44.2');
+    const customSui = buildSuiComposeYaml(
+      spec({
+        id: 'sui-testnet-2',
+        chain: 'sui',
+        network: 'testnet',
+        clients: { node: { id: 'sui-node', image: 'mysten/sui-node', tag: 'testnet-v1.85.1' } },
+        ports: { rpc: 9003 },
+      }),
+    );
+    expect(customSui).toContain('testnet-v1.85.1');
+    expect(suiFullnodeYaml('testnet', 'rpc')).toContain('enable-index-processing: true');
+    expect(suiFullnodeYaml('testnet', 'minimal')).toContain('enable-index-processing: false');
     expect(
       buildSuiComposeYaml(spec({ id: 'sui-mainnet-1', chain: 'sui', network: 'mainnet', ports: { rpc: 9002 } })),
-    ).toContain('mainnet-v1.77.2');
+    ).toContain('mainnet-v1.85.3');
     const aptos = buildAptosComposeYaml(
       spec({ id: 'aptos-testnet-1', chain: 'aptos', network: 'testnet', ports: { rpc: 18080, p2p: 6180 } }),
     );
     expect(aptos).toContain('aptos-node');
     expect(aptosFullnodeYaml()).toContain('network_id: "public"');
+    expect(aptosFullnodeYaml('rpc')).toContain('enable_indexer: true');
     expect(aptos).toContain('127.0.0.1:18080:8080');
     expect(aptos).not.toContain('127.0.0.1:8080:8080');
     expect(aptos).toContain('nofile:');
     expect(aptos).toContain('1048576');
     expect(aptos).not.toContain('65536');
-    expect(buildDotComposeYaml(spec({ id: 'dot-westend-1', chain: 'dot', network: 'westend', ports: { rpc: 9933, p2p: 30333 } }))).toContain('--chain=westend');
-    const sol = buildSolComposeYaml(spec({ id: 'sol-mainnet-1', chain: 'sol', network: 'mainnet', ports: { rpc: 8899 } }));
+    const dotRpc = buildDotComposeYaml(
+      spec({ id: 'dot-westend-1', chain: 'dot', network: 'westend', profile: 'rpc', ports: { rpc: 9933, p2p: 30333 } }),
+    );
+    expect(dotRpc).toContain('--chain=westend');
+    expect(dotRpc).toContain('--rpc-methods=Safe');
+    expect(dotRpc).toContain('--state-pruning=archive');
+    const sol = buildSolComposeYaml(
+      spec({ id: 'sol-mainnet-1', chain: 'sol', network: 'mainnet', profile: 'rpc', ports: { rpc: 8899, ws: 8900 } }),
+    );
     expect(sol).toContain('HEAVY');
-    expect(sol).toContain('anzaxyz/agave:v2.1.11');
+    expect(sol).toContain('anzaxyz/agave:v3.1.14');
     expect(sol).not.toContain('solanalabs/solana');
     expect(sol).toContain('agave-validator');
     expect(sol).not.toContain('solana-validator');
     expect(sol).toContain('--no-voting');
+    expect(sol).toContain('--private-rpc');
+    expect(sol).toContain('--full-rpc-api');
+    expect(sol).toContain('127.0.0.1:8900:8900');
     expect(sol).toContain('8000-8020/udp');
     expect(sol).not.toContain('--expected-genesis-hash');
     expect(parseSuiHealth({ result: 1 }).syncProgress).toBe(1);

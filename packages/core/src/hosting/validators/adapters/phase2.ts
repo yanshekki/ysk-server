@@ -2,8 +2,9 @@
  * Phase 2 chain adapters: Bitcoin, Cosmos Hub, Sui, Aptos, Polkadot, Solana.
  * RPC bound to localhost on the host. No keys written.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { createHmac, randomBytes } from 'node:crypto';
 import { cosmosStakingChainId, type ValidatorInstanceDto } from 'ysk-server-shared';
 import type { ValidatorHostPlan, ValidatorNodeStatus } from './base.js';
 import { SUI_NODE_IMAGE, suiNodeTag, v1ValidatorClients } from '../registry.js';
@@ -33,32 +34,110 @@ function plan(
   };
 }
 
+export type BtcRpcAuthCredentials = {
+  user: string;
+  pass: string;
+  rpcauth: string;
+};
+
+export function btcRpcAuthPath(spec: Pick<ValidatorInstanceDto, 'dataPath'>): string {
+  const clean = String(spec.dataPath ?? '').replace(/\/+$/, '');
+  const base = clean.endsWith('/data') ? dirname(clean) : clean;
+  return join(base, 'btc-rpc-auth.json');
+}
+
+export function buildBtcRpcAuthLine(user: string, pass: string, saltHex?: string): string {
+  const salt = saltHex && /^[0-9a-f]{32}$/i.test(saltHex) ? saltHex.toLowerCase() : randomBytes(16).toString('hex');
+  const digest = createHmac('sha256', salt).update(pass, 'utf8').digest('hex');
+  return `${user}:${salt}$${digest}`;
+}
+
+export function readBtcRpcAuth(spec: Pick<ValidatorInstanceDto, 'dataPath'>): BtcRpcAuthCredentials | null {
+  try {
+    const p = btcRpcAuthPath(spec);
+    if (!existsSync(p)) return null;
+    const raw = JSON.parse(readFileSync(p, 'utf8')) as Partial<BtcRpcAuthCredentials>;
+    if (
+      typeof raw.user === 'string' &&
+      raw.user &&
+      typeof raw.pass === 'string' &&
+      raw.pass &&
+      typeof raw.rpcauth === 'string' &&
+      raw.rpcauth.includes('$')
+    ) {
+      return { user: raw.user, pass: raw.pass, rpcauth: raw.rpcauth };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function ensureBtcRpcAuth(spec: Pick<ValidatorInstanceDto, 'dataPath'>): BtcRpcAuthCredentials {
+  const existing = readBtcRpcAuth(spec);
+  if (existing) return existing;
+  const p = btcRpcAuthPath(spec);
+  mkdirSync(dirname(p), { recursive: true, mode: 0o700 });
+  const user = 'yskrpc';
+  const pass = randomBytes(24).toString('hex');
+  const rpcauth = buildBtcRpcAuthLine(user, pass);
+  const creds: BtcRpcAuthCredentials = { user, pass, rpcauth };
+  writeFileSync(p, `${JSON.stringify(creds, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  try {
+    chmodSync(p, 0o600);
+  } catch {
+    /* best-effort */
+  }
+  return creds;
+}
+
 export function buildBtcComposeYaml(spec: ValidatorInstanceDto): string {
-  const prune = spec.profile === 'rpc' || spec.profile === 'validator-ready' ? 550 : 550;
-  const testnet = spec.network !== 'mainnet';
-  const rpc = spec.ports.rpc ?? (testnet ? 18332 : 8332);
-  const p2p = spec.ports.p2p ?? (testnet ? 18333 : 8333);
-  return `# ysk-server validators btc — generated (pruned)
+  const isRpc = spec.profile === 'rpc';
+  const isTestnet4 = spec.network === 'testnet4';
+  const isTestnet3 = spec.network === 'testnet';
+  const containerRpc = isTestnet4 ? 48332 : isTestnet3 ? 18332 : 8332;
+  const containerP2p = isTestnet4 ? 48333 : isTestnet3 ? 18333 : 8333;
+  const rpc = spec.ports.rpc ?? containerRpc;
+  const p2p = spec.ports.p2p ?? containerP2p;
+  const netFlag = isTestnet4 ? '\n      - -testnet4=1' : isTestnet3 ? '\n      - -testnet=1' : '';
+  const storageFlags = isRpc
+    ? `      - -txindex=1
+      - -rest=1
+      - -rpcworkqueue=128
+      - -rpcthreads=16`
+    : '      - -prune=550';
+  const auth = readBtcRpcAuth(spec);
+  const authFlag = auth ? `\n      - -rpcauth=${auth.rpcauth.replace(/\$/g, '$$$$')}` : '';
+  return `# ysk-server validators btc — generated (${isRpc ? 'unpruned txindex rpc' : 'pruned'})
 services:
   node:
-    image: ${img(spec, 'lncm/bitcoind', 'v28.0')}
+    image: ${img(spec, 'bitcoin/bitcoin', '31.3')}
     restart: unless-stopped
     command:
       - -datadir=/data
       - -server=1
-      - -prune=${prune}
+      - -disablewallet=1
+${storageFlags}
       - -rpcbind=0.0.0.0
-      - -rpcallowip=0.0.0.0/0${testnet ? '\n      - -testnet=1' : ''}
+      - -rpcallowip=127.0.0.1
+      - -rpcallowip=172.16.0.0/12
+      - -rpcallowip=192.168.0.0/16${authFlag}${netFlag}
     ports:
-      - "127.0.0.1:${rpc}:${testnet ? 18332 : 8332}"
-      - "0.0.0.0:${p2p}:${testnet ? 18333 : 8333}"
+      - "127.0.0.1:${rpc}:${containerRpc}"
+      - "0.0.0.0:${p2p}:${containerP2p}"
     volumes:
       - ${composeBind(spec.dataPath, '/data')}
 `;
 }
 
 export function planBtcInstall(spec: ValidatorInstanceDto): ValidatorHostPlan {
-  return plan(spec, buildBtcComposeYaml(spec), ['bitcoind pruned', 'rpc localhost only']);
+  return plan(
+    spec,
+    buildBtcComposeYaml(spec),
+    spec.profile === 'rpc'
+      ? ['bitcoind full txindex + rest', 'rpc localhost only']
+      : ['bitcoind pruned', 'rpc localhost only'],
+  );
 }
 
 export function parseBtcInfo(body: unknown): Probe {
@@ -173,12 +252,38 @@ export async function ensureCosmosGenesisFile(
 export function buildCosmosComposeYaml(spec: ValidatorInstanceDto): string {
   const rpc = spec.ports.rpc ?? 26657;
   const p2p = spec.ports.p2p ?? 26656;
+  const rest = spec.ports.rest ?? 1317;
+  const grpc = spec.ports.grpc ?? 9090;
+  const isRpc = spec.profile === 'rpc';
   const chainId = cosmosChainId(spec.network);
   const seeds = cosmosSeeds(spec.network);
+  const rpcAppTomlPatch = isRpc
+    ? `if [ -f /data/config/app.toml ]; then
+  sed -i -e '/^\\[api\\]/,/^\\[/{
+    s/^enable = .*/enable = true/
+    s|^address = .*|address = "tcp://0.0.0.0:1317"|
+    s/^enabled-unsafe-cors = .*/enabled-unsafe-cors = true/
+  }' /data/config/app.toml || true
+  sed -i -e '/^\\[grpc\\]/,/^\\[/{
+    s/^enable = .*/enable = true/
+    s|^address = .*|address = "0.0.0.0:9090"|
+  }' /data/config/app.toml || true
+fi
+if [ -f /data/config/config.toml ]; then
+  sed -i -e 's/^cors_allowed_origins = .*/cors_allowed_origins = ["*"]/' /data/config/config.toml || true
+  sed -i -e 's/^indexer = .*/indexer = "kv"/' /data/config/config.toml || true
+fi
+`
+    : '';
+  const extraPorts = isRpc
+    ? `
+      - "127.0.0.1:${rest}:1317"
+      - "127.0.0.1:${grpc}:9090"`
+    : '';
   return `# ysk-server validators cosmos — generated (official genesis)
 services:
   node:
-    image: ${img(spec, 'ghcr.io/cosmos/gaia', 'v28.0.0-rc0')}
+    image: ${img(spec, 'ghcr.io/cosmos/gaia', 'v29.2.1')}
     restart: unless-stopped
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -199,12 +304,13 @@ fi
 if [ ! -f /data/config/config.toml ]; then
   gaiad init ysk --home /data --chain-id ${chainId}
 fi
+chmod 600 /data/config/priv_validator_key.json /data/config/node_key.json 2>/dev/null || true
 cp /data/official-genesis.json /data/config/genesis.json
 if [ -f /data/config/config.toml ]; then
   sed -i -e '/minimum-gas-prices =/ s^= .*^= "0.005uatom"^' /data/config/app.toml || true
   sed -i -e '/seeds =/ s^= .*^= "${seeds}"^' /data/config/config.toml || true
 fi
-if [ -f /data/statesync.env ]; then
+${rpcAppTomlPatch}if [ -f /data/statesync.env ]; then
   set -a
   . /data/statesync.env
   set +a
@@ -236,7 +342,7 @@ if [ -n "$PUB" ]; then
 fi
 gaiad start --home /data --rpc.laddr tcp://0.0.0.0:26657 --p2p.laddr tcp://0.0.0.0:26656 --p2p.seeds="${seeds}" --minimum-gas-prices=0.005uatom`)}
     ports:
-      - "127.0.0.1:${rpc}:26657"
+      - "127.0.0.1:${rpc}:26657"${extraPorts}
       - "0.0.0.0:${p2p}:26656"
     volumes:
       - ${composeBind(spec.dataPath, '/data')}
@@ -300,15 +406,16 @@ p2p-config:
       peer-id: c619a5e0f8f36eac45118c1f8bda28f0f508e2839042781f1d4a9818043f732c
 `;
 
-export function suiFullnodeYaml(network: string): string {
+export function suiFullnodeYaml(network: string, profile = 'minimal'): string {
   const net = network === 'mainnet' ? 'mainnet' : 'testnet';
   const p2p = net === 'mainnet' ? SUI_MAINNET_SEEDS : SUI_TESTNET_SEEDS;
+  const enableIndex = profile === 'rpc';
   return `# ysk-server generated Sui ${net} fullnode
 db-path: /data/suidb
 network-address: /ip4/0.0.0.0/tcp/8080/http
 metrics-address: 0.0.0.0:9184
 json-rpc-address: 0.0.0.0:9000
-enable-index-processing: false
+enable-index-processing: ${enableIndex}
 genesis:
   genesis-file-location: /data/genesis.blob
 ${p2p}`;
@@ -318,10 +425,11 @@ export async function ensureSuiFullnodeFiles(
   dataPath: string,
   network: string,
   fetchFn: typeof fetch = fetch,
+  profile = 'minimal',
 ): Promise<{ ok: boolean; notes: string[] }> {
   const dir = String(dataPath ?? '').replace(/\/+$/, '');
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'fullnode.yaml'), suiFullnodeYaml(network), 'utf8');
+  writeFileSync(join(dir, 'fullnode.yaml'), suiFullnodeYaml(network, profile), 'utf8');
   const genesisPath = join(dir, 'genesis.blob');
   if (existsSync(genesisPath)) return { ok: true, notes: [] };
   const url = suiGenesisUrl(network);
@@ -341,7 +449,12 @@ export function buildSuiComposeYaml(spec: ValidatorInstanceDto): string {
   const rpc = spec.ports.rpc ?? 9002;
   const p2p = spec.ports.p2p ?? 8084;
   const net = spec.network === 'mainnet' ? 'mainnet' : 'testnet';
-  const tag = suiNodeTag(spec.network);
+  const requestedTag = spec.clients.node?.tag?.trim();
+  const networkPrefixOk =
+    !requestedTag ||
+    (net === 'mainnet' && !requestedTag.startsWith('testnet-')) ||
+    (net === 'testnet' && !requestedTag.startsWith('mainnet-'));
+  const tag = requestedTag && networkPrefixOk ? requestedTag : suiNodeTag(spec.network);
   const image = spec.clients.node?.image || SUI_NODE_IMAGE;
   return `# ysk-server validators sui — generated
 services:
@@ -373,7 +486,17 @@ export function parseSuiHealth(body: unknown): Probe {
   return { syncProgress: null, peers: null, version: null, lastError: 'unhealthy' };
 }
 
-export function aptosFullnodeYaml(): string {
+export function aptosFullnodeYaml(profile = 'minimal'): string {
+  const storageBlock =
+    profile === 'rpc'
+      ? `storage:
+  enable_indexer: true
+  storage_pruner_config:
+    ledger_pruner_config:
+      enable: true
+      prune_window: 50000000
+`
+      : '';
   return `# ysk-server generated Aptos public fullnode
 base:
   role: "full_node"
@@ -382,7 +505,7 @@ base:
     from_file: "/data/waypoint.txt"
 execution:
   genesis_file_location: "/data/genesis.blob"
-full_node_networks:
+${storageBlock}full_node_networks:
   - network_id: "public"
     discovery_method: "onchain"
     listen_address: "/ip4/0.0.0.0/tcp/6180"
@@ -401,10 +524,11 @@ export async function ensureAptosFullnodeFiles(
   dataPath: string,
   network: string,
   fetchFn: typeof fetch = fetch,
+  profile = 'minimal',
 ): Promise<{ ok: boolean; notes: string[] }> {
   const dir = String(dataPath ?? '').replace(/\/+$/, '');
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'fullnode.yaml'), aptosFullnodeYaml(), 'utf8');
+  writeFileSync(join(dir, 'fullnode.yaml'), aptosFullnodeYaml(profile), 'utf8');
   const notes: string[] = [];
   for (const file of ['genesis.blob', 'waypoint.txt'] as const) {
     const dest = join(dir, file);
@@ -431,7 +555,7 @@ export function buildAptosComposeYaml(spec: ValidatorInstanceDto): string {
   return `# ysk-server validators aptos — generated
 services:
   node:
-    image: ${img(spec, 'aptoslabs/validator', 'aptos-node-v1.27.2')}
+    image: ${img(spec, 'aptoslabs/validator', 'aptos-node-v1.50.1')}
     restart: unless-stopped
     command:
       - aptos-node
@@ -469,18 +593,26 @@ export function buildDotComposeYaml(spec: ValidatorInstanceDto): string {
   const rpc = spec.ports.rpc ?? 9933;
   const p2p = spec.ports.p2p ?? 30333;
   const chain = spec.network === 'mainnet' ? 'polkadot' : 'westend';
+  const isRpc = spec.profile === 'rpc';
+  const rpcExtra = isRpc
+    ? `
+      - --state-pruning=archive
+      - --blocks-pruning=archive-canonical
+      - --rpc-max-connections=500`
+    : '';
   return `# ysk-server validators dot — generated
 services:
   node:
-    image: ${img(spec, 'parity/polkadot', 'v1.16.1')}
+    image: ${img(spec, 'parity/polkadot', 'stable2611')}
     restart: unless-stopped
     command:
       - --base-path=/data
       - --chain=${chain}
       - --rpc-external
+      - --rpc-methods=Safe
       - --rpc-port=9933
       - --port=30333
-      - --rpc-cors=all
+      - --rpc-cors=all${rpcExtra}
     ports:
       - "127.0.0.1:${rpc}:9933"
       - "0.0.0.0:${p2p}:30333"
@@ -509,13 +641,18 @@ export function parseDotSync(body: unknown): Probe {
 
 export function buildSolComposeYaml(spec: ValidatorInstanceDto): string {
   const rpc = spec.ports.rpc ?? 8899;
+  const ws = spec.ports.ws ?? (rpc === 8899 ? 8900 : rpc + 1);
   const gossip = spec.ports.p2p ?? 8000;
   const gossipEnd = gossip + 20;
   const net = spec.network === 'mainnet' ? 'mainnet-beta' : 'testnet';
+  const isRpc = spec.profile === 'rpc';
+  const rpcFlags = isRpc
+    ? ' --full-rpc-api --enable-rpc-transaction-history'
+    : '';
   return `# ysk-server validators sol — HEAVY (needs high IOPS / large disk)
 services:
   node:
-    image: ${img(spec, 'anzaxyz/agave', 'v2.1.11')}
+    image: ${img(spec, 'anzaxyz/agave', 'v3.1.14')}
     restart: unless-stopped
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -524,9 +661,11 @@ ${composeCommandScript(`set -e
 if [ ! -f /data/identity.json ]; then
   agave-keygen new --no-bip39-passphrase -o /data/identity.json
 fi
-exec agave-validator --identity /data/identity.json --ledger /data --rpc-port 8899 --dynamic-port-range 8000-8020 --entrypoint entrypoint.${net}.solana.com:8001 --no-voting --limit-ledger-size`)}
+chmod 600 /data/identity.json 2>/dev/null || true
+exec agave-validator --identity /data/identity.json --ledger /data --rpc-bind-address 0.0.0.0 --rpc-port 8899 --private-rpc${rpcFlags} --dynamic-port-range 8000-8020 --entrypoint entrypoint.${net}.solana.com:8001 --no-voting --limit-ledger-size`)}
     ports:
       - "127.0.0.1:${rpc}:8899"
+      - "127.0.0.1:${ws}:8900"
       - "0.0.0.0:${gossip}-${gossipEnd}:8000-8020/tcp"
       - "0.0.0.0:${gossip}-${gossipEnd}:8000-8020/udp"
     volumes:
@@ -552,7 +691,15 @@ export function parseSolHealth(body: unknown): Probe {
 export function btcCookiePaths(dataPath: string, network: string): string[] {
   const p = String(dataPath ?? '').replace(/\/+$/, '');
   if (network === 'mainnet') return [join(p, '.cookie')];
-  return [join(p, 'testnet3', '.cookie'), join(p, 'signet', '.cookie'), join(p, '.cookie')];
+  if (network === 'testnet4') {
+    return [join(p, 'testnet4', '.cookie'), join(p, 'testnet3', '.cookie'), join(p, '.cookie')];
+  }
+  return [
+    join(p, 'testnet3', '.cookie'),
+    join(p, 'testnet4', '.cookie'),
+    join(p, 'signet', '.cookie'),
+    join(p, '.cookie'),
+  ];
 }
 
 export function parseBtcCookieFile(raw: string): { user: string; pass: string } | null {
@@ -603,7 +750,8 @@ async function postRpc(
 
 export async function probeBtcStatus(spec: ValidatorInstanceDto, fetchFn: typeof fetch = fetch): Promise<Probe> {
   try {
-    const cookie = readBtcCookie(spec.dataPath, spec.network);
+    const rpcAuth = readBtcRpcAuth(spec);
+    const cookie = rpcAuth ? { user: rpcAuth.user, pass: rpcAuth.pass } : readBtcCookie(spec.dataPath, spec.network);
     return parseBtcInfo(
       await postRpc(
         `http://127.0.0.1:${spec.ports.rpc ?? 8332}`,

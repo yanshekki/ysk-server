@@ -36,7 +36,7 @@ describe('validator upgrade helpers', () => {
     } as ValidatorInstanceDto;
     const offer = detectUpgradeForInstance(spec);
     expect(offer?.clientId).toBe('reth');
-    expect(offer?.nextTag).toBe('v1.4.8');
+    expect(offer?.nextTag).toBe('v2.12.1');
     expect(offer?.changelogUrl).toContain('paradigmxyz/reth');
   });
 
@@ -54,12 +54,12 @@ describe('validator upgrade helpers', () => {
       createdAt: '',
       updatedAt: '',
       clients: {
-        el: { id: 'reth', image: 'ghcr.io/paradigmxyz/reth', tag: 'v1.4.8' },
+        el: { id: 'reth', image: 'ghcr.io/paradigmxyz/reth', tag: 'v2.12.1' },
       },
       ports: {},
     } as ValidatorInstanceDto;
-    const offer = detectUpgradeForInstance(spec, { reth: 'v1.5.1' });
-    expect(offer?.nextTag).toBe('v1.5.1');
+    const offer = detectUpgradeForInstance(spec, { reth: 'v2.13.0' });
+    expect(offer?.nextTag).toBe('v2.13.0');
     expect(offer?.breaking).toBe(false);
   });
 

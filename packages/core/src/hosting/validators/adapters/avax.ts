@@ -11,6 +11,26 @@ import { readRpcJson } from '../rpc-json.js';
 
 /** C-Chain JSON — `--state-sync-enabled` is not an avalanchego CLI flag. */
 export function avaxCChainConfig(stateSync: boolean): string {
+  if (!stateSync) {
+    return `${JSON.stringify(
+      {
+        'state-sync-enabled': false,
+        'allow-unfinalized-queries': true,
+        'eth-apis': [
+          'eth',
+          'eth-filter',
+          'net',
+          'web3',
+          'internal-eth',
+          'internal-blockchain',
+          'internal-transaction',
+          'debug-tracer',
+        ],
+      },
+      null,
+      2,
+    )}\n`;
+  }
   return `${JSON.stringify({ 'state-sync-enabled': stateSync }, null, 2)}\n`;
 }
 
@@ -22,7 +42,7 @@ export function ensureAvaxChainConfig(dataPath: string, stateSync = true): void 
 
 export function buildAvaxComposeYaml(spec: ValidatorInstanceDto): string {
   const node = spec.clients.node ?? v1ValidatorClients('avax')[0];
-  const img = `${node?.image ?? 'avaplatform/avalanchego'}:${node?.tag ?? 'v1.14.1'}`;
+  const img = `${node?.image ?? 'avaplatform/avalanchego'}:${node?.tag ?? 'v1.15.3'}`;
   const rpc = spec.ports.rpc ?? 9650;
   const p2p = spec.ports.p2p ?? 9651;
   const netId = spec.network === 'mainnet' ? 'mainnet' : 'fuji';
@@ -36,6 +56,7 @@ services:
       - --network-id=${netId}
       - --http-host=0.0.0.0
       - --http-port=9650
+      - --http-allowed-hosts=*
       - --staking-port=9651
       - --public-ip-resolution-service=ifconfigMe
       - --db-dir=/data

@@ -17,7 +17,7 @@ import { getValidatorInstance, instanceDir, upsertValidatorInstance } from './st
 import { probeDockerCompose } from './compose-runner.js';
 import { runOpts, type OpsLogFn } from '../ops-log.js';
 
-export const MITHRIL_CLIENT_IMAGE = 'ghcr.io/input-output-hk/mithril-client:2537.1';
+export const MITHRIL_CLIENT_IMAGE = 'ghcr.io/input-output-hk/mithril-client:2624.0-c1c8be9';
 
 export const MITHRIL_NETWORKS: Record<
   string,

@@ -22,19 +22,19 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
     ],
     profiles: ['minimal', 'pruned', 'validator-ready', 'rpc'],
     clients: [
-      { id: 'reth', role: 'el', image: 'ghcr.io/paradigmxyz/reth', tag: 'v1.4.8', v1: true },
-      { id: 'geth', role: 'el', image: 'ethereum/client-go', tag: 'v1.15.11', v1: true },
-      { id: 'nethermind', role: 'el', image: 'nethermind/nethermind', tag: '1.31.11', v1: true },
-      { id: 'lighthouse', role: 'cl', image: 'sigp/lighthouse', tag: 'v8.2.2', v1: true },
+      { id: 'reth', role: 'el', image: 'ghcr.io/paradigmxyz/reth', tag: 'v2.12.1', v1: true },
+      { id: 'geth', role: 'el', image: 'ethereum/client-go', tag: 'v1.17.11', v1: true },
+      { id: 'nethermind', role: 'el', image: 'nethermind/nethermind', tag: '2.3.0', v1: true },
+      { id: 'lighthouse', role: 'cl', image: 'sigp/lighthouse', tag: 'v8.3.3', v1: true },
       {
         id: 'prysm',
         role: 'cl',
-        image: 'gcr.io/prysmaticlabs/prysm/beacon-chain',
-        tag: 'v6.0.4',
+        image: 'gcr.io/offchainlabs/prysm/beacon-chain',
+        tag: 'v7.4.0',
         v1: true,
       },
-      { id: 'teku', role: 'cl', image: 'consensys/teku', tag: '25.4.1', v1: true },
-      { id: 'nimbus', role: 'cl', image: 'statusim/nimbus-eth2', tag: 'multiarch-v25.4.1', v1: true },
+      { id: 'teku', role: 'cl', image: 'consensys/teku', tag: '26.11.1', v1: true },
+      { id: 'nimbus', role: 'cl', image: 'statusim/nimbus-eth2', tag: 'multiarch-v26.11.2', v1: true },
     ],
     minFreeBytes: {
       hoodi: {
@@ -71,7 +71,7 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
         id: 'avalanchego',
         role: 'node',
         image: 'avaplatform/avalanchego',
-        tag: 'v1.14.1',
+        tag: 'v1.15.3',
         v1: true,
       },
     ],
@@ -104,7 +104,7 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
         id: 'neard',
         role: 'node',
         image: 'nearprotocol/nearcore',
-        tag: '2.5.0',
+        tag: '2.15.0',
         v1: true,
       },
     ],
@@ -138,7 +138,14 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
         id: 'cardano-node',
         role: 'node',
         image: 'ghcr.io/intersectmbo/cardano-node',
-        tag: '11.0.1',
+        tag: '11.1.3',
+        v1: true,
+      },
+      {
+        id: 'ogmios',
+        role: 'sidecar',
+        image: 'cardanosolutions/ogmios',
+        tag: 'v7.0.0',
         v1: true,
       },
     ],
@@ -168,16 +175,18 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
     title: 'Bitcoin',
     v1: true,
     networks: [
-      { id: 'testnet', kind: 'testnet', recommended: true, v1: true },
+      { id: 'testnet4', kind: 'testnet', recommended: true, v1: true },
+      { id: 'testnet', kind: 'testnet', v1: true },
       { id: 'mainnet', kind: 'mainnet', v1: true },
     ],
     profiles: ['minimal', 'pruned', 'validator-ready', 'rpc'],
     clients: [
-      { id: 'bitcoind', role: 'node', image: 'lncm/bitcoind', tag: 'v28.0', v1: true },
+      { id: 'bitcoind', role: 'node', image: 'bitcoin/bitcoin', tag: '31.3', v1: true },
     ],
     minFreeBytes: {
-      testnet: { minimal: 10 * GiB, pruned: 15 * GiB, 'validator-ready': 20 * GiB, rpc: 10 * GiB },
-      mainnet: { minimal: 20 * GiB, pruned: 30 * GiB, 'validator-ready': 40 * GiB, rpc: 20 * GiB },
+      testnet4: { minimal: 10 * GiB, pruned: 15 * GiB, 'validator-ready': 20 * GiB, rpc: 60 * GiB },
+      testnet: { minimal: 10 * GiB, pruned: 15 * GiB, 'validator-ready': 20 * GiB, rpc: 80 * GiB },
+      mainnet: { minimal: 20 * GiB, pruned: 30 * GiB, 'validator-ready': 40 * GiB, rpc: 850 * GiB },
     },
   },
   {
@@ -190,11 +199,11 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
     ],
     profiles: ['minimal', 'pruned', 'validator-ready', 'rpc'],
     clients: [
-      { id: 'gaiad', role: 'node', image: 'ghcr.io/cosmos/gaia', tag: 'v28.0.0-rc0', v1: true },
+      { id: 'gaiad', role: 'node', image: 'ghcr.io/cosmos/gaia', tag: 'v29.2.1', v1: true },
     ],
     minFreeBytes: {
-      testnet: { minimal: 20 * GiB, pruned: 30 * GiB, 'validator-ready': 40 * GiB, rpc: 20 * GiB },
-      mainnet: { minimal: 200 * GiB, pruned: 300 * GiB, 'validator-ready': 400 * GiB, rpc: 200 * GiB },
+      testnet: { minimal: 20 * GiB, pruned: 30 * GiB, 'validator-ready': 40 * GiB, rpc: 60 * GiB },
+      mainnet: { minimal: 200 * GiB, pruned: 300 * GiB, 'validator-ready': 400 * GiB, rpc: 600 * GiB },
     },
   },
   {
@@ -207,11 +216,11 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
     ],
     profiles: ['minimal', 'pruned', 'validator-ready', 'rpc'],
     clients: [
-      { id: 'sui-node', role: 'node', image: 'mysten/sui-node', tag: 'testnet-v1.78.0', v1: true },
+      { id: 'sui-node', role: 'node', image: 'mysten/sui-node', tag: 'testnet-v1.85.2', v1: true },
     ],
     minFreeBytes: {
-      testnet: { minimal: 40 * GiB, pruned: 60 * GiB, 'validator-ready': 80 * GiB, rpc: 40 * GiB },
-      mainnet: { minimal: 400 * GiB, pruned: 500 * GiB, 'validator-ready': 700 * GiB, rpc: 400 * GiB },
+      testnet: { minimal: 40 * GiB, pruned: 60 * GiB, 'validator-ready': 80 * GiB, rpc: 120 * GiB },
+      mainnet: { minimal: 400 * GiB, pruned: 500 * GiB, 'validator-ready': 700 * GiB, rpc: 1200 * GiB },
     },
   },
   {
@@ -224,11 +233,11 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
     ],
     profiles: ['minimal', 'pruned', 'validator-ready', 'rpc'],
     clients: [
-      { id: 'aptos-node', role: 'node', image: 'aptoslabs/validator', tag: 'aptos-node-v1.27.2', v1: true },
+      { id: 'aptos-node', role: 'node', image: 'aptoslabs/validator', tag: 'aptos-node-v1.50.1', v1: true },
     ],
     minFreeBytes: {
-      testnet: { minimal: 40 * GiB, pruned: 60 * GiB, 'validator-ready': 80 * GiB, rpc: 40 * GiB },
-      mainnet: { minimal: 400 * GiB, pruned: 500 * GiB, 'validator-ready': 700 * GiB, rpc: 400 * GiB },
+      testnet: { minimal: 40 * GiB, pruned: 60 * GiB, 'validator-ready': 80 * GiB, rpc: 100 * GiB },
+      mainnet: { minimal: 400 * GiB, pruned: 500 * GiB, 'validator-ready': 700 * GiB, rpc: 900 * GiB },
     },
   },
   {
@@ -241,11 +250,11 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
     ],
     profiles: ['minimal', 'pruned', 'validator-ready', 'rpc'],
     clients: [
-      { id: 'polkadot', role: 'node', image: 'parity/polkadot', tag: 'v1.16.1', v1: true },
+      { id: 'polkadot', role: 'node', image: 'parity/polkadot', tag: 'stable2611', v1: true },
     ],
     minFreeBytes: {
-      westend: { minimal: 30 * GiB, pruned: 40 * GiB, 'validator-ready': 50 * GiB, rpc: 30 * GiB },
-      mainnet: { minimal: 200 * GiB, pruned: 300 * GiB, 'validator-ready': 400 * GiB, rpc: 200 * GiB },
+      westend: { minimal: 30 * GiB, pruned: 40 * GiB, 'validator-ready': 50 * GiB, rpc: 120 * GiB },
+      mainnet: { minimal: 200 * GiB, pruned: 300 * GiB, 'validator-ready': 400 * GiB, rpc: 1200 * GiB },
     },
   },
   {
@@ -259,7 +268,7 @@ export const VALIDATOR_CHAIN_CATALOG: readonly ValidatorChainSpec[] = [
     ],
     profiles: ['minimal', 'pruned', 'validator-ready', 'rpc'],
     clients: [
-      { id: 'agave', role: 'node', image: 'anzaxyz/agave', tag: 'v2.1.11', v1: true },
+      { id: 'agave', role: 'node', image: 'anzaxyz/agave', tag: 'v3.1.14', v1: true },
     ],
     minFreeBytes: {
       testnet: { minimal: 200 * GiB, pruned: 300 * GiB, 'validator-ready': 400 * GiB, rpc: 200 * GiB },
@@ -326,10 +335,12 @@ export function findValidatorClient(clientId: string): {
 }
 
 export const SUI_NODE_IMAGE = 'mysten/sui-node';
+export const ADA_OGMIOS_IMAGE = 'cardanosolutions/ogmios';
+export const ADA_OGMIOS_TAG = 'v7.0.0';
 
-/** Docker Hub tags that exist (2026-08). Testnet must not pull a mainnet pin. */
+/** Docker Hub tags that exist (2026-12 verified). Testnet must not pull a mainnet pin. */
 export function suiNodeTag(network: string): string {
-  return network === 'mainnet' ? 'mainnet-v1.77.2' : 'testnet-v1.78.0';
+  return network === 'mainnet' ? 'mainnet-v1.85.3' : 'testnet-v1.85.2';
 }
 
 export function suiNodeImagePins(): string[] {
@@ -351,7 +362,9 @@ export function resolveValidatorClients(
     if (cl) out.cl = { id: cl.id, image: cl.image, tag: cl.tag };
     return out;
   }
-  const node = all.find((c) => !want?.node || c.id === want.node) ?? all[0];
+  const nodes = all.filter((c) => c.role === 'node');
+  const pool = nodes.length ? nodes : all;
+  const node = pool.find((c) => !want?.node || c.id === want.node) ?? pool[0];
   if (node) out[node.role] = { id: node.id, image: node.image, tag: node.tag };
   return out;
 }
