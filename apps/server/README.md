@@ -30,6 +30,22 @@ Free, open, **single-host**. Install on your VPS or bare metal. The same core dr
 
 Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 
+## What's new in 1.3.0
+
+### New features
+- **Release snapshots, 1-click rollback & PHP-FPM socket fast-path** — Node build pipelines deploy into `<homeDir>/releases/<timestamp>` with atomic live-switching and instant rollback; PHP projects auto-detect host PHP-FPM Unix sockets (`fastcgi_pass unix:...`).
+- **Proactive encrypted alerting, Compose editor & full CLI parity** — Telegram/Slack/Discord/HMAC Webhook alerting (`yskenc:v1:` encrypted secrets), managed Docker Compose stack editor & CLI (`docker compose up|down|logs`), live `journalctl -f` / `tail -F` SSE streaming, and `StoreSession` live CLI ↔ daemon auto-reload across 59 handlers (`0` parity gaps).
+
+### Improvements
+- Full Mobile (`390px`), Tablet (`768px` / `1024px`), and Desktop (`1440px+`) responsive UI (`1024px` slide-over drawer, single-row `WorkspaceSwitcher` across 19 pages, `16px` mobile inputs, `0px` horizontal overflow across 240 renders), zero-CSP `/theme-init.js`, and 5-layer `OpsResult.notes` / `PageStatusBar` / Toast / banner deduplication.
+
+### Fixes & Security
+- Ubuntu 24.04 PowerDNS port-53 auto-fix, Postgres `runuser -u postgres` execution, isolated tenant Node/Python installs, zero-residue `uninstall.sh --purge-data`, and 21 defense-in-depth security fixes (`<dataDir>/workspace` AI tool sandbox, parameter-bound approval tokens, SFTP `root` blocks, strict WebAuthn Origin, RFC 6143 `viewOnly` VNC filter, full `GET` RBAC, `0600` `ysk.json`, and Node SHA-256 verification).
+
+### Internal & CI
+- This page keeps the latest three versions.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.3.0**.
+
 ## What's new in 1.2.0
 
 ### New features
@@ -56,18 +72,6 @@ Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 ### Internal & CI
 - This page keeps the latest three versions.
 - `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.39**.
-
-## What's new in 1.1.38
-
-### Security
-- Weekly supply-chain pass. New Roundcube installs default to **1.7.7**. SnappyMail stays **3.1.4**. Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged. Report: [2026-11-29 supply chain](https://github.com/yanshekki/ysk-server/blob/main/docs/security/2026-11-29-supply-chain.md).
-
-### Dependency upgrades
-- `@testing-library/jest-dom` **8.0.0** (#31). i18next **27.2.10** and react-i18next **18.0.3** (#34). Vitest **5.1.2**, Vite **8.4.0**, `react-router-dom` **7.18.7**, `ws` **8.23.1**. pnpm stays **9.15.9**.
-
-### Internal & CI
-- This page keeps the latest three versions.
-- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.38**.
 
 [Full changelog](https://github.com/yanshekki/ysk-server/blob/main/CHANGELOG.md)
 

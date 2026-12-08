@@ -18,7 +18,7 @@
 | `--execute`／`--apply` | 嘗試真實主機變更 |
 | `--help`／`--version` | 說明／版本（`--help` 不會執行該命令） |
 
-未加 `--execute` 時，主機變更類命令維持 **dry-run**。真實套用仍需 `YSK_EXECUTE=1`（常需 root）。
+未加 `--execute` 時，主機變更類命令維持 **dry-run**（只輸出計劃）。真實套用必須同時具備 `YSK_EXECUTE=1` 與 `--execute`（或 `--apply`），未啟用執行權限時會回傳結束碼 `3`。透過 CLI 寫入控制平面狀態庫的變更會由執行中的 `ysk-server serve` 自動偵測並即時重新載入（`StoreSession` 檔案時間戳同步），因此 CLI 新增的帳號、專案或設定無須重啟 `ysk-server.service` 即可立即生效。
 
 空白或非法的 Nginx `server_name` 屬驗證失敗（結束碼 2／`ok: false`），不會默默寫入 `localhost`。
 

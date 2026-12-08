@@ -4,6 +4,31 @@
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
 
+## 1.3.0 — 2026-12-08
+
+### 新功能
+- **Node 建置管線、版本快照與一鍵原子回滾** — 專案部署支援於獨立 `<homeDir>/releases/<timestamp>` 目錄執行建置流程（`GET /api/v1/projects/:id/releases`）、原子切換線上版本，並支援一鍵回滾至歷史版本（`POST /api/v1/projects/:id/rollback`）及自動 HTTP 健康檢查。
+- **Nginx → PHP-FPM Unix Socket 高速直連** — PHP 專案自動偵測主機已安裝的 PHP-FPM Socket（如 Ubuntu 24.04 之 `/run/php/php8.3-fpm.sock`），直接生成高吞吐 `fastcgi_pass unix:...` 設定，免除埠號衝突。
+- **加密主動告警中心** — 主機指標閾值與健康告警支援推送至 **Telegram**、**Slack**、**Discord** 及 **HMAC-SHA256 Webhook**（`/api/v1/metrics/alerts/channels`、`/test`、`/history`），所有通道密鑰均以 `yskenc:v1:` AES-256-GCM 靜態加密儲存。
+- **面板內建 Docker Compose 堆疊編排與即時 SSE 日誌串流** — `/docker` 與 `ysk-server docker compose up|down|logs` 支援直接編寫及部署受管 Compose YAML 與 `.env`（內建禁特權容器與敏感路徑掛載防護）；日誌中心新增真實增量 `journalctl -f`／`tail -F` SSE 即時串流（`GET /api/v1/logs/stream`），帳號安全頁新增 WebAuthn Passkey 裝置管理列表。
+- **CLI 全功能對齊與 CLI ↔ Daemon 即時同步** — `StoreSession` 確定性識別碼配 `reloadIfStale` 讓 CLI 變更無須重啟 `ysk-server.service` 即可於背景服務即時生效，並補齊 30+ 項子指令（涵蓋 `users`、`packages`、`rbac`、`projects` 全 9 種執行環境與 `--env`／`--quota`、`nginx`、`ssl`、`db --engine postgres` 匯出匯入與臨時用戶、`email`、`dns`、`defense`、`docker`、`network ifaces`、`backup run` 及 `logs vacuum`）。
+
+### 改進
+- **手機、平板與電腦三端響應式全面升級** — 將 `AppShell` 側滑導航抽屜斷點提升至 `1024px`（支援切換路由自動收合、`Escape` 關閉、背景捲動鎖定、`100dvh` 與 iOS 安全邊距），將 `WorkspaceSwitcher` 與分頁列升級為單行觸控橫向滑動列，強制行動端輸入框 `16px` 字級防止 iOS Safari 自動放大，補齊手機全屏對話框／抽屜及主機瀏覽器虛擬鍵盤（`⌨`）與觸控滾輪支援，並通過 240 頁次四視窗（`390×844`、`768×1024`、`1024×768`、`1440×900`）`0px` 橫向溢出自動化驗證。
+- **全站五層重複訊息與狀態去重** — 於 `translateNotes()` 統一接入 `dedupeOpsNotes()`、自動剔除 `PageStatusBar` 重複狀態標籤、於 `toast-store.ts` 原地合併相同活躍 Toast、在 `<SoftwareInstallBanner>` 下方自動隱藏重複未安裝卡片，並清理儀表板、SSL、Nginx、VPN、登入頁、SSH 與 `OpsStreamDock` 的重複橫幅。
+- **深淺雙主題零破版校準與跨頁工作區切換列** — 徹底清除 26 個 CSS 樣式表的深色模式白底殘留，外置 `/theme-init.js` 達成零 CSP 內聯腳本報錯，並於 19 個核心頁面引入 `WorkspaceSwitcher` 串聯執行環境、資料庫／服務設定／叢集、安全防護、指標／日誌及系統／更新工作區。
+
+### 修正
+- **Ubuntu 24.04 全棧安裝與主機相容性修復** — `install.sh` 自動停用 `DNSStubListener` 並補齊 `/etc/hosts` 解決 PowerDNS 53 埠衝突、區分 Ubuntu（`ppa:ondrej/php`）與 Debian（`packages.sury.org`）PHP 套件源、PostgreSQL 開庫與 `pg_dump` 改以 `runuser -u postgres` 執行、租戶 Node／Python 安裝不再覆寫全域 `/usr/local/bin`、移除 `vsftpd` 已棄用的 `tcp_wrappers=YES`，並修正 `uninstall.sh --purge-data` 卸載順序以確保零檔案殘留。
+- **CLI 安全閘門與參數解析修復** — 修正子指令前的全域 `--data-dir` 解析、攔截 `ask`／`serve --help` 副作用、嚴格執行 `YSK_EXECUTE=1` + `--execute`（未啟用時回傳 `exit 3`），並修正 root 下預設資料目錄為 `/var/lib/ysk-server`。
+
+### 安全
+- **21 項縱深防禦資安加固** — 將 AI `ToolExecutor` 嚴格限制於 `<dataDir>/workspace` 沙箱（越界回傳 `403 YSK_SANDBOX_VIOLATION`）、將審批權杖綁定工具參數並防重放、禁止 SFTP 金鑰寫入 `root` 與系統帳號（`422`）、強化租戶 PM2／Cron／Tar／Chown 符號連結隔離、消除 `bash -c` 雙引號 `JSON.stringify` 展開風險、嚴格比對 WebAuthn Origin、依 RFC 6143 過濾 VNC `viewOnly` 輸入、補齊 `GET` 路由 RBAC 權限守衛、清理 PTY／PM2 `process.env` 敏感環境變數、強制 `ysk.json` 與安裝日誌 `0600` 權限並遮罩 `--admin-password`，以及加入官方 Node Tarball SHA-256 校驗。
+
+### 內部／CI
+- 更新 `scripts/cli-panel-parity.mjs --strict`（59 個處理器零未封口缺口）、刷新 `install/checksums.sha256`，並同步更新中英文架構、功能、前端 UI 與 CLI 手冊。
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.3.0**。
+
 ## 1.2.0 — 2026-12-06
 
 ### 新功能

@@ -18,7 +18,7 @@
 | `--execute` / `--apply` | Attempt real host mutation |
 | `--help` / `--version` | Help / version (`--help` never runs the command) |
 
-Without `--execute`, host-mutating commands stay **dry-run** (plan only). Still need `YSK_EXECUTE=1` (and often root) for real apply.
+Without `--execute`, host-mutating commands stay **dry-run** (plan only). Real apply requires both `YSK_EXECUTE=1` and `--execute` (or `--apply`), returning exit code `3` when host execution is disabled. Control-plane store mutations made via CLI are detected automatically by a running `ysk-server serve` daemon (`StoreSession` mtime reload), so users, projects, or configs created via CLI take effect immediately without restarting `ysk-server.service`.
 
 Empty or invalid Nginx `server_name` is validation (exit 2 / `ok: false`), not a silent `localhost` write.
 

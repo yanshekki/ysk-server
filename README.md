@@ -39,6 +39,26 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 |:----------------|:------------------|:-------------|:-----------------|
 | One Linux host you operate — VPS or bare metal | Panel, CLI, and API share one model | Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success | Sites, mail, databases, DNS/SSL, defense, Docker |
 
+## What's new in 1.3.0
+
+### New features
+- **Release snapshots, 1-click rollback & PHP-FPM socket fast-path** — Node build pipelines deploy into `<homeDir>/releases/<timestamp>` with atomic live-switching and instant rollback (`/api/v1/projects/:id/releases|rollback`); PHP projects auto-detect host PHP-FPM Unix sockets (`fastcgi_pass unix:...`).
+- **Proactive encrypted alerting, Compose stack editor & live SSE logs** — push alerts to Telegram, Slack, Discord, and HMAC Webhooks (`yskenc:v1:` encrypted secrets), edit/deploy Docker Compose YAML stacks in `/docker` and CLI, stream live `journalctl -f` / `tail -F` SSE logs, and sync CLI ↔ running daemon instantaneously via `StoreSession` auto-reload across 59 CLI handlers.
+
+### Improvements
+- **Mobile, tablet & desktop responsive UI + message deduplication** — `1024px` slide-over drawer, single-row touch-scrollable `WorkspaceSwitcher` across 19 pages, `16px` mobile inputs (no iOS zoom), Host Browser soft-keyboard (`⌨`), `0px` horizontal overflow across 240 multi-viewport renders, zero-CSP external `/theme-init.js`, and 5-layer `OpsResult.notes` / `PageStatusBar` / Toast / banner deduplication.
+
+### Fixes
+- **Ubuntu 24.04 stack & CLI reliability** — `install.sh` auto-resolves `systemd-resolved` port 53 conflicts for PowerDNS, splits Ubuntu/Debian PHP repos, runs Postgres ops via `runuser -u postgres`, isolates tenant Node/Python from `/usr/local/bin`, ensures zero-residue `uninstall.sh --purge-data`, and hardens CLI `--data-dir`, `--help`, and `YSK_EXECUTE=1` (`exit 3`) gates.
+
+### Security
+- **21-point defense-in-depth hardening** — `<dataDir>/workspace` sandbox for AI `ToolExecutor`, parameter-bound non-replayable approval tokens, SFTP `root`/system account blocks, symlink-safe tenant PM2/Cron/Tar/Chown isolation, strict WebAuthn Origin checks, RFC 6143 `viewOnly` VNC filtering, full `GET` RBAC coverage, `0600` `ysk.json` & masked install logs, and Node tarball SHA-256 verification.
+
+### Internal & CI
+- Sealed CLI parity (`cli-panel-parity.mjs --strict`, `0` open gaps), refreshed `install/checksums.sha256`, and updated bilingual docs.
+- This page keeps the latest three versions.
+- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.3.0** together.
+
 ## What's new in 1.2.0
 
 ### New features
@@ -71,20 +91,6 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 - `actions/setup-node` SHA-pinned at **v7.2.0**. checkout stays **v7.0.1**, `pnpm/action-setup` stays **v6.1.1**.
 - This page keeps the latest three versions.
 - **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.39** together.
-
-## What's new in 1.1.38
-
-### Security
-- Weekly supply-chain pass. New Roundcube installs default to **1.7.7** (upstream 1.7 security release, 2026-11-23). SnappyMail stays **3.1.4**. Residual `ip@2.0.1` via `bittorrent-tracker` is unchanged (no upstream patch). Report: [docs/security/2026-11-29-supply-chain.md](docs/security/2026-11-29-supply-chain.md).
-
-### Dependency upgrades
-- `@testing-library/jest-dom` **8.0.0** (Dependabot #31; only break is dropping Vitest &lt;5). i18next **27.2.10** and react-i18next **18.0.3** together (#34 landed 27.2.2 / 18.0.3; Dependabot #28/#29/#32/#33 closed as superseded).
-- Vitest **5.1.2**, Vite **8.4.0**, `react-router-dom` **7.18.7**, `ws` **8.23.1**, `@types/node` **26.6.11**, `@types/react` **19.3.3**, `bencode` **4.0.1**. `ip-address` override **10.7.7**. Release npm CLI stays **11.21.3**. pnpm stays **9.15.9**.
-
-### Internal & CI
-- GitHub Actions SHA pins unchanged (checkout **v7.0.1**, setup-node **v7.1.0**, `pnpm/action-setup` **v6.1.1**).
-- This page keeps the latest three versions.
-- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.1.38** together.
 
 [Full changelog](./CHANGELOG.md)
 

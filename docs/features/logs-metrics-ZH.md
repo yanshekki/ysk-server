@@ -22,8 +22,9 @@
 
 | 面板操作 | CLI | 風險 | 備註 |
 |----------|-----|------|------|
-| 日誌來源／查詢／journal | `ysk-server logs sources\|query\|journal\|overview` | read | |
+| 日誌來源／查詢／journal | `ysk-server logs sources\|query\|journal\|overview\|vacuum` | read／write-host | 經 `GET /api/v1/logs/stream` 提供真實增量 `journalctl -f`／`tail -F` SSE 即時串流；`vacuum` 需 execute |
 | 主機指標／總覽 | `ysk-server host metrics\|overview` | read | 附每 30 秒採樣的環形時序歷史（`GET /api/v1/metrics/history`，最多 120 筆） |
+| 加密主動告警通道 | `/api/v1/metrics/alerts/channels` · `/test` · `/history` | write-panel | 支援 Telegram、Slack、Discord 與 HMAC-SHA256 Webhook，密鑰以 `yskenc:v1:` AES-256-GCM 加密儲存 |
 
 ## CLI 速查
 
@@ -38,7 +39,7 @@ ysk-server host metrics --json
 - 唯讀探測；不靜默宣稱「故障已修復」。  
 - 查詢結果為 0 行會明寫，不會看起來像尚未查詢。  
 - 即時進程表會去掉採樣自己的 `ps` 列（不是 100% CPU）。  
-- 閾值告警只在頁內顯示。沒有 Slack、webhook 或電郵渠道。  
+- 外部主動告警會推送至已設定的 Telegram、Slack、Discord 或 HMAC Webhook 通道並內建冷卻去重；所有通道密鑰於 `ysk.json` 內均以 `yskenc:v1:` 靜態加密。  
 
 ## 僅面板 ⚠️
 

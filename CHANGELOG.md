@@ -4,6 +4,31 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
+## 1.3.0 — 2026-12-08
+
+### New features
+- **Node build pipeline, release snapshots & 1-click atomic rollback** — deployments now run configurable build steps inside isolated `<homeDir>/releases/<timestamp>` directories (`GET /api/v1/projects/:id/releases`), atomically flip the live release, and support instant rollback (`POST /api/v1/projects/:id/rollback`) with post-switch HTTP health verification.
+- **Nginx → PHP-FPM Unix socket fast-path** — PHP projects automatically detect the host's installed PHP-FPM socket (such as `/run/php/php8.3-fpm.sock` on Ubuntu 24.04) and generate high-throughput `fastcgi_pass unix:...` Nginx configs without port collisions.
+- **Proactive encrypted alerting center** — threshold and host health alerts now deliver to **Telegram**, **Slack**, **Discord**, and **HMAC-SHA256 Webhooks** (`/api/v1/metrics/alerts/channels`, `/test`, `/history`) with channel secrets encrypted at rest via `yskenc:v1:` AES-256-GCM.
+- **Managed Docker Compose stack editor & live SSE log tailing** — create, edit, deploy, stop, and inspect Compose YAML + `.env` stacks directly in `/docker` and via `ysk-server docker compose up|down|logs` (with strict privilege and host-mount guardrails), alongside real incremental `journalctl -f` / `tail -F` SSE streaming (`GET /api/v1/logs/stream`) and WebAuthn Passkey device management in `/security`.
+- **Full CLI parity & live CLI ↔ Daemon auto-sync** — `StoreSession` deterministic IDs and `reloadIfStale` let `ysk-server` CLI mutations take effect immediately in the running daemon without restarting `ysk-server.service`, alongside 30+ new subcommands across `users`, `packages`, `rbac`, `projects` (all 9 runtimes, `--env`, `--quota`), `nginx`, `ssl`, `db --engine postgres` (`dump`/`import`/`temp-users`/`remote-hosts`), `email`, `dns`, `defense`, `docker`, `network ifaces`, `backup run`, and `logs vacuum`.
+
+### Improvements
+- **Mobile, tablet & desktop responsive UI overhaul** — upgraded the `AppShell` slide-over drawer breakpoint to `1024px` (with route auto-close, `Escape`, scroll lock, `100dvh`, and iOS safe-area insets), converted `WorkspaceSwitcher` and tab bars into single-row touch-scrollable strips, enforced `16px` mobile form controls to prevent iOS Safari auto-zoom, added full-screen mobile modals/drawers and soft-keyboard (`⌨`) + touch-scroll support in Host Browser, and verified `0px` horizontal overflow across 240 multi-viewport page loads (`390×844`, `768×1024`, `1024×768`, `1440×900`).
+- **5-layer duplicate message & status deduplication** — added `dedupeOpsNotes()` to `translateNotes()`, eliminated redundant `PageStatusBar` pills/chips, merged identical active toasts in-place (`toast-store.ts`), hid redundant `<SoftwareVersionBar>` cards beneath `<SoftwareInstallBanner>`, and removed duplicate Dashboard, SSL, Nginx, VPN, Login, SSH, and `OpsStreamDock` banners.
+- **100% Dark/Light mode surface calibration & Workspace Switchers** — eliminated hardcoded light backgrounds across 26 CSS stylesheets, externalized `/theme-init.js` (`0` CSP violations), and added cross-page `WorkspaceSwitcher` navigation across 19 related workspaces (9 runtimes, SQL engines/service/cluster, defense, observability, and system/updates).
+
+### Fixes
+- **Ubuntu 24.04 production stack & installer reliability** — `install.sh` automatically resolves `systemd-resolved` port 53 conflicts (`DNSStubListener=no`) and `/etc/hosts` entries for PowerDNS, splits PHP repository setup between Ubuntu (`ppa:ondrej/php`) and Debian (`packages.sury.org`), runs PostgreSQL provisioning and `pg_dump` via `runuser -u postgres`, isolates tenant Node/Python installs from `/usr/local/bin`, removes deprecated `tcp_wrappers=YES` from `vsftpd`, and fixes `uninstall.sh --purge-data` teardown ordering so zero binary or `/var/lib/ysk-server` residue remains.
+- **CLI safety & ergonomics** — fixed global `--data-dir` option parsing before subcommands, blocked `--help` side effects on `ask` and `serve`, enforced `YSK_EXECUTE=1` + `--execute` (`exit 3` when disabled), and defaulted root store discovery to `/var/lib/ysk-server`.
+
+### Security
+- **21-point defense-in-depth hardening** — sandboxed AI `ToolExecutor` strictly inside `<dataDir>/workspace` (`403 YSK_SANDBOX_VIOLATION`), bound approval tokens to tool parameters with replay protection, blocked `root`/system accounts in SFTP key management (`422`), isolated tenant PM2/Cron/Tar/Chown execution against symlink traversal, eliminated double-quoted `bash -c` `JSON.stringify` expansion risks, enforced strict WebAuthn Origin verification and RFC 6143 `viewOnly` VNC input filtering, sealed missing `GET` RBAC capability rules, scrubbed control-plane secrets from PTY/PM2 `process.env`, enforced `0600` on `ysk.json` and masked `--admin-password` in `0600` installer logs, and verified official Node tarball SHA-256 checksums.
+
+### Internal & CI
+- Updated `scripts/cli-panel-parity.mjs --strict` (`0` open gaps across 59 handlers), refreshed `install/checksums.sha256`, and updated bilingual architecture, feature, UI, and CLI handbooks.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.3.0**.
+
 ## 1.2.0 — 2026-12-06
 
 ### New features

@@ -2,7 +2,7 @@
 
 > 語言：中文（香港書面語）| [English](./parity.md)
 
-**狀態：有閘（未封）。** 生產側欄域均有頂層 CLI。閘：`node scripts/cli-panel-parity.mjs --strict`。刻意僅面板：終端 PTY、VNC 畫布、Host Browse、檔案預覽、公開分享落地頁、Support。檔案撞名與更新中心：CLI `--if-exists`／`updates hub`。
+**狀態：已封口並入閘（59 個處理器零未封口缺口）。** 生產側欄域均有頂層 CLI，且 CLI 寫入變更經 `StoreSession` 自動重新載入機制與背景服務即時同步。閘：`node scripts/cli-panel-parity.mjs --strict`。刻意僅面板：終端 PTY、VNC 畫布、Host Browse、檔案預覽、公開分享落地頁、Support。檔案撞名與更新中心：CLI `--if-exists`／`updates hub`。
 
 **硬規則：** 面板每一項生產能力都必須有 CLI 入口（或明確標為 ⚠️ 僅面板 UX）。自動化優先 `--json`。
 

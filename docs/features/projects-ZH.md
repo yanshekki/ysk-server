@@ -23,8 +23,10 @@
 | 面板操作 | CLI | 風險 | 備註 |
 |----------|-----|------|------|
 | 列表／查詢 | `ysk-server projects list\|get` | read | |
-| 建立 | `ysk-server projects create …` | write-panel | `--create-dns`／`--create-mail` 對齊面板勾選（只寫草稿） |
-| 部署／停止／健康 | `ysk-server projects deploy\|stop\|health` | write-host | deploy 需 execute |
+| 建立 | `ysk-server projects create …` | write-panel | 支援全 9 種執行環境（`node` `php` `python` `go` `rust` `java` `kotlin` `bun` `static`）；`--create-dns`／`--create-mail` 對齊面板勾選（只寫草稿） |
+| 部署／停止／健康 | `ysk-server projects deploy\|stop\|health` | write-host | 部署於獨立 `<homeDir>/releases/<ts>` 快照執行建置流程；PHP 自動偵測主機 PHP-FPM Unix Socket（`fastcgi_pass unix:...`） |
+| 版本快照與一鍵原子回滾 | `GET /api/v1/projects/:id/releases` · `POST .../rollback` | write-host | 原子回滾至保留的 `<homeDir>/releases/<ts>` 歷史版本並自動執行 HTTP 健康檢查 |
+| 環境變數與配額 | `ysk-server projects env\|quota --id UUID …` | write-panel／write-host | 加密 `.env` 變數管理與磁碟／資源配額設定 |
 | Git 部署 | `ysk-server projects git-deploy --id UUID [--git-url URL] [--branch|--ref B]` | write-host | 首次 clone 為淺層（depth 1）。建立只存 `--git-url`／`--branch`，不會即時 clone。 |
 | Git 控制 | `ysk-server projects git status\|log\|diff\|refs\|fetch\|checkout\|reset --id UUID` | read／write-host | status／log／diff／refs 唯讀。面板分支由 `git ls-remote` 下拉選擇。本機改動會阻止 pull，並可檢視 diff。git 帶 `safe.directory`，root 可讀專案用戶的家目錄。同步後用控制面還原 `.env`。 |
 | Git 認證 | `ysk-server projects git auth --id UUID --token T \| --deploy-key \| --pin-host` | write-panel | HTTPS token 加密存放。SSH deploy key + 釘選 known_hosts。無 OAuth。Token 不會寫入 remote URL。 |

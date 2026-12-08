@@ -46,13 +46,14 @@ ysk-server audit --limit 50 --json
 - 主機安裝路徑需 EXECUTE + root。  
 - 若帳戶有 `mustChangePassword`，登入後會出現改密表單（`POST /api/v1/auth/password`），改完才可進儀表板。弱的 bootstrap 密碼會被拒絕，除非 `YSK_ALLOW_INSECURE_DEFAULTS=1`。  
 - 本帳號未登記 2FA 時，儲存 2FA 政策不需 TOTP。  
+- 控制面狀態檔 `ysk.json` 於啟動與寫入時強制 `0600` 權限；CLI 寫入變更會經 `StoreSession` 自動重新載入機制與執行中的背景服務即時同步，無須重啟 `ysk-server.service`。  
 
 ## 僅面板 ⚠️
 
 | 介面 | 理由 |
 |------|------|
 | TOTP QR 註冊 UI | 互動；可用 CLI 確認（若已暴露） |
-| WebAuthn Passkey 無密碼登入與綁定 | 需瀏覽器 `navigator.credentials` 互動（`/login` 一鍵登入與 `/security` 管理，對應 `/api/v1/auth/webauthn/*`；須 HTTPS） |
+| WebAuthn Passkey 無密碼登入、綁定與裝置管理 | 需瀏覽器 `navigator.credentials` 互動（`/login` 一鍵登入與 `/security` Passkey 裝置管理表，對應 `/api/v1/auth/webauthn/*` 並嚴格驗證 Origin；須 HTTPS） |
 
 ## 相關
 

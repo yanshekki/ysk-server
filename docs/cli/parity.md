@@ -2,7 +2,7 @@
 
 > Language: English | [中文](./parity-ZH.md)
 
-**Status: gated (not sealed).** Top-level CLI exists for production sidebar domains. Gate: `node scripts/cli-panel-parity.mjs --strict`. Intentional panel-only: terminal PTY, VNC canvas, Host Browse, file preview, public share landing, Support. Files collisions and updates hub: CLI `--if-exists` / `updates hub`.
+**Status: sealed & gated (`0` open gaps across 59 handlers).** Top-level CLI exists for every production sidebar domain, and CLI mutations sync live with the running daemon via `StoreSession` auto-reload. Gate: `node scripts/cli-panel-parity.mjs --strict`. Intentional panel-only: terminal PTY, VNC canvas, Host Browse, file preview, public share landing, Support. Files collisions and updates hub: CLI `--if-exists` / `updates hub`.
 
 **Hard rule:** Every production panel capability must have a CLI entry (or an explicit, documented intentional gap). Prefer `--json` for automation.
 

@@ -22,8 +22,9 @@
 
 | Panel action | CLI | Risk | Notes |
 |--------------|-----|------|-------|
-| Log sources / query / journal | `ysk-server logs sources\|query\|journal\|overview` | read | |
+| Log sources / query / journal | `ysk-server logs sources\|query\|journal\|overview\|vacuum` | read / write-host | Live incremental `journalctl -f` / `tail -F` SSE stream via `GET /api/v1/logs/stream`; `vacuum` requires execute |
 | Host metrics / overview | `ysk-server host metrics\|overview` | read | Includes 30s ring-buffer telemetry history (`GET /api/v1/metrics/history`, up to 120 samples) |
+| Proactive alerting channels | `/api/v1/metrics/alerts/channels` · `/test` · `/history` | write-panel | Telegram, Slack, Discord, and HMAC-SHA256 Webhooks with `yskenc:v1:` AES-256-GCM encrypted secrets |
 
 ## CLI quick start
 
@@ -38,7 +39,7 @@ ysk-server host metrics --json
 - Read-only probes; no silent “we fixed the outage”.  
 - A query that returns 0 lines says so. It does not look like “not queried yet”.  
 - The live process table drops the sampling `ps` row (it is not 100% CPU).  
-- Threshold alerts are on-page only. There is no Slack, webhook, or mail channel.  
+- Proactive external alerts deliver to configured Telegram, Slack, Discord, or HMAC Webhook channels with cooldown deduplication; secrets stay `yskenc:v1:` encrypted in `ysk.json`.  
 
 ## Panel-only ⚠️
 

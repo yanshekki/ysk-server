@@ -46,13 +46,14 @@ ysk-server audit --limit 50 --json
 - Host install paths need EXECUTE + root.  
 - If `mustChangePassword` is set, login shows a change-password form (`POST /api/v1/auth/password`) before the dashboard. Weak bootstrap passwords are rejected unless `YSK_ALLOW_INSECURE_DEFAULTS=1`.  
 - Saving 2FA policy does not require a TOTP when this account has no 2FA enrolled.  
+- Control-plane state `ysk.json` enforces `0600` file permissions on load and write; CLI mutations sync live with the running daemon via `StoreSession` auto-reload without restarting `ysk-server.service`.  
 
 ## Panel-only ⚠️
 
 | Surface | Rationale |
 |---------|-----------|
 | TOTP QR enrollment UI | Interactive; confirm via CLI where exposed |
-| WebAuthn Passkey login & enrollment | Browser `navigator.credentials` ceremony (`/login` + `/security`, backed by `/api/v1/auth/webauthn/*`; requires HTTPS) |
+| WebAuthn Passkey login, enrollment & device management | Browser `navigator.credentials` ceremony (`/login` + `/security` Passkey table, backed by `/api/v1/auth/webauthn/*` with strict Origin verification; requires HTTPS) |
 
 ## Related
 
