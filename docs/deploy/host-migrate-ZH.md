@@ -67,7 +67,7 @@ ysk-server migrate status [--job id]
 | 1 | `bootstrapTargetMinimal` | 目標 `apt install rsync curl` |
 | 2 | `transferMigratePayload` | rsync `dataDir` + `/home/ysk-server-*` + optional `/etc/letsencrypt` |
 | 3 | `verifyRemoteYskJson` | 對帳 `ysk.json` sha256 |
-| 4 | `bootstrapTargetFull` | apt `softwareNeeded` + Node≥20 + `npm i -g ysk-server` + enable units |
+| 4 | `bootstrapTargetFull` | apt `softwareNeeded` + Node≥22（LTS 24.x）+ `npm i -g ysk-server` + enable units |
 
 一鍵：`transferThenBootstrap(...)`。
 

@@ -2,7 +2,7 @@
 
 > 語言：中文 | [English](./baseline.md)
 
-量度：2026-08-02，各包獨立 Vitest+v8（`COVERAGE_FLOOR` 作門檻）。
+量度：2026-08-02 各包獨立 Vitest+v8 基線（`COVERAGE_FLOOR` 作門檻）；已持續擴充至 **v1.3.0（2026-12-08）**，全倉共 **547+ 測試檔、3,354+ 項通過測試**（`shared` 20 檔 189 項、`core` 391+ 檔 2,233+ 項、`server` 45 檔 378 項、`web` 91 檔 554 項）、17 道 `pnpm gates` 治理閘門、Playwright 240 頁次四視窗響應式零溢出巡檢及 Ubuntu 24.04.4 LTS 真機全棧驗證。
 
 ## 套件總覽
 

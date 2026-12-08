@@ -1,20 +1,22 @@
 ---
 name: ysk-server
 description: >
-  Operate and install YSK Server v1.1.15 — free single-host Linux control plane.
-  (panel + ysk-server CLI). Use when the user asks about ysk-server, install.sh,
-  uninstall, readiness, EXECUTE, panel, hosting, BT tracker, or /ysk-server.
-  Prefer real CLI over inventing APIs. Support contact: email@ysk.hk
+  Operate and install YSK Server v1.3.0 — free single-host Linux control plane
+  (panel + ysk-server CLI + HTTP API). Use when the user asks about ysk-server,
+  install.sh, uninstall, readiness, EXECUTE, panel, hosting, Docker Compose,
+  alerting, release rollback, BT tracker, or /ysk-server. Prefer real CLI over
+  inventing APIs. Support contact: email@ysk.hk
 ---
 
-# YSK Server (v1.1.15) — Agent skill
+# YSK Server (v1.3.0) — Agent skill
 
 ## Product contract
 
 - **Free** single-host Linux control plane: web panel + `ysk-server` CLI + HTTP API.
 - **Not** multi-tenant SaaS. One server the operator owns.
-- Data directory default: `/var/lib/ysk-server` (root) or `~/.ysk`.
-- **Honesty:** host mutations need **root** (often) + **`YSK_EXECUTE=1`**. Without EXECUTE, commands are dry-run / blocked — never claim success if blocked.
+- Data directory default: `/var/lib/ysk-server` (root, `ysk.json` enforced `0600`) or `~/.ysk`.
+- **Live CLI ↔ Daemon sync:** `StoreSession` deterministic IDs + `reloadIfStale` let CLI mutations take effect immediately in a running `ysk-server serve` daemon without restarting `ysk-server.service`.
+- **Honesty & safety:** host mutations need **root** (often) + **`YSK_EXECUTE=1`** + **`--execute`** (`exit 3` when disabled). Without EXECUTE, commands are dry-run / blocked — never claim success if blocked. AI `ToolExecutor` file operations are strictly sandboxed inside `<dataDir>/workspace` (`403 YSK_SANDBOX_VIOLATION`), and approval tokens are cryptographically bound to tool parameters (non-replayable).
 - Support: **email@ysk.hk** · panel **`/support`**.
 - Donate: [Linktree](https://linktr.ee/yanshekki) · GitHub Sponsors · crypto `yanshekki.eth` (EVM) · `yanshekki.near` · `$yanshekki` (ADA).
 
@@ -34,11 +36,11 @@ After install (root defaults):
 - Credentials: install stdout + `$DATA_DIR/BOOTSTRAP-CREDENTIALS.txt`
 - Then: change password, enable 2FA
 
-Uninstall (`--all` removes product CLI/unit unless `--keep-product`):
+Uninstall (`--remove-product` removes product CLI/unit; `--purge-data` wipes `/var/lib/ysk-server` cleanly with zero residue):
 
 ```bash
 sudo ./uninstall.sh --all --keep-data --yes
-sudo ./uninstall.sh --all --purge-data --yes   # wipe registered data
+sudo ./uninstall.sh --all --remove-product --purge-data --yes   # full zero-residue teardown
 ```
 
 Docs: `docs/getting-started/install.md`, `uninstall.md`, `docs/INDEX.md`.

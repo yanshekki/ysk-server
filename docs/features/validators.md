@@ -15,7 +15,7 @@ Install and manage **L1 validator-ready nodes** (Ethereum, Avalanche, NEAR, Card
 | Route | `/validators` |
 | Nav key | `validators` |
 | Main tabs / actions | Nodes · Disk · About |
-| Capability | `validators.read` (list) · `validators.manage` (mutate, later) · `validators.wipe` (clear, later) |
+| Capability | `validators.read` (list) · `validators.manage` (mutate) · `validators.wipe` (clear / delete) |
 | RBAC | Viewer can list; operator can manage; admin can wipe |
 
 ## Capability matrix

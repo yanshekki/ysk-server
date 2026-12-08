@@ -2,11 +2,11 @@
 
 > Language: English | [中文](./overview-ZH.md)
 
-Base: `/api/v1/…` on the `serve` listener. Auth: `Authorization: Bearer <session-or-ysk-key>`.
+Base: `/api/v1/…` on the `serve` listener. Auth: `Authorization: Bearer <session-or-ysk-key>` (cached per HTTP request via `WeakMap` and guarded across both `GET` read endpoints and mutating routes by central capability rules in `route-capabilities.ts`).
 
 Locale: `Accept-Language` or `?locale=`.
 
-Ops mutations return honest `OpsResultDto` bodies. Prefer CLI for agents.
+Ops mutations return honest `OpsResultDto` bodies with automatically deduplicated `notes[]` (`dedupeOpsNotes()`). Control-plane mutations made externally via `ysk-server` CLI are automatically picked up by the running HTTP daemon via `StoreSession` mtime reload. Prefer CLI for agents.
 
 Full OpenAPI is not published. Inventory: `docs/cli/control-plane-inventory.json` (`node scripts/cli-panel-parity.mjs`).
 
@@ -14,7 +14,7 @@ Full OpenAPI is not published. Inventory: `docs/cli/control-plane-inventory.json
 
 | Panel | CLI | API prefix |
 |-------|-----|------------|
-| `/login` | — | `/api/v1/auth` |
+| `/login` | — | `/api/v1/auth` (password + TOTP + WebAuthn Passkey) |
 | `/projects` | `projects` | `/api/v1/projects` |
 | `/email` | `email` | `/api/v1/email` |
 | `/files` | `files` | `/api/v1/files` |
@@ -25,22 +25,27 @@ Full OpenAPI is not published. Inventory: `docs/cli/control-plane-inventory.json
 | `/nginx` | `nginx` | `/api/v1/nginx` |
 | `/apache` | `apache` | `/api/v1/apache` |
 | `/cdn` | `cdn` | `/api/v1/cdn` |
-| `/databases/*` | `db` · `redis` | `/api/v1/resources` · `/api/v1/redis` |
+| `/databases/*` | `db` · `redis` · `db-cluster` | `/api/v1/resources` · `/api/v1/system/db` · `/api/v1/redis` |
 | `/runtimes/*` | `runtimes` | `/api/v1/hosting/runtimes` |
+| `/docker` | `docker` | `/api/v1/docker` |
+| `/validators` | `validators` | `/api/v1/validators` |
 | `/protection` | `defense` | `/api/v1/defense` |
-| `/security` | `security` | `/api/v1/security` |
+| `/security` | `security` · `ssh-key` · `ssh-2fa` | `/api/v1/security` · `/api/v1/auth/webauthn` · `/api/v1/ssh` |
 | `/vpn` | `vpn` | `/api/v1/vpn` |
 | `/vnc` | `vnc` | `/api/v1/vnc` |
-| `/users` | `users` | `/api/v1/users` |
+| `/users` | `users` · `packages` · `rbac` | `/api/v1/users` · `/api/v1/packages` · `/api/v1/rbac` |
 | `/services` | `services` | `/api/v1/system` |
-| `/network` | `network` | `/api/v1/network` |
+| `/network` | `network` · `real-ip` | `/api/v1/network` |
 | `/browse` | — (panel-only) | `/api/v1/host-browse` |
+| `/metrics` | `host metrics` | `/api/v1/metrics` |
 | `/logs` | `logs` | `/api/v1/logs` |
 | `/cron` | `cron` | `/api/v1/cron` |
 | `/backups` | `backup` | `/api/v1/backups` |
 | `/system/migrate` | `migrate` | `/api/v1/system/migrate` |
-| `/updates` | `updates hub` | `/api/v1/updates` |
-| `/system/readiness` | `readiness` | `/api/v1/readiness` |
+| `/updates` | `updates hub` · `update` | `/api/v1/updates` |
+| `/system/readiness` | `readiness` · `doctor` | `/api/v1/readiness` |
+| `/agents` | `agents` · `agent` | `/api/v1/agents` |
+| `/ai` | `tools` · `ask` | `/api/v1/tools` · `/api/v1/ai` |
 | `/share/:token` | — (public) | `/api/v1/public` |
 
 Files name collisions: `ifExists=fail|overwrite|rename` on upload/copy/rename (default **fail**).
@@ -81,6 +86,16 @@ Public VNC share: `GET /api/v1/vnc/share/:token` and `POST /api/v1/vnc/share/:to
 
 Public file shares send the unlock password only as `X-Share-Password` (never `?password=`). After a correct password, `GET /api/v1/public/shares/:token/meta` returns magnet / torrent fields.
 
-`GET /api/v1/email/domains/:id` returns one domain. `POST /api/v1/terminal/` accepts `settings.system` **or** `services.control`.
+`GET /api/v1/email/domains/:id` returns one domain. `POST /api/v1/terminal/` accepts `settings.system` **or** `services.control` (PTY child environments scrub control-plane secrets).
 
-User PATCH/DELETE cannot suspend, demote, or delete the signed-in account or the last admin.
+User PATCH/DELETE cannot suspend, demote, or delete the signed-in account or the last admin (`users.impersonate` precedes `users.manage` in central route guards).
+
+WebAuthn Passkeys: `POST /api/v1/auth/webauthn/login/begin|finish` powers one-tap passwordless login on `/login`; `GET /api/v1/auth/webauthn/credentials`, `POST …/register/begin|finish`, and `DELETE …/credentials/:id` manage enrolled Passkey devices on `/security` with strict expected-Origin verification.
+
+Project releases & atomic rollback: `GET /api/v1/projects/:id/releases` lists retained `<homeDir>/releases/<timestamp>` snapshots; `POST /api/v1/projects/:id/rollback` `{ releaseId }` atomically switches the active release and runs post-switch HTTP health checks. PHP Nginx deployment auto-detects host PHP-FPM Unix sockets (`fastcgi_pass unix:...`).
+
+Metrics history & proactive encrypted alerting: `GET /api/v1/metrics/history` returns the 30-second telemetry ring buffer (up to 120 samples). `GET/POST/DELETE /api/v1/metrics/alerts/channels`, `POST …/test`, and `GET /api/v1/metrics/alerts/history` manage Telegram, Slack, Discord, and HMAC-SHA256 Webhook alert channels (`yskenc:v1:` AES-256-GCM encrypted secrets).
+
+Managed Docker Compose & live SSE log streaming: `POST /api/v1/docker/compose/save|up|down` and `GET /api/v1/docker/compose/logs` manage Compose stacks under `/var/lib/ysk-server/compose/<stack>/` (blocking `--privileged`, host network/PID, and `/`, `/etc`, `/root`, `/var/run/docker.sock` mounts). `GET /api/v1/logs/stream` streams live incremental `journalctl -f` / `tail -F` events over SSE.
+
+AI tool sandbox & SFTP/DB path guards: `POST /api/v1/tools/execute` confines file operations to `<dataDir>/workspace` (`403 YSK_SANDBOX_VIOLATION`) and enforces single-use parameter-bound approval tokens. SFTP key management rejects `root` and system UIDs (`422`), and `POST /api/v1/system/db/import` blocks arbitrary host file reads outside allowed backup directories (`403`).

@@ -1,100 +1,98 @@
-# 防護中心（Defense Center）— 100% 範圍
+# Defense Center — 100% scope
 
 > Language: English | [中文](./defense-ZH.md)
 
-路由：`/protection` · API：`/api/v1/defense/*`
+Routes: `/protection`, `/protection/firewall`, `/protection/fail2ban` (connected via `WorkspaceSwitcher`) · API: `/api/v1/defense/*`
 
-側欄安全區：**防護中心** + **帳號安全**（單一入口）。  
-UFW `/protection/firewall` · fail2ban `/protection/fail2ban` 由「底層」進入（子工具，非側欄一級）。  
-舊路徑 `/firewall`、`/fail2ban` **redirect** 到上述子路由（保留 query）。
+Legacy `/firewall` and `/fail2ban` routes **redirect** cleanly to `/protection/firewall` and `/protection/fail2ban` (preserving query strings).
 
-## 產品完成度
+## Capability completeness
 
-| 能力 | 狀態 |
-|------|------|
-| 威脅儀表 + 四檔防護 | ✅ |
-| Nginx limit 注入 vhost | ✅ |
-| 可疑 IP / 批量 ban / 白名單 | ✅ |
-| 自動化升檔 + hold + 回落 | ✅ |
-| 自動 ban 閾值／自訂／熔斷 | ✅ |
-| 掃描間隔跟面板（scheduler dynamic） | ✅ |
-| 訊號權重可調 | ✅ |
-| 情報 Top IP + auth 失敗 | ✅ |
-| Vhost 限速標記一覽 | ✅ |
-| Cloudflare Under Attack API | ✅（需 `CF_API_TOKEN`） |
-| 緊急檔永不自動 | ✅ |
-| written ≠ applied | ✅ |
+| Capability | Status |
+|------------|--------|
+| Threat gauge + 4 defense presets | ✅ |
+| Nginx rate-limit snippet injection into vhosts | ✅ |
+| Suspect IPs / batch ban / allowlist (IPv4 + IPv6 / CIDR) | ✅ |
+| Automated preset escalation + hold + cooldown | ✅ |
+| Auto-ban thresholds / custom rules / circuit breaker | ✅ |
+| Dynamic scheduler interval synced from panel settings | ✅ |
+| Tunable threat signal weights | ✅ |
+| Top IP intelligence + auth failure correlation | ✅ |
+| Vhost rate-limit marker overview | ✅ |
+| Cloudflare Under Attack mode API | ✅ (requires `CF_API_TOKEN`) |
+| Emergency preset never triggers automatically | ✅ |
+| Honest `written` ≠ `applied` state reporting | ✅ |
 
-## 一鍵防護檔
+## One-click defense presets
 
-| 檔 | Nginx | fail2ban | 確認 |
-|----|-------|----------|------|
-| 日常 | ~20r/s | 標準 jails | — |
-| 加固 | ~8r/s | 更多 jails | — |
-| 受攻擊 | ~3r/s | 含 limit-req | 確認；可觸發 CF UA |
-| 緊急 | ~1r/s | 最小集 | `EMERGENCY` |
+| Preset | Nginx rate | Fail2ban | Confirmation |
+|--------|------------|----------|--------------|
+| Normal | ~20 r/s | Standard jails | — |
+| Elevated | ~8 r/s | Expanded jails | — |
+| Under Attack | ~3 r/s | Includes `limit-req` | Confirm; optional Cloudflare UA |
+| Emergency | ~1 r/s | Minimal lockdown | Type `EMERGENCY` |
 
-## 自動化
+## Automation
 
 - `GET/PUT /api/v1/defense/automation`
-- `POST /api/v1/defense/auto-ban/tick` — 完整一輪
-- `GET /api/v1/defense/intel` — Top IP + vhost markers
+- `POST /api/v1/defense/auto-ban/tick` — execute one full evaluation cycle
+- `GET /api/v1/defense/intel` — Top IPs + vhost rate-limit markers
 - `POST /api/v1/defense/cloudflare/under-attack` — `{ enable, zones }`
-- Scheduler job `defense-auto-ban`：`everyDynamic`，間隔 = `autoBan.intervalSeconds`（30–600s）
+- Scheduler job `defense-auto-ban`: `everyDynamic`, interval = `autoBan.intervalSeconds` (`30–600s`)
 
-### 機制
+### Mechanism
 
-探測（權重可調）→ 評分 → 可自動切防護檔 → 可自動 ban → 可選 CF Under Attack。  
-**緊急檔永不自動**；無 `YSK_EXECUTE` 只 written／記面板。
+Probe signals (tunable weights) → compute threat score → optionally escalate preset → optionally ban offending IPs → optionally toggle Cloudflare Under Attack.  
+**Emergency preset is never auto-triggered**; without `YSK_EXECUTE=1`, actions record `written` / panel state only.
 
-## 已補齊（最後三件）
+## Sealed integration milestones
 
-| 項 | 狀態 |
-|----|------|
-| 威脅級顯示 = 自動升檔門檻 | ✅ `threatThresholdsFromAutoPreset` |
-| 受攻擊時 UFW 只放 CF 網段 | ✅ `cloudflare.ufwAllowOnlyCf` → `firewall/ufw-cf-only.sh` |
-| 自動化 tick 整合測試 | ✅ `automation.test.ts` mock host |
+| Item | Status |
+|------|--------|
+| Threat gauge thresholds match auto-escalation rules | ✅ `threatThresholdsFromAutoPreset` |
+| Under-attack UFW Cloudflare-only allowlist (IPv4 + IPv6) | ✅ `cloudflare.ufwAllowOnlyCf` → `firewall/ufw-cf-only.sh` |
+| Automation tick integration test suite | ✅ `automation.test.ts` |
 
-## 其餘（延伸／誠實）
+## Boundaries & extensions
 
-| 項 | 說明 |
-|----|------|
-| fail2ban per-jail 參數 | 全站有；每 jail 獨立屬延伸 |
-| 無 EXECUTE | 只 written／記面板 — 設計如此 |
-| L3/L4／多 CDN／fleet | 範圍外 |
+| Item | Notes |
+|------|-------|
+| Per-jail custom Fail2ban overrides | Global preset jails included; per-jail tuning is optional |
+| `YSK_EXECUTE` off | Records `written` / panel state by design |
+| Volumetric L3/L4 / multi-CDN / multi-host fleet | Out of single-host scope |
 
-## C2 深化（2026-07-31）
+## C2 deep capabilities
 
-| 能力 | API / CLI |
-|------|-----------|
+| Capability | API / CLI |
+|------------|-----------|
 | Bans list + `?q=` + `source=` facets | `GET /api/v1/defense/bans` · `ysk-server defense bans --q` |
 | Suspects / timeline list query | `GET …/suspects?q=` · `GET …/timeline?q=` |
 | **One-shot stack apply** | `POST /api/v1/defense/stack/apply` · `ysk-server defense stack-apply [--execute]` |
 | Firewall rules filter | `GET /api/v1/system/firewall/status?q=` |
-| Protection UI | bans ServerListFilters + source chips + stack apply 掣 |
+| Protection UI | Unified `WorkspaceSwitcher` + `ServerListFilters` + source chips + stack apply button |
 
-Stack apply = UFW plan + fail2ban jails（當前 preset）+ re-apply defense preset。無 EXECUTE 時 honest blocked。
+Stack apply = UFW plan + Fail2ban jails (active preset, Ubuntu 24.04 `systemd` backend compatible) + defense preset re-apply. Honest `blocked` when EXECUTE is off.
 
-## 誠實邊界
+## Honesty boundaries
 
-- L3/L4 純頻寬洪水需上游／CDN scrubbing（面板提供 CF UA，不替代 scrub）  
-- 多 CDN 商、fleet 聯防屬範圍外延伸（本版以單機 + CF 為 100% 內範圍）  
+- Volumetric L3/L4 bandwidth floods require upstream ISP or CDN scrubbing (the panel can toggle Cloudflare UA, not replace upstream scrubbing)  
+- Multi-CDN vendor orchestration and multi-host fleet defense remain outside single-host scope  
 
-## 環境
+## Environment variables
 
 ```bash
-YSK_EXECUTE=1          # 真套用系統
-CF_API_TOKEN=...       # Cloudflare API
-YSK_AUTO_BAN_INTERVAL_MS=120000  # 僅 fallback；優先用面板間隔
+YSK_EXECUTE=1          # Enable live host firewall/fail2ban/nginx mutations
+CF_API_TOKEN=...       # Optional Cloudflare API token
+YSK_AUTO_BAN_INTERVAL_MS=120000  # Fallback only; panel interval setting takes precedence
 ```
 
-## IP 准入（國家 / 地區 / ASN）
+## IP admission (Country / Continent / ASN)
 
-- **庫：** 本地 MMDB，每日自動更新（`defense-geoip-update`）
-- **預設來源：** [sapics/ip-location-db](https://github.com/sapics/ip-location-db) `user-country` + `origin-asn`（PDDL，免 API key）
-- **可選：** `IPINFO_TOKEN` → IPinfo Lite（國家 + 大陸 + ASN 一檔，CC BY-SA）
-- **地區 Phase1：** 大陸（continent），不是省市
-- **供應商：** ASN（如 AS13335），不保證等於消費品牌名
-- **執行：** 政策評估 + nginx 片段（需 geoip2 模組）；**不會**把整國 CIDR bulk 寫入 UFW
-- **API：** `GET/POST /api/v1/defense/geoip/*`
-- 面板：**防護中心 → IP 准入** tab
+- **Database:** Local MMDB (`maxmind`), auto-refreshed daily (`defense-geoip-update`)
+- **Default source:** [sapics/ip-location-db](https://github.com/sapics/ip-location-db) `user-country` + `origin-asn` (PDDL, no API key required)
+- **Optional:** `IPINFO_TOKEN` → IPinfo Lite (Country + Continent + ASN in one MMDB, CC BY-SA)
+- **Region granularity:** Continent level (not province/city)
+- **Provider granularity:** Autonomous System Number (e.g. `AS13335`)
+- **Enforcement:** Policy evaluation + Nginx `geoip2` snippet; **never** dumps national CIDR lists into UFW
+- **API:** `GET/POST /api/v1/defense/geoip/*`
+- **Panel:** **Protection → IP Admission** tab

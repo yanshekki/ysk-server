@@ -2,7 +2,7 @@
 
 > Language: English | [中文](./baseline-ZH.md)
 
-Measured: 2026-08-02 with exclusive Vitest+v8 (`COVERAGE_FLOOR` for gates).
+Measured: 2026-08-02 baseline with exclusive Vitest+v8 (`COVERAGE_FLOOR` for gates); updated through **v1.3.0 (2026-12-08)** with **547+ test files / 3,354+ passing unit & integration tests** (`shared` 20 files / 189 tests, `core` 391+ files / 2,233+ tests, `server` 45 files / 378 tests, `web` 91 files / 554 tests), 17 `pnpm gates` governance checks, 240-page multi-viewport Playwright responsive verification (`0px` overflow), and real Ubuntu 24.04.4 LTS full-stack VM validation.
 
 ## Package totals
 

@@ -46,9 +46,11 @@ sudo ./uninstall.sh --components nginx,certbot --keep-data --yes
 # (--all implies --remove-product unless --keep-product)
 sudo ./uninstall.sh --all --keep-data --yes
 
-# DANGEROUS: purge packages + whitelisted data paths + product
-sudo ./uninstall.sh --all --purge-data --yes
+# DANGEROUS: purge packages + whitelisted data paths + product (zero residue)
+sudo ./uninstall.sh --all --remove-product --purge-data --yes
 ```
+
+When `--remove-product` and `--purge-data` run together, `uninstall.sh` removes `control-plane-product` (`npm uninstall -g ysk-server`, `/usr/bin/ysk-server`, and `ysk-server.service`) **before** removing `node`, and skips rewriting `stack-manifest.json` after purging `$dataDir`, leaving zero binary or `/var/lib/ysk-server` residue.
 
 | Flag | Meaning |
 |------|---------|

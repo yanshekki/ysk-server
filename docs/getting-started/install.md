@@ -23,10 +23,10 @@ Product requires **Node.js 22+**. Plugins stay on current majors (WebTorrent **3
 
 Optional apt packages use `--no-remove` so they cannot evict MariaDB or MySQL. The SQL client follows the chosen engine (`mariadb-client` or `mysql-client`). Ubuntu `mysql-client` Conflicts with MariaDB and must not be installed as “optional” on a MariaDB host.
 
-Verify accepts Ubuntu PostgreSQL’s versioned binary (`/usr/lib/postgresql/*/bin/postgres`). The `postgres` server binary is not on `PATH`; `psql` is. The `postgresql` unit being active is enough for the panel.
+Verify accepts Ubuntu PostgreSQL’s versioned binary (`/usr/lib/postgresql/*/bin/postgres`). The `postgres` server binary is not on `PATH`; `psql` is. The `postgresql` unit being active is enough for the panel. When the `dns` bundle (PowerDNS) is selected on Ubuntu 24.04+, the installer automatically disables `systemd-resolved`'s port-53 stub listener (`DNSStubListener=no`), ensures the machine's hostname is present in `/etc/hosts`, and starts `pdns-server` cleanly (`fail=0`). PHP repository setup splits automatically between Ubuntu (`ppa:ondrej/php`) and Debian (`packages.sury.org`), and tenant Node runtimes install under `/usr/local/ysk/node/<version>` (SHA-256 verified) without overwriting host `/usr/bin/node` or `/usr/local/bin/node`.
 
-**Logs:** `/var/log/ysk-server/install-*.log` (root) or `~/.ysk/logs/`.  
-**Manifest:** `$dataDir/stack-manifest.json` (what was installed — used by uninstall).
+**Logs:** `/var/log/ysk-server/install-*.log` (`0600` permissions as root; `--admin-password` arguments are automatically masked) or `~/.ysk/logs/`.  
+**State & Manifest:** `$dataDir/ysk.json` (`0600` enforced) and `$dataDir/stack-manifest.json` (what was installed — used by uninstall).
 
 ### HTTPS bootstrap (first login by IP)
 

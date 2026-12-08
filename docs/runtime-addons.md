@@ -48,6 +48,8 @@ Same pattern for **all** runtimes (Node/… and PHP):
 
 - First-time runtime install may still bundle currently selected plugins/extensions.
 - If version already on host: runtime button disabled; use **Install selected** above.
+- Tenant Node.js tarballs are SHA-256 verified against official Node release manifests and extracted under `/usr/local/ysk/node/<version>` (never overwriting host `/usr/bin/node` or `/usr/local/bin/node`).
+- PHP apt repositories automatically split between Ubuntu (`ppa:ondrej/php`) and Debian (`packages.sury.org`).
 - Go uninstall only removes binaries under `go/bin` / `/usr/local/ysk/**` (never system `/usr/bin`).
 - PHP uninstall: `POST …/php/extensions/uninstall` (never removes FPM/CLI/common).
 

@@ -46,9 +46,11 @@ sudo ./uninstall.sh --components nginx,certbot --keep-data --yes
 # （--all 預設等同 --remove-product，除非加 --keep-product）
 sudo ./uninstall.sh --all --keep-data --yes
 
-# 危險：purge 套件 + 白名單資料 + 產品
-sudo ./uninstall.sh --all --purge-data --yes
+# 危險：徹底清除套件 + 白名單資料 + 產品本體（零檔案殘留）
+sudo ./uninstall.sh --all --remove-product --purge-data --yes
 ```
+
+同時指定 `--remove-product` 與 `--purge-data` 時，`uninstall.sh` 會先移除 `control-plane-product`（全域 `ysk-server`、`/usr/bin/ysk-server` 與 `ysk-server.service`），再移除 `node`，且在清空 `$dataDir` 後不再回寫 `stack-manifest.json`，確保二進位檔與 `/var/lib/ysk-server` 零殘留。
 
 | 參數 | 含義 |
 |------|------|

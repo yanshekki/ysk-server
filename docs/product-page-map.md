@@ -2,7 +2,7 @@
 
 > Language: English | [中文](./product-page-map-ZH.md)
 
-Every sidebar item maps to a page. Every page lists **required tabs** and **allowed actions** (real ops or preset deep-links only).  
+Every sidebar item maps to a page. Every page lists **required tabs** and **allowed actions** (real ops or preset deep-links only), renders cleanly in both Light and Dark themes across Mobile (`390px`), Tablet (`768px` / `1024px`), and Desktop (`1440px+`) viewports (`0px` horizontal overflow), and connects related workspaces via a single-row `WorkspaceSwitcher`.  
 Cross-feature empty redirects are forbidden.
 
 See also: [`product-feature-matrix.md`](./product-feature-matrix.md).
@@ -30,6 +30,7 @@ See also: [`product-feature-matrix.md`](./product-feature-matrix.md).
 | Databases | `/databases/postgres/service` | Postgres service | I |
 | Databases | `/databases/redis` | Redis data | I |
 | Databases | `/databases/redis/service` | Redis service | I |
+| Databases | `/cluster` | Database HA cluster | I |
 | Files | `/bt-tracker` | BT Tracker (WebTorrent library + extra trackers) | G |
 | DNS / SSL | `/dns` | DNS zones | C |
 | DNS / SSL | `/cdn` | CDN / edges | C′ |
@@ -61,9 +62,12 @@ See also: [`product-feature-matrix.md`](./product-feature-matrix.md).
 | System | `/backups` | Backups | L |
 | System | `/system/migrate` | Host migrate | |
 | System | `/updates` | Updates hub | S |
-| System | `/system/unit` | Control-plane unit | T |
+| System | `/software` | Software catalog & stack bundles | S |
+| System | `/system/systemd` | Control-plane systemd unit | T |
 | System | `/system/readiness` | Readiness | T |
 | System | `/system` | System index | T |
+| System | `/agents` | Edge fleet & agents | C′ |
+| System | `/ai` | AI assistant & sandboxed tools | R |
 | System | `/support` | Support (panel-only) | |
 
 **Public (no login)**
@@ -74,7 +78,7 @@ See also: [`product-feature-matrix.md`](./product-feature-matrix.md).
 | `/legal/terms` | Terms of Use |
 | `/legal/privacy` | Privacy Policy |
 | `/legal/disclaimer` | Disclaimer |
-| `/login` | Sign in |
+| `/login` | Sign in (password + TOTP + WebAuthn Passkey) |
 | `/share/:token` | Public file share |
 | `/vnc-share/:token` | Public VNC share |
 
@@ -83,8 +87,7 @@ See also: [`product-feature-matrix.md`](./product-feature-matrix.md).
 | Route | Goes to |
 |-------|---------|
 | `/firewall` · `/fail2ban` | `/protection/firewall` · `/protection/fail2ban` |
-| `/software` | `/updates` |
-| `/ai` · `/agents` | `/` (CLI-only: `ask` · `agents`) |
+| `/system/unit` | `/system/systemd` |
 
 ---
 

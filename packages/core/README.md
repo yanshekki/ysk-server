@@ -5,13 +5,14 @@
 <h1 align="center">ysk-server-core</h1>
 
 <p align="center">
-  Hosting, security, and apply logic for
-  <a href="https://www.npmjs.com/package/ysk-server"><strong>YSK Server</strong></a>.
+  Hosting, security, persistence, and honest apply logic for
+  <a href="https://www.npmjs.com/package/ysk-server"><strong>YSK Server v1.3.0</strong></a>.
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/ysk-server-core"><img alt="ysk-server-core" src="https://img.shields.io/npm/v/ysk-server-core.svg?style=flat-square&color=2ea043" /></a>
   <a href="https://www.npmjs.com/package/ysk-server"><img alt="product" src="https://img.shields.io/npm/v/ysk-server.svg?style=flat-square&color=2ea043&label=ysk-server" /></a>
+  <img alt="Node.js 22+" src="https://img.shields.io/badge/node-%3E%3D22-58a6ff?style=flat-square" />
   <img alt="MIT" src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" />
 </p>
 
@@ -23,10 +24,19 @@ npm install -g ysk-server
 
 Host mutations stay honest: **root** + `YSK_EXECUTE=1`, or the result is dry-run / blocked.
 
+## Exported domains (`1.3.0`)
+
+- **Persistence (`db` / `repositories`)** — `StoreSession` with native in-process `node:sqlite` (WAL mode, `sql.js` fallback), deterministic IDs, and `reloadIfStale` live CLI ↔ daemon auto-sync across JSON, SQLite, and PostgreSQL stores.
+- **Hosting & releases (`hosting`)** — `project-releases` (Node build pipelines, `<homeDir>/releases/<ts>` snapshots, 1-click atomic rollback), Nginx → PHP-FPM Unix socket fast-path, `docker-ops` & managed Docker Compose stacks, SQL engines (MySQL, MariaDB, PostgreSQL via `runuser -u postgres`, Redis), PowerDNS, Let's Encrypt SSL, FTPS, WebDAV, BT Tracker, VPN, VNC, and L1 validators.
+- **Security & isolation (`security` / `terminal` / `host-browse`)** — WebAuthn Passkeys (`@simplewebauthn/server` 14), TOTP 2FA, `yskenc:v1:` AES-256-GCM secret encryption, symlink-safe tenant OS user isolation (`project-user-run`), SFTP key guardrails, RFC 6143 `viewOnly` VNC filtering, and Host Browser sessions.
+- **Observability & AI (`monitoring` / `llm` / `agents` / `skills`)** — `monitoring/alerting` (encrypted Telegram, Slack, Discord, and HMAC-SHA256 Webhook channels), 30s time-series metrics history, incremental SSE log streaming (`log-center`), and `<dataDir>/workspace`-sandboxed `ToolExecutor` with parameter-bound approval tokens.
+
 | | |
 |:--|:--|
+| **Version** | `1.3.0` (lockstep with `ysk-server` and `ysk-server-shared`) |
+| **Runtime** | Node.js `>=22` (CI & `install.sh` default to Node `24`) |
 | **Product** | [ysk-server](https://www.npmjs.com/package/ysk-server) |
-| **Depends on** | [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) |
+| **Depends on** | [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) (`1.3.0`) |
 | **Source** | [github.com/yanshekki/ysk-server](https://github.com/yanshekki/ysk-server) (`packages/core`) |
 | **License** | MIT |
 

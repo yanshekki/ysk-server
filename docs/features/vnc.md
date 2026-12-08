@@ -54,8 +54,8 @@ Full argv: [../cli/reference.md](../cli/reference.md#vnc).
 - Account create/start/stop need EXECUTE + root for `useradd` / `vncserver`.  
 - The panel Create account button stays disabled until TigerVNC is installed.  
 - Create probes `getent hosts $(hostname)`. If the short name / FQDN does not resolve, start-after-create stays off. A ConfirmDialog can **append** `127.0.1.1 <short> [fqdn]` to `/etc/hosts` (EXECUTE + root). Existing names are skipped; the whole file is never rewritten.  
-- Share links are short-lived tokens; public landing is `/vnc-share/:token` (no panel login). `POST /api/v1/vnc/share/:token/session` is the guest redeem. Closing the viewer ends the session locally — it does not send guests to `/login`.  
-- `session mint` returns RFB metadata; it does **not** open a desktop canvas in the terminal.  
+- Share links are short-lived tokens; public landing is `/vnc-share/:token` (no panel login). `POST /api/v1/vnc/share/:token/session` is the guest redeem; `viewOnly` shares enforce server-side RFC 6143 frame filtering so pointer, key, and cut-text client messages are dropped before reaching TigerVNC. Closing the viewer ends the session locally — it does not send guests to `/login`.  
+- `session mint` returns RFB metadata; it does **not** open a desktop canvas in the terminal. The browser viewer toolbar scrolls horizontally on mobile and tablet screens without horizontal page overflow.  
 - Sidebar and route guard both require `network.vnc` (not `firewall.edit`).  
 
 ## Panel-only ⚠️

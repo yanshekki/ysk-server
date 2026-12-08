@@ -1,53 +1,50 @@
-# Admin 控制面 — 範圍內 100%
+# Admin 控制面 — 範圍內 100% 基線
 
-> 語言：中文 | [English](./admin-plane-100.md)
+> 語言：中文（香港書面語）| [English](./admin-plane-100.md)
 
-> 本頁為對應英文運維文件的香港書面語版；命令與路徑保持原文以便複製。
+**定義：** 單機 Linux 伺服器管理員 Day-1 至 Day-N 運維路徑齊全、誠實 fail-closed、網頁／CLI／API 三端對齊，不含多租戶經銷商冗餘層級。
 
-**定義：** 單機伺服器管理員 Day-1～Day-N 運維路徑齊全、誠實 fail-closed、對齊 Hestia 級「Admin」而非 Reseller 商業平台。
-
-## In-scope（視為完成）
+## In-scope（截至 v1.3.0 已交付）
 
 | 域 | 狀態 |
 |----|------|
-| 專案／多 runtime／隔離 | ✓ |
-| 網絡 HTTPS／redirect／HTTP auth／cache purge | ✓ |
-| 執行環境 php.ini + tuning | ✓ |
-| DNS zone/record／checklist／DNSSEC 素材 | ✓（簽署／cluster 可選深度） |
-| SSL LE／上傳／bindings／到期通知 | ✓（wildcard 可選） |
-| 郵件 domain／mailbox／DNS 建議／外部待辦／queue | ✓（國際 deliverability 永遠外部） |
-| DB provision／dump／service | ✓ |
-| 檔案／FTPS／SFTP keys | ✓ |
-| Cron 可視化 + 專案用戶 | ✓ |
-| 備份 tar／遠端／restic／排程 CLI | ✓ |
-| 防火牆／F2B／2FA／API keys／審批 | ✓ |
-| Sessions / API keys CLI | ✓ `security sessions` · `security api-keys` |
-| Document state store | ✓ json 預設 · sqlite · postgres 實驗 · CLI store * |
-| CLI ≡ Panel（Admin 運維） | ✓ 見 [panel-parity-matrix.md](../cli/panel-parity-matrix.md) |
-| 通知中心（Dashboard） | ✓（EXECUTE、憑證、備份、審批、隔離、journal 磁碟、防護威脅） |
-| 日誌中心（System Log Center） | ✓ journal／檔案 allowlist／專案／書籤／SSE／vacuum／設定 |
-| 防護中心（Defense） | ✓ 檔位／自動 ban／CF／誠實 fail-closed |
+| 專案／9 種執行環境／OS 隔離／版本快照與一鍵原子回滾 | ✓ |
+| 網絡 HTTPS／redirect／HTTP auth／快取清理／PHP-FPM Unix Socket 直連 | ✓ |
+| 執行環境 `php.ini` + 調校 + `/usr/local/ysk/node/<ver>` SHA-256 隔離安裝 | ✓ |
+| DNS zone/record／外部清單／DNSSEC 素材／PowerDNS 53 埠自動修復 | ✓ |
+| SSL Let's Encrypt／上傳／bindings／到期通知 | ✓ |
+| 郵件 domain／mailbox／DNS 建議／可送達性／別名／佇列／中繼／Webmail | ✓（全球收件匣送達率屬外部因素） |
+| DB 開庫／匯出／匯入／臨時用戶／遠端主機／HA 叢集（`MariaDB`、`MySQL`、`PostgreSQL`、`Redis`） | ✓ |
+| 沙箱檔案管理／FTPS（`vsftpd`）／SFTP 金鑰（禁 `root`）／WebDAV／BT Tracker | ✓ |
+| 可視化 Cron 排程器 + 防符號連結穿越租戶隔離 | ✓ |
+| 備份（`tar` + 加密 `.env.enc` + `.sql`、SFTP／S3／本機遠端、Restic、`backup run` CLI） | ✓ |
+| 防護中心（UFW、Fail2ban、四檔位、GeoIP／ASN、Cloudflare UA）+ 2FA／WebAuthn Passkey／API 金鑰／審批 | ✓ |
+| Docker Engine + 內建受管 Compose YAML 編排 + L1 驗證者節點（Beta）+ VPN／VNC／網頁終端機 | ✓ |
+| 原生 `node:sqlite`（WAL）與 `0600` `ysk.json` 狀態庫 + `StoreSession` CLI ↔ Daemon 即時同步 | ✓ |
+| CLI ≡ Panel（`59` 個處理器，`0` 未封口缺口） | ✓ 見 [panel-parity-matrix-ZH.md](../cli/panel-parity-matrix-ZH.md) |
+| 儀表板通知中心與加密主動告警（Telegram／Slack／Discord／HMAC Webhook） | ✓ |
+| 系統日誌中心（journal、白名單檔案、書籤、真實增量 SSE 串流、`logs vacuum`） | ✓ |
+| Design System 2.0 深淺雙主題（零 CSP 錯誤）+ 手機／平板／電腦響應式介面（`0px` 溢出） | ✓ |
 | web-stats 樣本 | ✓ |
-| readiness + admin checklist | ✓ |
+| readiness 就緒檢查 + 管理員上線清單 | ✓ |
 
-## Explicitly out of scope（不計 100% 缺口）
+## Explicitly out of scope（明確非目標）
 
 | 項 | 原因 |
 |----|------|
-| Reseller 多層租戶 | 產品凍結 |
-| Web terminal | 安全凍結 |
-| 完整商業套餐／計費 | Phase 3 平台產品 |
-| 保證國際郵件進 inbox | PTR/Port25/信譽 — 主機商／域名商 |
-| 完整 Rspamd/Clam 企業反垃圾 | 可後加 |
-| 自動 dnssec 簽署上線 | 素材有；權威簽署操作員負責 |
+| 多層 Reseller 經銷租戶 | 單機自管控制平面定位 |
+| 商業帳單與計費 SaaS | 超出單機控制平面範圍 |
+| 保證全球郵件必入收件匣 | PTR、Port 25 與信譽由主機商／域名商決定 |
+| 自動修改域名商 DS 委派 | 面板提供 DNSSEC 素材；域名商設定屬外部操作 |
+| 跨機房 Kubernetes／Swarm 編排 | 產品聚焦單機 Docker 與 Compose |
 
-## 操作員必做（環境，非 code）
+## 操作員必做（主機環境，非程式碼）
 
-見 [admin-ops-checklist.md](./admin-ops-checklist.md)：root、`YSK_EXECUTE=1`、cron install、nginx reload。
+見 [admin-ops-checklist-ZH.md](./admin-ops-checklist-ZH.md)：root 權限、`YSK_EXECUTE=1`、安裝 cron、防火牆規則與 nginx reload。
 
 ## 驗收
 
 ```bash
-pnpm --filter ysk-server-core exec vitest run src/hosting src/monitoring
-ysk-server readiness --data-dir … --json
+pnpm gates && pnpm docs:bilingual && pnpm typecheck && pnpm test
+ysk-server readiness --data-dir /var/lib/ysk-server --json
 ```

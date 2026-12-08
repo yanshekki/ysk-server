@@ -1,6 +1,6 @@
 {
   "product": "ysk-server",
-  "version": "1.1.15",
+  "version": "1.3.0",
   "exitCodes": {
     "0": "ok",
     "1": "error",
@@ -16,12 +16,17 @@
     "--help",
     "--version",
     "--execute",
-    "--apply"
+    "--apply",
+    "--locale",
+    "--limit",
+    "--offset"
   ],
   "safety": {
-    "default": "dry-run for dangerous host mutations",
-    "apply": "pass --execute (or --apply) AND env YSK_EXECUTE=1",
-    "dryRunField": "dryRun: true means plan only — do not claim host changed"
+    "default": "dry-run for dangerous host mutations (--help never mutates state)",
+    "apply": "pass --execute (or --apply) AND env YSK_EXECUTE=1 (returns exit 3 when blocked)",
+    "dryRunField": "dryRun: true means plan only — do not claim host changed",
+    "liveSync": "StoreSession deterministic IDs + mtime reload automatically sync CLI store writes with a running ysk-server serve daemon without service restart",
+    "aiToolSandbox": "In-panel ToolExecutor confines file access to <dataDir>/workspace (403 YSK_SANDBOX_VIOLATION) with single-use parameter-bound approval tokens"
   },
   "commands": [
     {
@@ -104,8 +109,8 @@
       "summary": "Run nginx -t",
       "example": "ysk-server nginx test --json",
       "exitCodes": {
-        "5": "config test failed",
-        "4": "nginx binary missing"
+        "4": "nginx binary missing",
+        "5": "config test failed"
       }
     },
     {
@@ -359,8 +364,8 @@
       ],
       "example": "ysk-server dns zone --zone example.com --ip 203.0.113.10 --ipv6 2001:db8::1 --json",
       "exitCodes": {
-        "2": "missing --zone/--ip or invalid zone/IP",
-        "0": "zone file written (applyStatus written|applied)"
+        "0": "zone file written (applyStatus written|applied)",
+        "2": "missing --zone/--ip or invalid zone/IP"
       }
     },
     {
@@ -382,9 +387,9 @@
       ],
       "example": "ysk-server logs query --source journal: --lines 100 --grep error --json",
       "exitCodes": {
+        "1": "query failed",
         "2": "missing --source",
-        "3": "source blocked / unavailable",
-        "1": "query failed"
+        "3": "source blocked / unavailable"
       }
     },
     {
@@ -839,33 +844,64 @@
     },
     {
       "name": "cron update",
-      "aliases": ["cron edit", "cron patch"],
+      "aliases": [
+        "cron edit",
+        "cron patch"
+      ],
       "risk": "write-panel",
       "summary": "Patch a managed cron job (schedule/command/user/project/enabled). Same as panel PATCH. Live host crontab is unchanged until install.",
-      "args": ["--id", "--schedule", "--command", "--user", "--project-id", "--enable", "--disable"],
+      "args": [
+        "--id",
+        "--schedule",
+        "--command",
+        "--user",
+        "--project-id",
+        "--enable",
+        "--disable"
+      ],
       "example": "ysk-server cron update --id JOB_ID --schedule '0 4 * * *' --command '/usr/bin/true' --json",
-      "exitCodes": { "4": "not_found" }
+      "exitCodes": {
+        "4": "not_found"
+      }
     },
     {
       "name": "cron host list",
-      "aliases": ["cron host-list", "cron host-scan"],
+      "aliases": [
+        "cron host-list",
+        "cron host-scan"
+      ],
       "risk": "read",
       "summary": "List live host crontab lines (root + project linux users)",
-      "args": ["--user", "--jobs-only"],
+      "args": [
+        "--user",
+        "--jobs-only"
+      ],
       "example": "ysk-server cron host list --json"
     },
     {
       "name": "cron host edit",
       "risk": "write-host",
       "summary": "In-place replace one host crontab line (not install)",
-      "args": ["--user", "--old-schedule", "--old-command", "--schedule", "--command", "--execute"],
+      "args": [
+        "--user",
+        "--old-schedule",
+        "--old-command",
+        "--schedule",
+        "--command",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server cron host edit --user root --old-schedule '*/15 * * * *' --old-command /usr/bin/true --schedule '0 * * * *' --command /usr/bin/true --execute --json"
     },
     {
       "name": "dns ddns",
       "risk": "write-host",
       "summary": "Host WAN DDNS status/probe/update/add/delete. Probe is detect-only. Publish needs execute.",
-      "args": ["--fqdn", "--provider", "--force", "--execute"],
+      "args": [
+        "--fqdn",
+        "--provider",
+        "--force",
+        "--execute"
+      ],
       "example": "ysk-server dns ddns status --json"
     },
     {
@@ -1183,14 +1219,24 @@
       "name": "email policy",
       "risk": "write-host",
       "summary": "Per-domain antispam + outbound rate (Rspamd map; --execute copies to /etc)",
-      "args": ["--domain", "--antispam", "--no-antispam", "--rate"],
+      "args": [
+        "--domain",
+        "--antispam",
+        "--no-antispam",
+        "--rate"
+      ],
       "example": "ysk-server email policy --domain example.com --antispam --rate 200 --json"
     },
     {
       "name": "email queue",
       "risk": "read",
       "summary": "List local Postfix queue (read probe). flush needs --execute",
-      "args": ["list", "flush", "--all", "--id"],
+      "args": [
+        "list",
+        "flush",
+        "--all",
+        "--id"
+      ],
       "example": "ysk-server email queue list --json"
     },
     {
@@ -1227,21 +1273,31 @@
       "name": "docker run",
       "risk": "write-host",
       "summary": "Run a constrained image (loopback ports, no privileged)",
-      "args": ["--image", "--name", "--execute"],
+      "args": [
+        "--image",
+        "--name",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server docker run --image alpine:3.20 --name demo --execute --json"
     },
     {
       "name": "docker engine",
       "risk": "write-host",
       "summary": "systemctl start|stop|restart docker",
-      "args": ["--execute"],
+      "args": [
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server docker engine start --execute --json"
     },
     {
       "name": "validators mithril",
       "risk": "write-host",
       "summary": "Cardano Mithril snapshot restore (confirm=id or MITHRIL)",
-      "args": ["--id", "--confirm", "--execute"],
+      "args": [
+        "--id",
+        "--confirm",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators mithril --id ada-preview-1 --confirm MITHRIL --execute --json"
     },
     {
@@ -1266,134 +1322,215 @@
       "name": "validators create",
       "risk": "write-host",
       "summary": "Create a validator instance (writes spec; --execute starts compose)",
-      "args": ["--chain", "--network", "--profile", "--slug", "--execute"],
+      "args": [
+        "--chain",
+        "--network",
+        "--profile",
+        "--slug",
+        "--execute"
+      ],
       "example": "ysk-server validators create --chain eth --network hoodi --profile minimal --json"
     },
     {
       "name": "validators start",
       "risk": "write-host",
       "summary": "Start a validator instance via docker compose",
-      "args": ["--id", "--execute"],
+      "args": [
+        "--id",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators start --id eth-hoodi-1 --execute --json"
     },
     {
       "name": "validators stop",
       "risk": "write-host",
       "summary": "Stop a validator instance",
-      "args": ["--id", "--execute"],
+      "args": [
+        "--id",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators stop --id eth-hoodi-1 --execute --json"
     },
     {
       "name": "validators restart",
       "risk": "write-host",
       "summary": "Restart a validator instance",
-      "args": ["--id", "--execute"],
+      "args": [
+        "--id",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators restart --id eth-hoodi-1 --execute --json"
     },
     {
       "name": "validators logs",
       "risk": "read",
       "summary": "Tail docker compose logs for a validator instance",
-      "args": ["--id", "--tail"],
+      "args": [
+        "--id",
+        "--tail"
+      ],
       "example": "ysk-server validators logs --id eth-hoodi-1 --json"
     },
     {
       "name": "validators upgrade",
       "risk": "write-host",
       "summary": "Upgrade pinned client tags and recreate compose",
-      "args": ["--id", "--execute"],
+      "args": [
+        "--id",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators upgrade --id eth-hoodi-1 --execute --json"
     },
     {
       "name": "validators policy",
       "risk": "write-panel",
       "summary": "Set upgrade policy: manual|notify|auto-safe|auto-all",
-      "args": ["--id", "--upgrade"],
+      "args": [
+        "--id",
+        "--upgrade"
+      ],
       "example": "ysk-server validators policy --id eth-hoodi-1 --upgrade notify --json"
     },
     {
       "name": "validators clear",
       "risk": "write-host",
       "summary": "Wipe chain data (confirm=id or CLEAR)",
-      "args": ["--id", "--confirm", "--remove-unit", "--execute"],
+      "args": [
+        "--id",
+        "--confirm",
+        "--remove-unit",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators clear --id eth-hoodi-1 --confirm --execute --json"
     },
     {
       "name": "validators delete",
-      "aliases": ["validators rm"],
+      "aliases": [
+        "validators rm"
+      ],
       "risk": "write-host",
       "summary": "Stop Compose, wipe data, and remove the instance record (confirm=id or CLEAR)",
-      "args": ["--id", "--confirm", "--execute"],
+      "args": [
+        "--id",
+        "--confirm",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators delete --id eth-hoodi-1 --confirm --execute --json"
     },
     {
       "name": "validators get",
-      "aliases": ["validators status"],
+      "aliases": [
+        "validators status"
+      ],
       "risk": "read",
       "summary": "Get one validator instance by id",
-      "args": ["--id"],
+      "args": [
+        "--id"
+      ],
       "example": "ysk-server validators get --id eth-hoodi-1 --json",
-      "exitCodes": { "4": "not_found" }
+      "exitCodes": {
+        "4": "not_found"
+      }
     },
     {
       "name": "validators checklist",
       "risk": "read",
       "summary": "Public staking identity and next-step playbook (no secrets)",
-      "args": ["--id"],
+      "args": [
+        "--id"
+      ],
       "example": "ysk-server validators checklist --id near-testnet-1 --json",
-      "exitCodes": { "4": "not_found" }
+      "exitCodes": {
+        "4": "not_found"
+      }
     },
     {
       "name": "validators rewrite-compose",
       "risk": "write-host",
       "summary": "Regenerate official compose.yml (host P2P in public_addr). Dry-run without --execute.",
-      "args": ["--id", "--execute"],
+      "args": [
+        "--id",
+        "--execute"
+      ],
       "example": "ysk-server validators rewrite-compose --id near-testnet-1 --json"
     },
     {
       "name": "validators compose-write",
-      "aliases": ["validators save-compose"],
+      "aliases": [
+        "validators save-compose"
+      ],
       "risk": "write-host",
       "summary": "Write compose.yml from --file or --content. Dry-run without --execute.",
-      "args": ["--id", "--file", "--content", "--execute"],
+      "args": [
+        "--id",
+        "--file",
+        "--content",
+        "--execute"
+      ],
       "example": "ysk-server validators compose-write --id near-testnet-1 --file ./compose.yml --json"
     },
     {
       "name": "validators software",
       "risk": "read",
       "summary": "Pinned validator images vs local Docker and official tags",
-      "args": ["--refresh"],
+      "args": [
+        "--refresh"
+      ],
       "example": "ysk-server validators software --json"
     },
     {
       "name": "validators pull",
-      "aliases": ["validators software-pull"],
+      "aliases": [
+        "validators software-pull"
+      ],
       "risk": "write-host",
       "summary": "docker pull an allowlisted validator pin",
-      "args": ["--image", "--tag", "--execute"],
+      "args": [
+        "--image",
+        "--tag",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators pull --image nearprotocol/nearcore --tag 2.5.0 --execute --json"
     },
     {
       "name": "validators leftover-remove",
-      "aliases": ["validators leftovers-remove", "validators leftover-rm"],
+      "aliases": [
+        "validators leftovers-remove",
+        "validators leftover-rm"
+      ],
       "risk": "write-host",
       "summary": "Remove a leftover directory under the validators root (confirm=basename)",
-      "args": ["--path", "--confirm", "--execute"],
+      "args": [
+        "--path",
+        "--confirm",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators leftover-remove --path /var/lib/ysk-server/validators/orphan --confirm orphan --execute --json"
     },
     {
       "name": "validators stats",
       "risk": "read",
       "summary": "docker stats --no-stream for one instance compose project",
-      "args": ["--id"],
+      "args": [
+        "--id"
+      ],
       "example": "ysk-server validators stats --id eth-hoodi-1 --json",
-      "exitCodes": { "4": "not_found" }
+      "exitCodes": {
+        "4": "not_found"
+      }
     },
     {
       "name": "validators near-account",
       "risk": "write-host",
       "summary": "Set validator_key.json account_id only (NEAR pool). Never writes secret_key or broadcasts create_staking_pool.",
-      "args": ["--id", "--pool-slug", "--account-id", "--confirm", "--restart", "--execute"],
+      "args": [
+        "--id",
+        "--pool-slug",
+        "--account-id",
+        "--confirm",
+        "--restart",
+        "--execute"
+      ],
       "example": "YSK_EXECUTE=1 ysk-server validators near-account --id near-testnet-1 --pool-slug demo --confirm near-testnet-1 --execute --json"
     },
     {
@@ -1463,28 +1600,44 @@
       "name": "projects git",
       "risk": "write-host",
       "summary": "Git control: status/log/diff/refs (read), fetch/checkout/reset, HTTPS token or deploy key, inbound hook",
-      "args": ["--id", "--ref", "--token", "--deploy-key", "--pin-host"],
+      "args": [
+        "--id",
+        "--ref",
+        "--token",
+        "--deploy-key",
+        "--pin-host"
+      ],
       "example": "ysk-server projects git status --id UUID --json"
     },
     {
       "name": "projects git refs",
       "risk": "read",
       "summary": "List remote branches and tags (git ls-remote). No EXECUTE. Needs URL + token/key for private repos.",
-      "args": ["--id", "--git-url"],
+      "args": [
+        "--id",
+        "--git-url"
+      ],
       "example": "ysk-server projects git refs --id UUID --json"
     },
     {
       "name": "projects git diff",
       "risk": "read",
       "summary": "Show local Git diff --stat (excludes .env). No EXECUTE.",
-      "args": ["--id"],
+      "args": [
+        "--id"
+      ],
       "example": "ysk-server projects git diff --id UUID --json"
     },
     {
       "name": "projects git hook",
       "risk": "write-panel",
       "summary": "Enable/rotate/disable inbound POST /api/v1/hooks/git/:id (HMAC or X-YSK-Git-Hook). Operator pastes URL into GitHub/Gitea/GitLab. Not Slack.",
-      "args": ["--id", "--enable", "--rotate", "--disable"],
+      "args": [
+        "--id",
+        "--enable",
+        "--rotate",
+        "--disable"
+      ],
       "example": "ysk-server projects git hook --id UUID --enable --json"
     },
     {
@@ -1497,7 +1650,10 @@
       "name": "migrate orphan-homes",
       "risk": "write-host",
       "summary": "List leftover project homes; delete only with --path --confirm and YSK_EXECUTE=1",
-      "args": ["--path", "--confirm"],
+      "args": [
+        "--path",
+        "--confirm"
+      ],
       "example": "ysk-server migrate orphan-homes --json"
     },
     {
@@ -1505,6 +1661,208 @@
       "risk": "read",
       "summary": "Read-only leftover probe (Apache default, nginx catch-all, vsftpd, Dovecot TLS, stale ~/.npm-global). Overlay does not rewrite those files.",
       "example": "ysk-server hosting leftovers --json"
+    },
+    {
+      "name": "projects env",
+      "risk": "write-panel",
+      "summary": "List, set, or delete encrypted project .env variables",
+      "args": [
+        "--id",
+        "--set",
+        "--unset"
+      ],
+      "example": "ysk-server projects env --id UUID --set NODE_ENV=production --json"
+    },
+    {
+      "name": "projects quota",
+      "risk": "write-host",
+      "summary": "Inspect or set project disk and resource quotas",
+      "args": [
+        "--id",
+        "--disk-mb"
+      ],
+      "example": "ysk-server projects quota --id UUID --disk-mb 2048 --json"
+    },
+    {
+      "name": "docker restart",
+      "risk": "write-host",
+      "summary": "Restart a Docker container",
+      "args": [
+        "--container"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server docker restart --container demo --execute --json"
+    },
+    {
+      "name": "docker rm",
+      "risk": "write-host",
+      "summary": "Remove a stopped Docker container",
+      "args": [
+        "--container",
+        "--force"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server docker rm --container demo --execute --json"
+    },
+    {
+      "name": "docker pull",
+      "risk": "write-host",
+      "summary": "Pull an image from a container registry",
+      "args": [
+        "--image"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server docker pull --image nginx:alpine --execute --json"
+    },
+    {
+      "name": "docker rmi",
+      "risk": "write-host",
+      "summary": "Remove a local Docker image",
+      "args": [
+        "--image"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server docker rmi --image nginx:alpine --execute --json"
+    },
+    {
+      "name": "docker compose up",
+      "risk": "write-host",
+      "summary": "Start or update a managed Docker Compose stack under /var/lib/ysk-server/compose/<project>",
+      "args": [
+        "--project"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server docker compose up --project my-app --execute --json"
+    },
+    {
+      "name": "docker compose down",
+      "risk": "write-host",
+      "summary": "Stop a managed Docker Compose stack",
+      "args": [
+        "--project"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server docker compose down --project my-app --execute --json"
+    },
+    {
+      "name": "docker compose logs",
+      "risk": "read",
+      "summary": "Read recent logs from a Docker Compose stack",
+      "args": [
+        "--project",
+        "--tail"
+      ],
+      "example": "ysk-server docker compose logs --project my-app --json"
+    },
+    {
+      "name": "docker compose rm",
+      "risk": "write-host",
+      "summary": "Remove a Docker Compose stack",
+      "args": [
+        "--project"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server docker compose rm --project my-app --execute --json"
+    },
+    {
+      "name": "db dump",
+      "risk": "write-host",
+      "summary": "Export SQL database dump (MariaDB, MySQL, or PostgreSQL via runuser -u postgres)",
+      "args": [
+        "--engine",
+        "--db",
+        "--out"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server db dump --engine postgres --db appdb --execute --json"
+    },
+    {
+      "name": "db import",
+      "risk": "write-host",
+      "summary": "Import SQL dump into MariaDB, MySQL, or PostgreSQL (sandboxed backup path check)",
+      "args": [
+        "--engine",
+        "--db",
+        "--file"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server db import --engine mariadb --db appdb --file /var/backups/ysk/appdb.sql --execute --json"
+    },
+    {
+      "name": "db temp-users",
+      "risk": "write-host",
+      "summary": "List, create, or revoke time-limited temporary SQL users",
+      "args": [
+        "--engine",
+        "--db",
+        "--ttl-minutes"
+      ],
+      "example": "ysk-server db temp-users list --engine mariadb --json"
+    },
+    {
+      "name": "db remote-hosts",
+      "risk": "write-panel",
+      "summary": "List, add, test, or remove external SQL database hosts",
+      "example": "ysk-server db remote-hosts list --json"
+    },
+    {
+      "name": "users create",
+      "risk": "write-panel",
+      "summary": "Create a panel user account (immediately active in running daemon via StoreSession sync)",
+      "args": [
+        "--username",
+        "--password",
+        "--role"
+      ],
+      "example": "ysk-server users create --username ops1 --password StrongPass!2026 --role operator --json"
+    },
+    {
+      "name": "users delete",
+      "risk": "write-panel",
+      "summary": "Delete a panel user account (cannot delete last admin)",
+      "args": [
+        "--id",
+        "--username"
+      ],
+      "example": "ysk-server users delete --username ops1 --json"
+    },
+    {
+      "name": "rbac roles",
+      "risk": "read",
+      "summary": "List RBAC roles and granted capabilities",
+      "example": "ysk-server rbac roles --json"
+    },
+    {
+      "name": "rbac check",
+      "risk": "read",
+      "summary": "Check whether a user or role has a capability",
+      "args": [
+        "--user",
+        "--capability"
+      ],
+      "example": "ysk-server rbac check --user admin --capability projects.write --json"
+    },
+    {
+      "name": "rbac audit",
+      "risk": "read",
+      "summary": "Audit route and user RBAC capability assignments",
+      "example": "ysk-server rbac audit --json"
+    },
+    {
+      "name": "network ifaces",
+      "risk": "read",
+      "summary": "List host network interfaces and addresses",
+      "example": "ysk-server network ifaces --json"
+    },
+    {
+      "name": "backup run",
+      "risk": "write-host",
+      "summary": "Run an immediate project or control-plane backup (includes yskenc:v1: .env.enc + .sql)",
+      "args": [
+        "--project-id"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server backup run --project-id UUID --execute --json"
+    },
+    {
+      "name": "logs vacuum",
+      "risk": "write-host",
+      "summary": "Vacuum systemd journal logs by size or retention age",
+      "args": [
+        "--size",
+        "--time"
+      ],
+      "example": "YSK_EXECUTE=1 ysk-server logs vacuum --size 200M --execute --json"
     }
   ]
 }

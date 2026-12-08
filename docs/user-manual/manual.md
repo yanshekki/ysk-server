@@ -32,6 +32,8 @@ export YSK_EXECUTE=1   # as root for systemd/nginx
 ysk-server projects create --name demo --domain demo.example.com --runtime node --create-dns --create-mail --json
 ysk-server projects deploy --id <UUID> --execute --json
 ysk-server nginx sync --execute --json
+# Releases & atomic rollback: GET /api/v1/projects/:id/releases, POST .../rollback
+# PHP projects auto-detect host PHP-FPM Unix sockets (fastcgi_pass unix:...)
 # Git control: projects git status|fetch|checkout|reset; inbound hook is POST /api/v1/hooks/git/:id (not Slack)
 ```
 
@@ -113,19 +115,21 @@ ysk-server readiness --json
 | Task | Command / UI |
 |------|----------------|
 | Readiness | `readiness --json` / System → Readiness |
-| Logs | `logs query …` / Log Center |
+| Logs & live stream | `logs query …` · `logs vacuum` / Log Center (SSE live stream) |
+| Metrics & alerts | `host metrics --json` / Metrics (30s Sparklines + Telegram/Slack/Discord/Webhook alerts) |
+| Docker & Compose | `docker status` · `docker compose ls\|up\|down\|logs` / Docker |
 | Host packages | `updates inventory` |
 | Product self-update | `update --apply` or `install.sh --upgrade` |
-| Sessions / keys | `security sessions` · `security api-keys` |
+| Sessions / keys / Passkeys | `security sessions` · `security api-keys` / Security |
 | FTP | `ftp accounts list` |
 | Runtimes | `runtimes list` |
 
 ## Safety reminders
 
-- Dry-run default on host mutations.  
-- `written` ≠ `applied`.  
-- Fail-closed without EXECUTE/root is normal.  
-- Panel-only surfaces: terminal PTY, VNC canvas, Host Browse, file preview.
+- Dry-run default on host mutations (`YSK_EXECUTE=1` + `--execute` required; `exit 3` when blocked).  
+- `written` ≠ `applied`; CLI store mutations auto-sync live with the running `ysk-server serve` daemon (`StoreSession` reload) without restarting the service.  
+- Fail-closed without EXECUTE/root is normal; in-panel AI `ToolExecutor` is confined to `<dataDir>/workspace`.  
+- Panel-only surfaces: terminal PTY, VNC canvas, Host Browse, file preview (responsive across Mobile `390px`, Tablet `768px`/`1024px`, and Desktop `1440px+`).
 
 Full CLI: [../cli/reference.md](../cli/reference.md).  
 Parity: [../cli/panel-parity-matrix.md](../cli/panel-parity-matrix.md).

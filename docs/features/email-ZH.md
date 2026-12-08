@@ -32,6 +32,7 @@
 | 每域反垃圾／限速 | `ysk-server email policy --domain …` | write-host | 寫 Rspamd 對應表；`--execute` 才複製到 `/etc` |
 | 佇列列表／清空 | `ysk-server email queue list\|flush` | read／write-host | 列表為讀取探測；清空需 `--execute` |
 | 中繼讀取／套用 | `ysk-server email relay get\|apply --host …` | write-host | execute 時套用系統 |
+| DKIM／網頁郵件 | `ysk-server email dkim\|webmail …` | write-host | 預設網頁郵件版本：SnappyMail **3.2.1**（PHP ≥ 8.2）、Roundcube **1.7.7** |
 
 ## CLI 速查
 

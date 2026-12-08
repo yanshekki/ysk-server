@@ -32,6 +32,8 @@ export YSK_EXECUTE=1   # systemd／nginx 通常需 root
 ysk-server projects create --name demo --domain demo.example.com --runtime node --create-dns --create-mail --json
 ysk-server projects deploy --id <UUID> --execute --json
 ysk-server nginx sync --execute --json
+# 版本快照與一鍵原子回滾：GET /api/v1/projects/:id/releases、POST .../rollback
+# PHP 專案自動偵測主機 PHP-FPM Unix Socket（fastcgi_pass unix:...）
 # Git 控制：projects git status|fetch|checkout|reset；入站 hook 為 POST /api/v1/hooks/git/:id（不是 Slack）
 ```
 
@@ -113,19 +115,21 @@ ysk-server readiness --json
 | 任務 | 命令／介面 |
 |------|------------|
 | 就緒 | `readiness --json`／系統 → 就緒 |
-| 日誌 | `logs query …`／日誌中心 |
+| 日誌與即時串流 | `logs query …` · `logs vacuum`／日誌中心（SSE 即時串流） |
+| 主機指標與告警 | `host metrics --json`／主機指標（30 秒趨勢圖 + Telegram／Slack／Discord／Webhook 告警） |
+| Docker 與 Compose | `docker status` · `docker compose ls\|up\|down\|logs`／Docker |
 | 主機套件 | `updates inventory` |
 | 產品本體更新 | `update --apply` 或 `install.sh --upgrade` |
-| 工作階段／金鑰 | `security sessions` · `security api-keys` |
+| 工作階段／金鑰／Passkey | `security sessions` · `security api-keys`／帳號安全 |
 | FTP | `ftp accounts list` |
 | 執行環境 | `runtimes list` |
 
 ## 安全提醒
 
-- 主機變更預設試跑。  
-- 已寫入 ≠ 已套用。  
-- 無 EXECUTE／root 時 fail-closed 屬正常。  
-- 僅面板介面：終端 PTY、VNC 畫布、Host Browse、檔案預覽。  
+- 主機變更預設試跑（真實套用須同時具備 `YSK_EXECUTE=1` 與 `--execute`，未啟用時回傳 `exit 3`）。  
+- 已寫入 ≠ 已套用；CLI 寫入狀態庫會經 `StoreSession` 自動重新載入機制與執行中的 `ysk-server serve` 即時同步，無須重啟服務。  
+- 無 EXECUTE／root 時 fail-closed 屬正常；面板內建 AI `ToolExecutor` 檔案操作嚴格限制於 `<dataDir>/workspace` 沙箱。  
+- 僅面板介面：終端 PTY、VNC 畫布、Host Browse、檔案預覽（全面支援手機 `390px`、平板 `768px`／`1024px` 與電腦 `1440px+` 響應式瀏覽）。  
 
 完整 CLI：[../cli/reference-ZH.md](../cli/reference-ZH.md)。  
 對等：[../cli/panel-parity-matrix-ZH.md](../cli/panel-parity-matrix-ZH.md)。

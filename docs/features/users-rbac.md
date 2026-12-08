@@ -22,10 +22,10 @@ Control-plane **users**, **packages** (plans), and **RBAC** policy inspection.
 
 | Panel action | CLI | Risk | Notes |
 |--------------|-----|------|-------|
-| Users list/create | `ysk-server users list\|create …` | write-panel | `--totp 0\|1` |
+| Users CRUD | `ysk-server users list\|create\|delete\|passwd\|role …` | write-panel | `--totp 0\|1`; live-synced to running daemon via `StoreSession` |
 | User 2FA status / clear | `ysk-server users totp\|totp-clear --user NAME` | write-panel | Clear needs `--confirm-username` |
-| Packages list | `ysk-server packages list` | read | |
-| RBAC list/show/audit | `ysk-server rbac list\|show\|audit` | read | |
+| Packages CRUD | `ysk-server packages list\|create\|update\|delete` | write-panel | Control-plane hosting quota plans |
+| RBAC roles / check / audit | `ysk-server rbac list\|roles\|capabilities\|check\|show\|audit` | read | Central route guards enforce capabilities on both `GET` and mutating routes (`users.impersonate` precedes `users.manage`) |
 
 ## CLI quick start
 

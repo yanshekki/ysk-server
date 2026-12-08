@@ -1,113 +1,113 @@
-# 伺服器管理員：生產上線 Checklist
+# Server administrator: production go-live checklist
 
 > Language: English | [中文](./admin-ops-checklist-ZH.md)
 
-> **最短路徑：** 見 [go-live.md](./go-live.md)（一頁 go-live）。
+> **Shortest path:** See [go-live.md](./go-live.md) (one-page go-live).
 
-YSK 是 **Admin 控制面**。生產能力取決於 **root + `YSK_EXECUTE=1`**。  
-記住：**寫入管理檔 ≠ 已套用到系統 ≠ 對外可連**。
+YSK Server is an **Admin control plane**. Live host mutations depend on **root + `YSK_EXECUTE=1`**.  
+Remember: **writing staged files (`written`) ≠ applied to `/etc` (`applied`) ≠ publicly reachable (`online`)**.
 
-## 0b. 安全加固（setup / readiness）
+## 0b. Security hardening (`setup` / `readiness`)
 
-- [ ] `setup` 使用 **強密碼**（非 `admin`）；本地 dev 先可用 `--allow-insecure-defaults`
-- [ ] 登入若見 `mustChangePassword` → 立即改密
-- [ ] admin **2FA**；可選 `security.require_admin_totp_strict=1`
-- [ ] listen 預設 **127.0.0.1**；`0.0.0.0` 要有 UFW / reverse proxy
-- [ ] `dataDir` `chmod 750`；readiness 項 `admin-password` / `datadir-perms` / `listen-bind`
+- [ ] Run `setup` with a **strong password** (never `admin`); `--allow-insecure-defaults` is for local dev only
+- [ ] If `/login` flags `mustChangePassword` → change password immediately
+- [ ] Enable admin **panel 2FA** and/or **WebAuthn Passkey**; optionally set `security.require_admin_totp_strict=1`
+- [ ] Default listener **127.0.0.1**; public `0.0.0.0` must be protected by UFW / HTTPS TLS
+- [ ] `dataDir` `chmod 750` (`ysk.json` enforced `0600`); readiness checks `admin-password` / `datadir-perms` / `listen-bind`
 
-## 0. 模式
+## 0. Operating modes
 
-| 模式 | 條件 | 期望 |
-|------|------|------|
-| degraded | 非 root 或無 EXECUTE | 可玩 UI／dataDir；系統套用會 blocked |
-| production_capable | root + `YSK_EXECUTE=1` | useradd、systemd、nginx reload、FPM、郵件／DB apply |
+| Mode | Condition | Expected behavior |
+|------|-----------|-------------------|
+| `degraded` | Non-root or `YSK_EXECUTE` off | UI and `dataDir` writes work; live host apply returns `blocked` |
+| `production_capable` | root + `YSK_EXECUTE=1` | `useradd`, systemd, `nginx -t` + reload, PHP-FPM, mail/DB apply |
 
 ```bash
-# 建議生產
+# Recommended production check
 export YSK_EXECUTE=1
-# 以 root 跑 control plane（systemd unit）
+# Run control plane as root (systemd unit)
 ysk-server readiness --data-dir /var/lib/ysk-server --json
-# productionReady 應為 true（nginx + node 在 PATH 等）
+# productionReady should be true (nginx + node on PATH, etc.)
 ```
 
-## 1. 控制面
+## 1. Control plane
 
-- [ ] `dataDir` 存在且可寫（例 `/var/lib/ysk-server`）
-- [ ] `ysk-server serve` 或 systemd unit 已 enable
-- [ ] 管理員密碼已改；建議開 **安全 → 2FA**
-- [ ] 面板埠（預設 API 9287／Vite 開發 9173）已防火牆允許
+- [ ] `dataDir` exists and is writable (e.g. `/var/lib/ysk-server`)
+- [ ] `ysk-server serve` or `ysk-server.service` systemd unit is enabled and active
+- [ ] Admin password rotated; **Security → 2FA / Passkeys** configured
+- [ ] Panel port (default `9287`; Vite dev `9173`) permitted or restricted appropriately in UFW
 
-## 2. 架站主路徑（專案）
+## 2. Primary site workflow (Projects)
 
-- [ ] 建專案 → **資源** 建立系統用戶（`ysks_*` + `/home/ysk-server-{id}`）
-- [ ] 執行環境已安裝對應 toolchain（Node/PHP/…）
-- [ ] **部署** 成功；notes 無「degraded 當 production」誤解
-- [ ] **網絡** 發佈 Nginx；`nginx -t` + reload（需 EXECUTE）
-- [ ] SSL：LE 或上傳；到期可在 Dashboard 見
-- [ ] PHP：全域 php.ini 已儲存；要系統 conf.d 再「套用到系統」；專案覆寫後重新 FPM／部署
+- [ ] Create project → **Isolation** provisions dedicated Linux user (`ysks_*` + `/home/ysk-server-{id}`)
+- [ ] Target runtime toolchain installed (`Node`, `PHP`, `Python`, `Go`, `Rust`, `Java`, `Kotlin`, `Bun`, or `static`)
+- [ ] **Deploy** succeeds (Node builds into `releases/<ts>` snapshots with 1-click rollback; PHP auto-detects PHP-FPM Unix sockets)
+- [ ] **Network** publishes Nginx (`nginx -t` + reload with `YSK_EXECUTE=1`)
+- [ ] SSL issued via Let's Encrypt or uploaded; expiry tracked on Dashboard and proactive alerts
+- [ ] PHP `php.ini` tuning saved and applied to system FPM pools when customized
 
-**勿用**「執行環境 → PHP → FPM／站點」當每站主流程（嗰個是系統 demo／工具）。
+Do **not** use the standalone runtime diagnostic tools in place of `/projects` for production site hosting.
 
-## 2b. IPv4 + IPv6 雙棧
+## 2b. IPv4 + IPv6 dual-stack
 
-公網邊緣（Nginx／UFW／DNS／防護）支援 **IPv4 與 IPv6**；專案應用進程仍綁 `127.0.0.1`（本機上游，刻意不做公網 `::`）。
+Public edges (`Nginx`, `UFW`, `DNS`, `Defense`) support **IPv4 and IPv6**; project app upstreams still bind `127.0.0.1` (loopback upstream by design, never public `::`).
 
-- [ ] 主機已獲公網 IPv6（或至少 loopback `::1` 測本地）
-- [ ] `/etc/default/ufw` 內 **`IPV6=yes`**（否則 UFW 規則可能只寫 v4）
-- [ ] Nginx 站點 conf 含 `listen 80` **與** `listen [::]:80`（HTTPS 同理 443）— `nginx -t` 後 reload
-- [ ] DNS：有 v6 時 apex／www／mail 加 **AAAA**；SPF 可加 `ip6:`
-- [ ] 防護中心：白名單／手動 ban 可填 v6 或 CIDR（例 `2001:db8::/32`）
-- [ ] CF-only 檔含 **IPv4 + IPv6** CF 段（腳本 notes 會標段數）
-- [ ] FTPS：預設僅 IPv4；要 v6 時在服務頁選「IPv6（可 mapped）」再套用
-- [ ] 郵件 Postfix 管理檔 `inet_protocols = all`
-- [ ] 驗證：`curl -4` / `curl -6` 打站；`ufw status` 見 v6 規則
+- [ ] Host has public IPv6 (or loopback `::1` for local verification)
+- [ ] `/etc/default/ufw` has **`IPV6=yes`**
+- [ ] Nginx vhost includes both `listen 80` and `listen [::]:80` (same for `443`) — `nginx -t` + reload
+- [ ] DNS zones publish **AAAA** records for apex / `www` / `mail` when IPv6 is present; SPF includes `ip6:`
+- [ ] Defense Center allowlists and manual bans accept IPv6 addresses and CIDRs (e.g. `2001:db8::/32`)
+- [ ] Cloudflare-only firewall mode includes **IPv4 + IPv6** Cloudflare prefixes
+- [ ] FTPS defaults to IPv4; opt into IPv6 in FTPS service settings when required
+- [ ] Managed Postfix config uses `inet_protocols = all`
+- [ ] Verify with `curl -4` / `curl -6` and confirm v6 entries in `ufw status`
 
-**勿**把 Node／PHP 上游改成公網 IPv6 listen；保持 reverse proxy → `127.0.0.1:PORT`。
+Never expose raw Node/PHP upstream ports directly on public IPv6; keep Nginx reverse proxy → `127.0.0.1:PORT` / Unix socket.
 
-## 3. DNS／外網
+## 3. DNS / external network
 
-- [ ] 面板 zone 已寫；**權威** named/pdns 已 reload（或 registrar 指到本機）
-- [ ] A/AAAA／必要 CNAME 在 **registrar 或權威** 正確
-- [ ] 郵件：MX、SPF、DKIM、DMARC 記錄已加（見 DNS external checklist）
+- [ ] Panel DNS zone written; authoritative PowerDNS/BIND reloaded (on Ubuntu 24.04+, `install.sh` auto-disables `DNSStubListener` on port 53)
+- [ ] `A` / `AAAA` / `CNAME` records published at your registrar or authoritative DNS
+- [ ] Mail `MX`, `SPF`, `DKIM`, and `DMARC` published (see DNS external checklist)
 
-## 4. 郵件（若用）
+## 4. Email (when used)
 
-- [ ] 郵件套用／bootstrap 已跑（EXECUTE）
-- [ ] postfix/dovecot **is-active**
-- [ ] **PTR／Port 25** 由主機商處理（面板不自動搞 deliverability）
-- [ ] 測本地投遞；國際投遞另驗
+- [ ] Mail bootstrap / apply executed (`YSK_EXECUTE=1`)
+- [ ] `postfix` and `dovecot` units are `active`
+- [ ] **PTR / Port 25** configured with your hosting provider (or outbound SMTP relay configured)
+- [ ] Local delivery verified; external deliverability checked via `ysk-server email deliverability`
 
-## 5. 資料庫
+## 5. Databases
 
-- [ ] 引擎服務 running
-- [ ] provision 成功 **或** 已手動跑面板給出的 SQL
-- [ ] 應用連線字串用專案隔離憑證
+- [ ] Engine service (`MariaDB`, `MySQL`, `PostgreSQL`, `Redis`) running
+- [ ] Database and isolated user provisioned (`PostgreSQL` uses `runuser -u postgres`)
+- [ ] Application `.env` uses project-scoped database credentials
 
-## 6. 備份／Cron
+## 6. Backups / Cron
 
-- [ ] **備份 → 操作** 跑一次「備份所有專案」（0 專案＝無事可做，不算失敗）
-- [ ] 下載／還原抽測
-- [ ] 「登記每日排程」後到 **Cron → 狀態 → 安裝到系統 crontab**
-- [ ] 確認指令含：`ysk-server backup all --data-dir '…'`
-- [ ] （可選）restic：啟用 + **必填 password** + PATH 有 `restic`
+- [ ] Run an initial backup via **Backups** or `ysk-server backup run` (includes encrypted `.env.enc` + `.sql` dump)
+- [ ] Test archive download and dry-run / full restore
+- [ ] Register daily backup schedule and install into system `crontab` under **Cron**
+- [ ] Optional Restic / S3 / SFTP remote target configured (`yskenc:v1:` encrypted secrets passed via `env`)
+- [ ] Optional proactive alert channels (Telegram / Slack / Discord / HMAC Webhook) configured on `/metrics`
 
-## 7. 安全
+## 7. Host security
 
-- [ ] 防火牆／Fail2ban 已套用（EXECUTE）
-- [ ] SFTP：sshd 片段已安裝（若用金鑰登專案用戶）
-- [ ] API keys 僅給自動化；不入 git
+- [ ] UFW firewall and Fail2ban applied (`YSK_EXECUTE=1`)
+- [ ] SFTP `sshd` snippet installed if using jailed project SFTP keys (`root` and system UIDs are blocked)
+- [ ] API keys scoped to automation only and never committed to Git
 
-## 8. 誠實驗收
+## 8. Honest verification states
 
 ```text
-written  — dataDir 有檔
-applied  — /etc 或 systemctl 已變
-online   — 埠正在監聽、HTTP 200、郵件可投
+written  — staged artifact saved under dataDir
+applied  — /etc config or systemd unit updated and reloaded
+online   — port listening, HTTP 200 healthy, mail/DB answering
 ```
 
-任何一步 notes 寫 blocked／requiresRoot／requiresExecute → **先滿足權限再重試**，不要當成 UI bug。
+Whenever `notes` report `blocked`, `requiresRoot`, or `requiresExecute` → **grant the required host privilege and retry**; never treat fail-closed protection as a UI bug.
 
-## 相關
+## Related
 
 - [spec-readiness.md](./spec-readiness.md)  
 - [root-apply.md](./root-apply.md)  
@@ -115,7 +115,6 @@ online   — 埠正在監聽、HTTP 200、郵件可投
 - [backup.md](./backup.md)  
 - [runtime-tuning.md](./runtime-tuning.md)  
 
-## Selection-first 表單
-- 可枚舉用 radio/checkbox/select；禁止無必要手打
-- 密碼／域名／IP／指令／PEM 才用 text
-
+## Selection-first forms
+- Enumerable options use `radio` / `checkbox` / `select` rather than free-text entry
+- Free-text inputs are reserved for passwords, domains, IPs, custom commands, and PEM blocks

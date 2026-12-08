@@ -12,9 +12,9 @@ Interactive **Chromium session UI** for browsing from the control plane (panel-o
 
 | Item | Value |
 |------|--------|
-| Route | Host Browse UI |
+| Route | `/browse` |
 | Nav key | `hostBrowse` |
-| Main actions | Session list · open browser surface |
+| Main actions | Session list · open browser surface · mobile soft-keyboard (`⌨`) & touch-drag wheel forwarding |
 | Capability | Host browse |
 | RBAC | Operators |
 

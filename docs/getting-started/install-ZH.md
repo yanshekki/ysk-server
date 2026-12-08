@@ -2,7 +2,7 @@
 
 > 語言：中文 | [English](./install.md)
 
-安裝 **YSK Server**（控制平面 CLI `ysk-server`）以及**你揀的主機軟件套餐**（網頁、資料庫、郵件、DNS、FTP、防禦、語言工具鏈）。
+安裝 **YSK Server**（控制平面 CLI `ysk-server`）以及**所選主機軟件套餐**（網頁、資料庫、郵件、DNS、FTP、防禦、語言工具鏈）。
 
 | 項目 | 說明 |
 |------|------|
@@ -17,16 +17,16 @@
 
 **誠實原則：** 會裝套件；**多數服務不會強制啟用**。真正套用仍要 **root** + **`YSK_EXECUTE=1`**。見 [../architecture/ops-honesty-ZH.md](../architecture/ops-honesty-ZH.md)。
 
-`install.sh` 會 stub `npx only-allow`，避免 `ip-set@3` 令 `npm install -g` 失敗。**唔好**只用 `--ignore-scripts`，否則 `@simplewebauthn/server` 可以係空目錄，`ysk-server setup`／`--version` 會崩潰。安裝程式會先移走殘留嘅全域 `ysk-server` 目錄，再跑 `npm install -g`（舊目錄加 `bufferutil` 嘅 `node-gyp-build` 會失敗）。若 npm 仍然失敗，會重試，有現成 CLI 就 overlay 運行中嘅樹。全新 `--from-source` 會保留 pnpm workspace 樹，**不會**把已發布的 tarball overlay 到 `apps/server`（否則會用沒有 nested `maxmind` 等 core 執行時依賴的 bundled 副本取代 `ysk-server-core`）。`--upgrade` 同面板自我更新仍會 overlay，然後 `npm install --omit=dev`，等呢啲 flattened 依賴落到 bundled 套件旁邊。
+`install.sh` 會預置 `npx only-allow` 替身，避免 `ip-set@3` 導致 `npm install -g` 中斷。**切勿**單獨使用 `--ignore-scripts`，否則 `@simplewebauthn/server` 可能為空目錄，導致 `ysk-server setup`／`--version` 失敗。安裝程式在執行 `npm install -g` 前會先移走殘留的全域 `ysk-server` 目錄（舊目錄混入 `bufferutil` 與 `node-gyp-build` 會失敗）；若 npm 仍然失敗會自動重試，已有 CLI 時則覆疊至執行目錄。全新 `--from-source` 會保留 pnpm workspace 結構，**不會**把已發佈 tarball 覆疊到 `apps/server`（否則會使 `ysk-server-core` 無法解析 `maxmind` 等核心執行期依賴）。`--upgrade` 與面板自我更新則在覆疊後執行 `npm install --omit=dev` 補齊扁平依賴。
 
-產品要求 **Node.js 22+**。插件用現行主版本（WebTorrent **3.x**）。若主機仲係 Node 20，安裝程式會**升級 Node** 到目前 LTS（24.x），唔會為遷就舊 Node 而釘死舊插件。全域 pnpm 釘在 **9.15.9**（同 `packageManager`），唔會裝 `pnpm@latest`。主機已有 pnpm 11.x 就留住。唔會裝 pnpm 12。`node-gyp-build` 釘在 **4.8.4**，而且唔再用 `--force` 安裝。`install/checksums.sha256` 下載到就會核對；設 `YSK_INSTALL_REQUIRE_CHECKSUMS=1` 就會拒絕沒有這份檔的來源。
+產品要求 **Node.js 22+**，外掛維持現行主版本（WebTorrent **3.x**）。若主機仍為 Node 20，安裝程式會**自動升級 Node** 至目前 LTS（24.x）。全域 pnpm 固定為 **9.15.9**（與 `packageManager` 一致），主機既有 pnpm 11.x 會保留，不會安裝 pnpm 12。`node-gyp-build` 固定為 **4.8.4** 且不使用 `--force`。可取得 `install/checksums.sha256` 時會自動校驗雜湊；設定 `YSK_INSTALL_REQUIRE_CHECKSUMS=1` 可強制要求校驗檔。
 
-可選 apt 套件用 `--no-remove`，唔會拆走已裝嘅 MariaDB 或 MySQL。SQL 客戶端跟你揀嘅引擎（`mariadb-client` 或 `mysql-client`）。Ubuntu 嘅 `mysql-client` 同 MariaDB 衝突，唔可以喺 MariaDB 主機當「可選」來裝。
+可選 apt 套件一律附加 `--no-remove`，避免誤拆已安裝的 MariaDB 或 MySQL。SQL 客戶端依所選引擎安裝（`mariadb-client` 或 `mysql-client`），避免 Ubuntu 上 `mysql-client` 與 MariaDB 衝突。
 
-驗證會認 Ubuntu PostgreSQL 嘅版本目錄（`/usr/lib/postgresql/*/bin/postgres`）。伺服器二進位唔喺 `PATH` 上；`psql` 先喺。`postgresql` unit 係 active 即代表伺服器已裝好。
+驗證支援 Ubuntu PostgreSQL 版本目錄（`/usr/lib/postgresql/*/bin/postgres`）；`postgresql` unit 處於 active 即視為已安裝。在 Ubuntu 24.04+ 安裝 `dns` 套餐（PowerDNS）時，安裝程式會自動停用 `systemd-resolved` 的 53 埠監聽（`DNSStubListener=no`）並補齊 `/etc/hosts` 主機名紀錄，確保 `pdns-server` 順利啟動（`fail=0`）。PHP 套件源會自動按 Ubuntu（`ppa:ondrej/php`）與 Debian（`packages.sury.org`）分流；租戶 Node 執行環境經 SHA-256 校驗後獨立安裝於 `/usr/local/ysk/node/<version>`，絕不覆寫主機 `/usr/bin/node` 或 `/usr/local/bin/node`。
 
-**日誌：** `/var/log/ysk-server/install-*.log`（root）或 `~/.ysk/logs/`。  
-**Manifest：** `$dataDir/stack-manifest.json`（uninstall 靠呢份）。
+**日誌：** `/var/log/ysk-server/install-*.log`（root 下強制 `0600` 權限，並自動遮罩 `--admin-password` 參數）或 `~/.ysk/logs/`。  
+**狀態與清單：** `$dataDir/ysk.json`（強制 `0600`）與 `$dataDir/stack-manifest.json`（供 `uninstall.sh` 追蹤已裝組件）。
 
 ### HTTPS 引導（首次用 IP 登入）
 

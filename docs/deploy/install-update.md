@@ -1,41 +1,57 @@
-# Install and update
+# Install, update, and uninstall
 
 > Language: English | [中文](./install-update-ZH.md)
 
-Install monorepo or package; use `ysk-server setup` and `ysk-server update`.
+## Supported platforms & bootstrap (`v1.3.0`)
+
+`install.sh` supports **Ubuntu 22.04 LTS, Ubuntu 24.04 LTS, and Ubuntu 26.04** (continuously verified in `.github/workflows/install-matrix.yml` and full-stack Ubuntu 24.04 VM validation) as well as Debian hosts, with **Node.js >= 22**.
 
 ```bash
-pnpm install && pnpm build
-ysk-server setup --data-dir /var/lib/ysk --json
-ysk-server update --check --json
+# Recommended non-interactive production stack (control-plane + web + database + defense)
+sudo ./install.sh --non-interactive --plan recommended
+
+# Full stack or source checkout build
+sudo ./install.sh --non-interactive --plan full
+sudo ./install.sh --non-interactive --plan minimal --from-source
 ```
+
+Key `v1.3.0` installer safeguards:
+
+- **PowerDNS & port 53 auto-remediation:** Automatically sets `DNSStubListener=no` on `systemd-resolved` and reconciles `/etc/hosts` hostname entries so PowerDNS starts cleanly on port 53.
+- **Distro-aware PHP & SQL setup:** Uses `ppa:ondrej/php` on Ubuntu and `packages.sury.org` on Debian; runs PostgreSQL bootstrap and `pg_dump` via `runuser -u postgres`; removes deprecated `tcp_wrappers=YES` from `vsftpd`.
+- **`0600` masked logs & state:** Installer logs under `/var/log/ysk-server/install-*.log` mask `--admin-password` and enforce **`0600`** permissions; `<dataDir>/ysk.json` (default `/var/lib/ysk-server/ysk.json` for root) also enforces **`0600`**.
+- **Isolated SHA-256 verified tenant runtimes:** Tenant Node.js runtimes verify official SHA-256 tarballs against `install/checksums.sha256` and install under **`/usr/local/ysk/node/<ver>`**, keeping `/usr/local/bin` and the control plane's Node.js runtime completely isolated from tenant runtime installs.
 
 See [../getting-started/install.md](../getting-started/install.md).
 
-## Panel self-update
+## Panel self-update & CLI upgrade
 
-`ysk-server update --apply` and **Updates → 套用面板更新** overlay the official `ysk-server` npm tarball onto the running ExecStart tree, then restart `ysk-server.service`. This does not require `npm install -g`.
+`ysk-server update --apply` and **Updates → Apply Panel Update** overlay the official `ysk-server` npm tarball (`1.3.0`) onto the running `ExecStart` directory, install flattened production dependencies (`npm install --omit=dev`), and restart `ysk-server.service`.
 
-Escape hatch when the live panel cannot apply itself:
+If the panel cannot reach itself, run the product-only upgrade escape hatch:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.sh | bash -s -- --upgrade
+curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.sh | sudo bash -s -- --upgrade
 ```
 
-`--upgrade` is **product only** (no apt, no MariaDB/MySQL). Do not use `--upgrade-stack` on a host that already has MySQL 8 data in `/var/lib/mysql`.
+`--upgrade` updates **only the YSK Server product** (it does not re-run `apt` or touch live MySQL/MariaDB data under `/var/lib/mysql`).
 
-## Panel updates UI
+## Panel Updates hub (`/updates`)
 
-- **Updates** (`/updates`) is the host-wide hub: panel npm + catalog services + runtimes + remaining apt. CLI: `ysk-server updates hub --json` (same `entries` as `GET /api/v1/updates`). `ysk-server update` is product self-update only.
-- The former **Software hub** (`/software`) redirects to `/updates`. Install software from each feature page.
-- The server runs job `updates.scan` on a configurable interval (default 24h): refresh inventory + panel check only — **no automatic apt upgrade**.
-- Sidebar badge counts pending package upgrades + panel update from `GET /api/v1/updates/summary`.
+- **Updates** (`/updates`, CLI `ysk-server updates hub --json`) unifies panel npm self-updates, catalog service upgrades, managed runtimes, and pending `apt` packages (`/software` redirects to `/updates`).
+- Background job `updates.scan` refreshes inventory every 24 hours by default without performing unattended `apt upgrade`.
+- Feature pages install or uninstall optional stack components over live SSE (`POST /api/v1/system/software/install` and `…/uninstall`) with a single clean `<SoftwareInstallBanner>` (suppressing duplicate `<SoftwareVersionBar>` cards beneath it) and `OpsStreamDock` progress tracking.
 
-## Feature install / uninstall
+## Zero-residue uninstall (`uninstall.sh`)
 
-- Feature pages use **one-click install** and **uninstall…** (`SoftwareInstallBanner` / `SoftwareVersionBar`).
-- Uninstall opens a wizard: impact list → keep/purge data policy → double confirm (checkbox + type `UNINSTALL`).
-- Install and uninstall stream logs over SSE; the **OpsStreamDock** (bottom-right) can be minimized while work continues.
-- APIs: `POST /api/v1/system/software/install`, `…/uninstall-preview`, `…/uninstall` (Accept `text/event-stream` for live log).
-- Default data policy is **keep** (remove packages, keep config/data). **purge** deletes allowlisted paths only.
-- Needs `YSK_EXECUTE` + root; otherwise responses are honestly `blocked`.
+`uninstall.sh` removes selected bundles/components or wipes the entire stack based on `$dataDir/stack-manifest.json`:
+
+```bash
+# Remove all managed services + CLI/systemd unit, keeping databases & site data
+sudo ./uninstall.sh --all --remove-product --keep-data --yes
+
+# Complete zero-residue wipe (purges packages, CLI binary, systemd unit, and /var/lib/ysk-server)
+sudo ./uninstall.sh --all --remove-product --purge-data --yes
+```
+
+In `v1.3.0`, teardown ordering stops services and removes product binaries before purging allowlisted data paths so zero binary or `/var/lib/ysk-server` residue remains. See [../getting-started/uninstall.md](../getting-started/uninstall.md).

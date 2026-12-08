@@ -45,7 +45,8 @@ ysk-server runtimes switch --kind node --version 20 --execute --json
 ## 誠實邊界
 
 - 無 EXECUTE 時，真實套件安裝會被阻擋。  
-- 切換／解除安裝受管版本可能需要 root。  
+- 租戶 Node.js 版本均經官方 SHA-256 校驗並獨立安裝於 `/usr/local/ysk/node/<version>`，絕不覆寫主機 `/usr/bin/node` 或 `/usr/local/bin/node`；PHP 套件源會自動依 Ubuntu（`ppa:ondrej/php`）與 Debian（`packages.sury.org`）分流。  
+- 全部 8 大語言執行環境透過單行橫向滑動 `WorkspaceSwitcher` 無縫切換；切換或解除安裝受管版本可能需要 root。  
 - 工具鏈就緒後仍須另行部署專案。  
 
 ## 僅面板 ⚠️

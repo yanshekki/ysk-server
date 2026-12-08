@@ -45,7 +45,8 @@ Full argv: [../cli/reference.md](../cli/reference.md#runtimes).
 ## Honesty
 
 - Install without EXECUTE is blocked for live packages.  
-- Switching/uninstalling managed versions may require root.  
+- Tenant Node.js versions are SHA-256 verified against official tarballs and installed under `/usr/local/ysk/node/<version>` without overwriting host `/usr/bin/node` or `/usr/local/bin/node`; PHP repositories automatically split between Ubuntu (`ppa:ondrej/php`) and Debian (`packages.sury.org`).  
+- All 8 language runtime workspaces connect via a unified single-row `WorkspaceSwitcher`; switching or uninstalling managed versions may require root.  
 - Deploy projects separately after toolchain is ready.  
 
 ## Panel-only ⚠️

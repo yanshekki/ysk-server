@@ -6,10 +6,11 @@
 
 | Goal | Rule |
 |------|------|
-| Coverage | **Each package** ≥ **90%** lines + functions + statements (`ysk-server-shared` locked; core/server/web floor rises as tests land) |
+| Coverage | **Each package** ≥ **90%** lines + functions + statements (`ysk-server-shared` locked; core/server/web floor rises as tests land; 547+ test files & 3,354+ unit/integration tests in v1.3.0) |
+| Governance gates | `pnpm gates` enforces 17 automated checks (`honesty:lint`, UI primitives/chrome/about-tab, `css:reuse` 0 disallowed inline styles, 13-locale `12,970`-key + placeholder parity, `cli-panel-parity --strict` 0 gaps, `no-external-assets`) plus `pnpm docs:bilingual` (100 EN/ZH doc pairs) |
 | Exports | Every runtime export has a test reference, or an entry in [coverage-exceptions.json](./coverage-exceptions.json) |
 | Honesty | Tests must catch fake success (`ok && blocked`, `applied` without host success) |
-| Web | Vitest + React Testing Library + happy-dom; mock `fetch` fixtures only — never mock away honesty |
+| Web & multi-viewport | Vitest 5 + React Testing Library + happy-dom (`mock fetch` fixtures only — never mock away honesty), complemented by Playwright multi-viewport responsive (`390×844`, `768×1024`, `1024×768`, `1440×900` = 240 renders, `0px` horizontal overflow) and Dark-mode/CSP (`0` violations) verification |
 
 ## Commands
 

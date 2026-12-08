@@ -1,56 +1,53 @@
-# 二次開發指南（Secondary development）
+# 二次開發指南
 
-語言：中文 | [English](./secondary-dev.md)
+> 語言：中文 | [English](./secondary-dev.md)
 
-## 層次（必須遵守）
+## 分層邊界
 
 ```
-packages/shared  → ErrorCodes, CapabilityId, DTO, list-query, i18n
-packages/core    → domain service / apply / HostExecutor
-apps/server      → thin HTTP: auth → validate → service → sendOpsResult | sendError
-apps/web         → 只用 shared DTO + feature api（不 import core）
+packages/shared  → ErrorCodes, CapabilityId, route-capabilities, DTO, dedupeOpsNotes, 13 語系
+packages/core    → 領域服務 / apply / JsonStore (reloadIfStale) / HostExecutor
+apps/server      → 薄層 HTTP/SSE + 59 CLI 處理器: RBAC → validate → service → sendOpsResult
+apps/web         → React 19 + TS 7 + Vite 8: shared DTO + Design System 2.0（嚴禁匯入 core）
 ```
 
-**唯一工作目錄（本 repo 約定）：** `/home/ki/文件/ysk-server/`
+所有開發均於儲存庫根目錄（`apps/*`、`packages/*`）進行，提交前必須通過 `pnpm build && pnpm typecheck && pnpm test && pnpm gates`。
 
-## 新增 HTTP 端點樣板
+## 新增 HTTP 與 CLI 功能檢查清單
 
-1. **Capability**：在 `packages/shared/src/capabilities.ts` + `route-capabilities.ts` 登記  
-2. **DTO**：`packages/shared/src/<domain>.ts`  
-3. **Core 邏輯**：`packages/core/src/...`（真實 apply，禁止 mock 成功）  
-4. **Route**：`apps/server/src/routes/<domain>.ts`  
+1. **權限能力與 RBAC：** 於 `packages/shared/src/capabilities.ts` 註冊 `CapabilityId`，並在 `packages/shared/src/route-capabilities.ts` 同步登記 **`GET_ROUTE_CAP_RULES`** 與 **`MUTATING_ROUTE_CAP_RULES`**（具體規則如 `users.impersonate` 必須排在廣泛前綴 `users.manage` 之前）。
+2. **DTO 與國際化：** 於 `packages/shared/src/` 定義共用 DTO，並補齊全部 13 種語系的翻譯鍵（通過 `pnpm i18n:check-keys` 與 `pnpm i18n:check-placeholders`）。
+3. **Core 領域服務：** 於 `packages/core/src/` 實作真實主機或狀態庫邏輯，誠實回報 `draft`／`written`／`applied`／`blocked`／`failed`（`honestyFromFlags`），並以 `yskenc:v1:` 加密所有持久化機密。
+4. **HTTP 路由與 CLI 對齊：** 於 `apps/server/src/routes/<domain>.ts` 接上模組化路由，並在 `apps/server/src/cli/cmd-*.ts` 提供對應 CLI 子命令，確保 `node scripts/cli-panel-parity.mjs --strict` 維持 `0` 缺口。
 
 ```ts
 import { requireUserCap } from '../http/handler.js';
 import { readJsonBody, requireString } from '../http/validate.js';
-import { sendOpsResult, sendJson } from '../http/util.js';
+import { sendOpsResult } from '../http/util.js';
 
-// 突變 → sendOpsResult；錯誤 → throw YskError
 const user = requireUserCap(ctx, req, 'projects.write');
 const body = await readJsonBody(req);
 const name = requireString(body, 'name', { min: 1, max: 80 });
-const r = await someCoreApply({ ... });
-sendOpsResult(res, r);
+sendOpsResult(res, await ctx.projectOps.someApply({ name, actor: user.username }));
 ```
 
 ## 安全紅線
 
-- 宿主變更：`YSK_EXECUTE` + 誠實 `blocked` / `requiresExecute`  
-- 不要 `sendJson(res, r.ok ? 200 : 422, r)`（用 `sendOpsResult`）  
-- Fleet/edge：agent token；不要公開 register  
-- Tools `fs.*`：必須在 dataDir / fsRoots 沙箱內  
+- **主機執行：** 嚴守 `YSK_EXECUTE=1` 與 root／租戶權限邊界；機密參數一律經 `env` 或 `0600` 暫存檔傳遞（禁止寫入 shell `argv`），且嚴禁在雙引號 `bash -c` 內插值 `JSON.stringify`。
+- **符號連結與沙箱防護：** 執行租戶 PM2、Cron、Tar 或 Chown 前必須正規化真實路徑（`realpathSync`／`resolveRealPathWithAncestors`）；AI `ToolExecutor` 嚴格限制於 `<dataDir>/workspace`（越界回傳 `403 YSK_SANDBOX_VIOLATION`），並透過 `approvals.consumeApproved()` 核銷綁定參數的單次審批。
+- **前端與 CSP：** 維持零行內樣式（`pnpm css:reuse`）及零行內腳本（外置 `/theme-init.js`）。
 
-## 現有 helper
+## 核心輔助函式
 
-| Helper | 路徑 |
-|--------|------|
-| `readJsonBody` / `requireString` / `requireEnum` | `apps/server/src/http/validate.ts` |
-| `requireUser` / `requireUserCap` | `apps/server/src/http/handler.ts` |
-| `sendOpsResult` / `sendError` | `apps/server/src/http/util.ts` |
-| `listWithQuery` | `apps/server/src/http/list-response.ts` |
-| `honestyFromFlags` | `ysk-server-core` (`apply-honesty`) |
-| `assertSafeOutboundUrl` | `ysk-server-core` (`net/ssrf`) |
+| 輔助工具 | 路徑 |
+|----------|------|
+| `enforceGetRouteCaps`／`enforceMutatingRouteCaps` | `apps/server/src/http/rbac-guard.ts` |
+| `authenticateReq`（每請求 `WeakMap` 快取）／`sendOpsResult` | `apps/server/src/http/util.ts` |
+| `readJsonBody`／`requireString`／`requireEnum` | `apps/server/src/http/validate.ts` |
+| `requireUser`／`requireUserCap` | `apps/server/src/http/handler.ts` |
+| `honestyFromFlags`／`HostSoftwareProbe` | `packages/core/src/hosting/` |
+| `assertSafeOutboundUrl` | `packages/core/src/net/ssrf.ts` |
 
-## 用戶 / 套餐路由
+## 領域模組歸屬
 
-在 **`routes/admin.ts`**（已從 misc 抽出），勿再往 `misc.ts` 塞 users/packages 突變。
+請維持路由高度模組化（`routes/admin-*.ts`、`routes/projects-*.ts`、`routes/hosting-*.ts`、`routes/system-*.ts`、`routes/monitoring-alerts.ts`），切勿再把新業務寫入 `routes/misc.ts` 或巨型 `cli.ts` 分支。詳見 [../security/overview-ZH.md](../security/overview-ZH.md)。

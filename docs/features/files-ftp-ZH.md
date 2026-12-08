@@ -51,8 +51,8 @@ ysk-server ftp apply --execute --json
 
 ## 誠實邊界
 
-- 檔案操作受限於所選 root。  
-- FTPS 套用需 EXECUTE + root（vsftpd）。
+- 檔案操作受限於所選 root；檔案管理員於 `≤860px` 自動切換為響應式上下佈局並提供手機全高程式碼編輯器。  
+- FTPS 套用需 EXECUTE + root（`vsftpd` 已移除棄用的 `tcp_wrappers=YES` 以相容 Ubuntu 24.04）；SFTP 金鑰管理嚴格阻擋 `root` 與系統 UID（回傳 `422`）。
 - vsftpd 啟動／停止／重啟：面板服務分頁，或 `ysk-server services stop vsftpd --execute`。  
 - 公開 `/share/:token` 頁為 UX；**建立**屬 CLI／API。有密碼的分享只用 `X-Share-Password`（不用 `?password=`）。密碼正確後會再取 meta，magnet／瀏覽器內 BT 才會解鎖。  
 - BT 模式需 Tracker 運行才可靠發現 peers；對外分享請設定 `publicAnnounceHost`。瀏覽器 WebTorrent 經同源 Tracker 代理（`/api/v1/public/bt-tracker`），使用面板 build 自帶資源（非第三方 CDN）。匯入第三方 `.torrent` 下載或做種屬於 **BT Tracker 資料庫**（`/bt-tracker`），不是「檔案 → 建立分享」。

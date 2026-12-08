@@ -4,7 +4,7 @@
 
 ## 清單
 
-- [ ] 管理員已開啟面板 TOTP
+- [ ] 管理員已開啟面板 TOTP 及／或綁定 WebAuthn Passkey（`/security`）
 - [ ] 復原碼已離線保存
 - [ ] 已覆核可選 `require_admin_totp`／strict
 - [ ] 關鍵 Linux 用戶已用 `ssh-2fa` 登記（如需要）

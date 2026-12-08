@@ -4,7 +4,7 @@
 
 ## Checklist
 
-- [ ] Admin has panel TOTP enabled
+- [ ] Admin has panel TOTP and/or WebAuthn Passkey enabled (`/security`)
 - [ ] Recovery codes stored offline
 - [ ] Optional `require_admin_totp` / strict reviewed
 - [ ] Critical Linux users enrolled via `ssh-2fa` (if required)

@@ -1,49 +1,49 @@
-# 系統級 apply（root + YSK_EXECUTE）
+# System-level apply (root + YSK_EXECUTE)
 
 > Language: English | [中文](./root-apply-ZH.md)
 
-YSK Server **預設 fail-closed**：只在 `dataDir` 寫配置。要真改系統需：
+YSK Server is **fail-closed by default**: without execution enabled, mutations write staged configs under `dataDir` (`written`) or return `blocked` (`exit 3` on CLI). Real system apply requires:
 
 ```bash
 export YSK_EXECUTE=1
-# 以 root 啟動 serve，或 systemd User=root
+# Run serve as root, or via systemd User=root
 ysk-server serve --config /var/lib/ysk-server/config.json
 ```
 
-## 一鍵 demo（安全預設：只寫 dataDir）
+## One-step demo (safe default: writes `dataDir` only)
 
 ```bash
-# 先開 control plane
+# Start the control plane
 ysk-server serve --config .ysk/config.json
 
-# 另一 terminal
+# In another terminal
 chmod +x scripts/demo-system-apply.sh
 ./scripts/demo-system-apply.sh
 ```
 
-## 真套用（危險 — 需 root）
+## Live system apply (requires root)
 
 ```bash
-# server 進程環境
+# In the server process environment
 export YSK_EXECUTE=1
-# demo 腳本請求 install/apply
+# Request live package/config apply from the demo script
 APPLY_SYSTEM=1 ./scripts/demo-system-apply.sh
 ```
 
-## 對應 API
+## API behavior comparison
 
-見 [API overview](../api/overview.md)「System-level apply」。
+See [API overview](../api/overview.md) for endpoint prefixes and RBAC rules.
 
-| 操作 | 無 root | 有 root + EXECUTE |
-|------|---------|-------------------|
-| email apply | 寫 postfix/dovecot 模板 | 可 apt install + cp config |
-| ssl apply | 回傳 certbot 命令 | 可 certbot --nginx |
-| firewall apply | 列 ufw 命令 | 可執行 ufw/fail2ban |
-| systemd install | 寫 unit 到 dataDir | enable --now ysk-server |
+| Action | Without root / EXECUTE | With root + `YSK_EXECUTE=1` |
+|--------|------------------------|-----------------------------|
+| `email apply` | Writes Postfix/Dovecot staged templates | Installs packages and applies `/etc` configs |
+| `ssl apply` | Returns planned Certbot commands | Runs Certbot issuance and reloads Nginx |
+| `firewall apply` | Lists planned UFW commands | Applies UFW rules and Fail2ban jails |
+| `systemd install` | Writes unit template under `dataDir` | Installs and runs `systemctl enable --now ysk-server` |
 
-## 建議生產流程
+## Recommended production workflow
 
-1. 非 root 先 `demo-system-apply.sh` 生成配置  
-2. 人工 review `.ysk/email`、`.ysk/nginx`、`.ysk/systemd`  
-3. 維護窗口設 `YSK_EXECUTE=1` 再 enable apply  
-4. 完成後關閉 EXECUTE  
+1. Preview or stage configuration in dry-run (`written` / plan JSON) first  
+2. Review generated artifacts under `dataDir` (`email`, `nginx`, `systemd`)  
+3. Enable `YSK_EXECUTE=1` during an approved maintenance window (or on the trusted root `ysk-server.service` unit)  
+4. Verify live health with `ysk-server readiness --json`

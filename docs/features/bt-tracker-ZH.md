@@ -24,12 +24,13 @@
 | 面板操作 | CLI | 風險 | 備註 |
 |----------|-----|------|------|
 | 狀態／announce | `ysk-server bt-tracker status` | read | 隨產品附帶 |
-| 啟動／停止 | `ysk-server bt-tracker start\|stop [--execute]` | write-host | 面板：程序內。CLI start：detached worker + pid。**啟動**會同步 UFW 期望埠；**停止**會清掉 `ysk-svc:bt-tracker:*` |
+| 啟動／停止 | `ysk-server bt-tracker start\|stop [--execute]` | write-host | 面板：程序內。CLI `start` 須同時具備 `--execute` 與 `YSK_EXECUTE=1`（未啟用時回傳退出碼 `3`），以 detached worker + pid 執行並同步 UFW 期望埠（`ysk-svc:bt-tracker:*`）；**停止**會移除規則 |
 | 設定 | `ysk-server bt-tracker settings get\|set …` | write-panel | 寫入 JSON + 期望暴露埠。**運行中改埠需重啟** |
 | 重新做種 | `ysk-server bt-tracker restore` | write-panel | `serve` 開機亦會 |
 | Swarm 表 | `ysk-server bt-tracker torrents` | read | 優先程序內即時 swarm |
 | 任務 | `ysk-server bt-tracker jobs [--id ID]` | read | 大型分享建 torrent 佇列 |
-| 加入資料庫 | `ysk-server bt-tracker add --file FILE\|--magnet URI --root public --path DIR` | write-panel | 先寫入；WebTorrent 喺 `serve` 跑 |
+| 解析 Torrent／Magnet | `ysk-server bt-tracker inspect --file FILE\|--magnet URI` | read | 解析中繼資料、大小與檔案清單，不進行下載 |
+| 加入資料庫 | `ysk-server bt-tracker add --file FILE\|--magnet URI --root public --path DIR [--seed-existing]` | write-panel | 寫入記錄（透過 `StoreSession` 即時同步）；WebTorrent 於 `serve` 內執行 |
 | 資料庫暫停／繼續／移除 | `library` · `pause` · `resume` · `remove [--delete-files]` | write-panel | |
 | 常用 Tracker | `bt-tracker trackers add\|remove\|enable\|disable --url URL` | write-panel | 合併入 WebTorrent announce |
 | 建立 BT 分享 | `ysk-server files shares create --mode bt\|both …` | write-panel | `.torrent` + 做種 |
@@ -129,7 +130,7 @@ pnpm e2e:bt-tracker
 | **8000**（預設） | Tracker HTTP + WS |
 | UDP（可選，如 **6969**） | 傳統 UDP announce |
 | **6881–6889** | 做種 peer 監聽範圍 |
-| **`/api/v1/public/bt-tracker`** | **同源 WS／HTTP 代理**到本機 Tracker（HTTPS 分享頁必須用；否則 `ws://:8000` 會被 mixed content 擋） |
+| **`/api/v1/public/bt-tracker`** | **同源 WS／HTTP 代理**到本機 Tracker（HTTPS 分享頁必須使用；否則 `ws://:8000` 會被 mixed content 阻擋） |
 
 - Magnet／announce **只用**面板 `publicAnnounceHost` + 埠。  
 - **未設公開主機**時 magnet **不**再硬塞 `127.0.0.1`。  
@@ -147,12 +148,13 @@ pnpm e2e:bt-tracker
 - 資料庫儲存位置只限 Files 沙箱。引擎是產品附帶的 **WebTorrent**，不是 qBittorrent／Transmission／aria2。  
 - CLI `add` 不會在 CLI 行程內下載（該行程會結束）。  
 - 常用 Tracker 預設空白；產品不附送「推薦」公共清單。  
+- 供應鏈邊界：`cross-spawn` 已鎖定至 `7.1.2`；`bittorrent-tracker` 間接依賴的 `ip@2.0.1` 僅於解析 UDP announce 時呼叫 `ip.toString()`（絕不用於 SSRF 或內外網 IP 權限判斷）。  
 
 ## 僅面板 ⚠️
 
 | 介面 | 理由 |
 |------|------|
-| 公開分享 UX（模式掣、進度、統計） | 訪客 HTTP |
+| 公開分享 UX（模式按鈕、進度、統計） | 訪客 HTTP |
 | 瀏覽器 WebTorrent | 訪客；資源由面板 build，Tracker 走同源代理 |
 
 ## 相關

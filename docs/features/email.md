@@ -32,6 +32,7 @@ Operate **mail domains and mailboxes** on the host (Postfix/Dovecot stack paths)
 | Per-domain antispam / rate | `ysk-server email policy --domain …` | write-host | Writes Rspamd map; `--execute` copies to `/etc` |
 | Queue list/flush | `ysk-server email queue list\|flush` | read / write-host | List is a read probe; flush needs `--execute` |
 | Relay get/apply | `ysk-server email relay get\|apply --host …` | write-host | applySystem with execute |
+| DKIM / Webmail | `ysk-server email dkim\|webmail …` | write-host | Default Webmail versions: SnappyMail **3.2.1** (PHP ≥ 8.2), Roundcube **1.7.7** |
 
 ## CLI quick start
 

@@ -12,7 +12,7 @@
 
 | Item | Value |
 |------|--------|
-| Route | `/migrate` |
+| Route | `/system/migrate` |
 | Nav key | `migrate` |
 | Main actions | Inventory · host migrate · post · status · resume |
 | Capability | Migrate |

@@ -25,9 +25,9 @@
 | 主機總覽／指標 | `ysk-server host overview\|metrics --json` | read | |
 | 服務矩陣 | `ysk-server services … --json` | read | |
 | 控制平面 unit | `ysk-server system unit-install --execute` | write-host | |
-| 服務暴露 list/put/sync | `ysk-server network exposure …` | write-host | `ysk-svc` 規則 |
+| 服務暴露 list/put/sync | `ysk-server network exposure …` · `network ifaces` | read／write-host | `ysk-svc` UFW 規則與網卡清冊 |
 | Real-IP 狀態／設定／重新整理 | `ysk-server real-ip status\|set\|refresh` | write-host | refresh 需 execute |
-| 面板 TLS | `ysk-server ssl panel-tls status\|enable\|disable\|issue` | write-host | issue 需 execute |
+| 面板 TLS | `ysk-server ssl panel-tls status\|enable\|disable\|issue` | write-host | issue 需 execute；面板以本地易讀格式顯示憑證到期日與剩餘天數 |
 | 更新中心（面板 + 服務 + runtime + apt） | `ysk-server updates hub [--refresh-runtimes] --json` | read | 與 `GET /api/v1/updates` 同一套 `entries` |
 | 套件清冊 | `ysk-server updates inventory\|refresh --json` | read | 僅 apt 清單 |
 | 套用套件 | `ysk-server updates apply --package … --execute` | write-host | |
@@ -60,8 +60,8 @@ ysk-server network exposure sync --service nginx --execute --json
 - **已寫入** 套件計劃 ≠ 已套用 apt。  
 - 就緒可能非零結束，但仍回傳完整 JSON。  
 - 產品 overlay 不會自行修復殘留主機檔；殘留會繼續顯示，直至執行對應套用命令。  
-- `/system` 匯出分頁可移除殘留 `public-files-*` nginx 設定（確認對話 + EXECUTE + root）。`000-default` 係未使用、唔當殘留，唔會喺此刪除。現用 public-files（meta）當託管。  
-- 停止控制面服務與關閉面板 HTTPS 需確認字串。套餐移除在未勾選時停用。  
+- `/system` 匯出分頁可移除殘留 `public-files-*` nginx 設定（確認對話 + EXECUTE + root）。`000-default` 屬於未使用檔案而非殘留，不會在此刪除。現用 public-files（meta）視為受管設定。  
+- 停止控制面服務與關閉面板 HTTPS 需確認字串。套餐移除在未勾選時停用。系統、服務、systemd、就緒檢查、更新與軟件目錄透過共用 `WorkspaceSwitcher` 串聯切換。  
 - 側欄頁尾顯示面板版本；更新中心有新候選時會連到 `/updates` 顯示「有新版本 x.y.z」。  
 
 ## 僅面板 ⚠️

@@ -2,7 +2,7 @@
 
 > 語言：香港書面語 | [English](./product-page-map.md)
 
-每個側欄項目對應一個頁面。每頁列出必要分頁與允許的操作（真實操作或帶預設查詢的深層連結）。  
+每個側欄項目對應一個頁面。每頁列出必要分頁與允許的操作（真實操作或帶預設查詢的深層連結），同時支援深淺雙主題及手機（`390px`）、平板（`768px`／`1024px`）與電腦（`1440px+`）零橫向溢出響應式瀏覽，並以單行 `WorkspaceSwitcher` 串聯相鄰工作區。  
 禁止跨功能空白跳轉。
 
 另見：[`product-feature-matrix-ZH.md`](./product-feature-matrix-ZH.md)。
@@ -30,6 +30,7 @@
 | 資料庫 | `/databases/postgres/service` | Postgres service | I |
 | 資料庫 | `/databases/redis` | Redis data | I |
 | 資料庫 | `/databases/redis/service` | Redis service | I |
+| 資料庫 | `/cluster` | 資料庫高可用叢集 | I |
 | 檔案 | `/bt-tracker` | BT Tracker（WebTorrent 資料庫 + 常用 Tracker） | G |
 | DNS / SSL | `/dns` | DNS 區域 | C |
 | DNS / SSL | `/cdn` | CDN／邊緣 | C′ |
@@ -61,9 +62,12 @@
 | 系統 | `/backups` | 備份 | L |
 | 系統 | `/system/migrate` | 主機遷移 | |
 | 系統 | `/updates` | 更新中心 | S |
-| 系統 | `/system/unit` | 控制平面單元 | T |
+| 系統 | `/software` | 軟件目錄與堆疊安裝 | S |
+| 系統 | `/system/systemd` | 控制平面 systemd 單元 | T |
 | 系統 | `/system/readiness` | 就緒 | T |
 | 系統 | `/system` | 系統索引 | T |
+| 系統 | `/agents` | 邊緣節點與代理 | C′ |
+| 系統 | `/ai` | AI 助手與沙箱工具 | R |
 | 系統 | `/support` | 支援（僅限面板） | |
 
 **公開（無須登入）**
@@ -74,7 +78,7 @@
 | `/legal/terms` | 使用條款 |
 | `/legal/privacy` | 私隱政策 |
 | `/legal/disclaimer` | 免責聲明 |
-| `/login` | 登入 |
+| `/login` | 登入（密碼 + TOTP + WebAuthn Passkey） |
 | `/share/:token` | 公開檔案分享 |
 | `/vnc-share/:token` | 公開 VNC 分享 |
 
@@ -83,8 +87,7 @@
 | 路由 | 轉往 |
 |-------|---------|
 | `/firewall` · `/fail2ban` | `/protection/firewall` · `/protection/fail2ban` |
-| `/software` | `/updates` |
-| `/ai` · `/agents` | `/`（僅限 CLI：`ask` · `agents`） |
+| `/system/unit` | `/system/systemd` |
 
 ---
 

@@ -48,7 +48,7 @@ ysk-server readiness --data-dir /var/lib/ysk-server --json
 - [ ] SSL：LE 或上傳；到期可在 Dashboard 見
 - [ ] PHP：全域 php.ini 已儲存；要系統 conf.d 再「套用到系統」；專案覆寫後重新 FPM／部署
 
-**勿用**「執行環境 → PHP → FPM／站點」當每站主流程（嗰個是系統 demo／工具）。
+**勿用**「執行環境 → PHP → FPM／站點」當每站主流程（該頁屬於系統診斷與工具頁，正式架站請用 `/projects`）。
 
 ## 2b. IPv4 + IPv6 雙棧
 

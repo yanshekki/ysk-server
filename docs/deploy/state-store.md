@@ -1,93 +1,74 @@
-# 控制平面 State Store（D4 · document mode 100%）
+# Control-plane state store operations
 
 > Language: English | [中文](./state-store-ZH.md)
 
-控制平面狀態（users / projects / settings / audit / sessions / api_keys …）用 **document store**：整份 `StoreData` 快照持久化。  
-**不**是完整 relational 每表 schema（`schema.ts` 預留下一階段）。
+Control-plane state (`users`, `packages`, `projects`, `sessions`, `approvals`, `audit_events`, `settings`, `api_keys`, …) is persisted as a single **document store** snapshot (`StoreData` v3 in `packages/core/src/db/`). It is **not** a per-table relational ORM (`schema.ts` is reserved for future relational expansion).
 
-## 後端
+## Backends (`v1.3.0`)
 
-| Kind | 預設 | 依賴 | 檔案 / 連線 | 穩定度 |
-|------|------|------|-------------|--------|
-| **json** | ✅ | 無 | `dataDir/ysk.json`（atomic rename） | **生產預設** |
-| **sqlite** | `YSK_STORE=sqlite` | `sql.js`（純 JS wasm） | `dataDir/ysk.sqlite` + JSON mirror | **支援**（單機） |
-| **postgres** | `YSK_STORE=postgres` | 可選 `pg` | `YSK_DATABASE_URL=postgres://…` | **實驗**（document blob 一表） |
+| Kind | Activation | Runtime engine | Files / connection & permissions | Maturity |
+|------|------------|----------------|----------------------------------|----------|
+| **json** | Default (`YSK_STORE=json`) | Native `fs` atomic rename + `.lock` | `<dataDir>/ysk.json` (**`0600`** enforced) | **Production default** |
+| **sqlite** | `YSK_STORE=sqlite` or `*.sqlite` / `*.db` | In-process Node 22+ **`node:sqlite`** (`DatabaseSync` WAL mode) + `sql.js` fallback | `<dataDir>/ysk.sqlite` + `0600` `.mirror.json` | **Supported** (single host) |
+| **postgres** | `YSK_STORE=postgres` + `YSK_DATABASE_URL` | Optional `pg` client (`0600` temp spool in `0700` UID dir) | `postgres://…` (`ysk_document` single-row table) | **Experimental** |
 
-## 環境變數
+## Environment configuration
 
 ```bash
-# default
+# Production default (/var/lib/ysk-server/ysk.json with mode 0600)
 YSK_STORE=json
 
-# SQLite document file
+# Native node:sqlite WAL document store (no child-process spawn on Node >= 22)
 YSK_STORE=sqlite
-# → opens dataDir/ysk.sqlite（仍寫 mirror JSON 方便 rescue）
 
-# Postgres (experimental document blob)
+# Experimental Postgres document blob
 YSK_STORE=postgres
 YSK_DATABASE_URL=postgres://ysk:secret@127.0.0.1:5432/ysk_cp
-# 或 DATABASE_URL=…
 ```
 
-路徑推斷：`--data-dir` / config 的 `ysk.sqlite` / `*.db` 結尾會自動選 sqlite；`postgres://` URL 自動選 postgres。
+## Live CLI ↔ Daemon auto-sync
 
-## CLI（panel 對等）
+In `v1.3.0`, operators do **not** need to stop or restart `ysk-server.service` after running `ysk-server` CLI mutations:
+
+- Every `StoreSession` receives a deterministic `id` (`deriveSessionRowId`, first 16 hex characters of SHA-256 `token_hash`) so concurrent CLI writes never drop or duplicate active web panel logins.
+- `JsonStore.reloadIfStale()` tracks `(ino, mtimeMs, size)` plus SHA-256 content digests and performs a locked 3-way merge (`mergeStoreData`) across all 30 collection arrays and `settings` while protecting `MERGE_PROTECT_FIELDS` (`totp_*`, `password_*`).
+
+## CLI commands
 
 ```bash
-ysk-server store status --data-dir /var/lib/ysk --json
-ysk-server store export --out /backup/ysk-store.json
-ysk-server store import --in /backup/ysk-store.json
-ysk-server store migrate --to sqlite --out /var/lib/ysk/ysk.sqlite
-ysk-server store migrate --to json --out /var/lib/ysk/ysk.json
-# postgres: 先 export JSON，設 YSK_STORE=postgres 後 import 或 migrate --to postgres
+ysk-server store status --data-dir /var/lib/ysk-server --json
+ysk-server store export --data-dir /var/lib/ysk-server --out /root/ysk-store.json
+ysk-server store import --data-dir /var/lib/ysk-server --in /root/ysk-store.json
+ysk-server store migrate --to sqlite --out /var/lib/ysk-server/ysk.sqlite --data-dir /var/lib/ysk-server
+ysk-server store migrate --to json --out /var/lib/ysk-server/ysk.json --data-dir /var/lib/ysk-server
 ```
 
-`store status` 回報：`kind`、`location`、users/projects 計數、可選 lastBackup。
+## Honesty & operational boundaries
 
-## 誠實邊界
+| Aspect | Contract |
+|--------|----------|
+| Document snapshot | Single JSON document in `ysk.json` or `ysk_document(id='main')`; not per-table SQL queries |
+| SQLite engine | Uses built-in `node:sqlite` (`PRAGMA journal_mode = WAL; busy_timeout = 5000`) in-process on Node >= 22, falling back to pure-JS `sql.js` only if `node:sqlite` is unavailable |
+| Secret encryption | Stored credentials (TOTP, Restic/S3, `.env.enc`, alert webhooks/tokens) are encrypted with `yskenc:v1:` AES-256-GCM using `<dataDir>/.master.key` |
+| Concurrency | Same-host CLI + `ysk-server serve` sync safely via `.lock` + 3-way merge; multi-host shared network filesystems (NFS) are unsupported |
+| Backups | `ysk-server backup control-plane` archives `dataDir`; always keep `ysk-server store export` (`0600`) before backend migration |
 
-| 項目 | 說明 |
-|------|------|
-| Document blob | 單 row / 單檔 JSON body；**非** per-table SQL 查詢 |
-| SQLite 實作 | `sql.js` child process（避免 native better-sqlite3 平台 segfault） |
-| Postgres | 需額外套 `pg`；persist 經 child process（較慢）；適合未來 multi-writer 前的實驗 |
-| 多進程寫入 | JSON/SQLite **單 writer**；多實例勿共用 json 檔 |
-| Relational | `schema.ts` 只是預留；**未**實作 ORM / 每表 migration |
-| Backup | control-plane tar 仍包 `ysk.json`；跨 backend 用 `store export` 最穩 |
+## Migration runbook (`json` → `sqlite`)
 
-## 遷移建議（json → sqlite）
+1. Export a clean backup: `ysk-server store export --data-dir /var/lib/ysk-server --out /root/snapshot.json`.
+2. Stop the daemon during backend switch: `systemctl stop ysk-server.service`.
+3. Migrate: `ysk-server store migrate --to sqlite --out /var/lib/ysk-server/ysk.sqlite --data-dir /var/lib/ysk-server`.
+4. Add `Environment=YSK_STORE=sqlite` to `ysk-server.service` and run `systemctl daemon-reload && systemctl start ysk-server.service`.
+5. Confirm with `ysk-server store status --data-dir /var/lib/ysk-server --json` (`kind: "sqlite"`, matching `users` and `projects` counts).
 
-1. `ysk-server store export --data-dir /var/lib/ysk --out /backup/snapshot.json`  
-2. 停 `serve`  
-3. `ysk-server store migrate --to sqlite --out /var/lib/ysk/ysk.sqlite --data-dir /var/lib/ysk`  
-4. 設 `YSK_STORE=sqlite`（systemd Environment=）  
-5. `ysk-server store status --json` 確認 `kind=sqlite` + counts  
-6. 再開 `serve`；保留 snapshot.json 直至驗證通過  
+## Recovery
 
-## 遷移建議（→ postgres 實驗）
+| Scenario | Recovery action |
+|----------|-----------------|
+| Corrupt `.sqlite` file | Switch `YSK_STORE=json` and restore from `.mirror.json` or `/root/snapshot.json` via `store import` |
+| Imported counts show `0` | Verify the JSON file is a complete `StoreData` object containing `users` and `projects` arrays |
+| Postgres unreachable | Daemon fails closed (`500 YSK_CONFIG_INVALID`); revert `YSK_STORE=json` to restore local service |
 
-1. Export JSON 如上  
-2. 建庫：`CREATE DATABASE ysk_cp;`  
-3. `YSK_STORE=postgres YSK_DATABASE_URL=postgres://…`  
-4. `store import --in snapshot.json` 或 `migrate --to postgres`  
-5. status 確認；**生產前**評估延遲與單 writer  
+## Related
 
-## Readiness
-
-`ysk-server readiness` / `doctor` 會報告 store kind 與 last backup 線索（`last_backup_run`）。  
-document-mode 完成標準：json 預設穩、sqlite 可 migrate、postgres 可實驗、CLI 全覆蓋、文件誠實。
-
-## 故障救援
-
-| 情況 | 做法 |
-|------|------|
-| sqlite 壞 / 打不開 | 用 mirror `ysk.json` 或 export 還原：`YSK_STORE=json` |
-| import 後 count 0 | 檢查 JSON 是否完整 `StoreData`（有 `users` 陣列） |
-| postgres 連線失敗 | status/readiness fail-closed；回退 json |
-
-## 相關
-
-- `packages/core/src/db/document-store.ts`  
-- `packages/core/src/db/schema.ts`（未來 relational）  
-- [backup.md](./backup.md) — control-plane tar + store export  
-- [admin-plane-100.md](./admin-plane-100.md) — 控制平面完成定義  
+[../architecture/state-store.md](../architecture/state-store.md) · [backup.md](./backup.md) · [systemd.md](./systemd.md)

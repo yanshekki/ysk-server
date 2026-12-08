@@ -22,10 +22,10 @@
 
 | 面板操作 | CLI | 風險 | 備註 |
 |----------|-----|------|------|
-| 用戶列表／建立 | `ysk-server users list\|create …` | write-panel | `--totp 0\|1` |
+| 用戶 CRUD | `ysk-server users list\|create\|delete\|passwd\|role …` | write-panel | `--totp 0\|1`；經 `StoreSession` 與執行中背景服務即時同步 |
 | 用戶 2FA 狀態／清除 | `ysk-server users totp\|totp-clear --user NAME` | write-panel | 清除需 `--confirm-username` |
-| 方案列表 | `ysk-server packages list` | read | |
-| RBAC 列表／顯示／審計 | `ysk-server rbac list\|show\|audit` | read | |
+| 方案 CRUD | `ysk-server packages list\|create\|update\|delete` | write-panel | 控制平面資源配額方案 |
+| RBAC 角色／檢查／審計 | `ysk-server rbac list\|roles\|capabilities\|check\|show\|audit` | read | 中央路由守衛同時保護 `GET` 與變更路由（`users.impersonate` 優先於 `users.manage`） |
 
 ## CLI 速查
 

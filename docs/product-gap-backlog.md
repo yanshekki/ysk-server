@@ -1,5 +1,7 @@
 # YSK Product Gap Backlog
 
+> **v1.3.0 status note (2026-12-08):** The foundational parity items below, plus Web Terminal (with mobile touch toolbar), Users/Packages/RBAC, Docker & managed Compose stacks, VPN/VNC, BT Tracker, WebAuthn Passkeys, release snapshots & atomic rollback, PHP-FPM Unix socket fast-path, proactive encrypted alerting, 3-tier Mobile/Tablet/Desktop responsive UI, and 59-handler CLI parity (`0` open gaps) have all shipped. Track current capabilities in [`product-feature-matrix.md`](./product-feature-matrix.md) and [`CHANGELOG.md`](../CHANGELOG.md).
+
 Derived from Hestia + DirectAdmin research matrix.  
 Track implementation against [`product-feature-matrix.md`](./product-feature-matrix.md) and [`product-page-map.md`](./product-page-map.md).
 

@@ -24,12 +24,13 @@ The **library** is a local WebTorrent client: the operator adds a `.torrent` (or
 | Panel action | CLI | Risk | Notes |
 |--------------|-----|------|-------|
 | Status / announce URLs | `ysk-server bt-tracker status` | read | Bundled — always available |
-| Start / stop | `ysk-server bt-tracker start\|stop [--execute]` | write-host | Panel: in-process. CLI start: detached worker + pid. **Start** syncs UFW desired ports (`ysk-svc:bt-tracker:*`); **stop** removes them |
+| Start / stop | `ysk-server bt-tracker start\|stop [--execute]` | write-host | Panel: in-process. CLI `start` requires `--execute` + `YSK_EXECUTE=1` (`exit 3` when disabled), launches a detached worker + pid, and syncs UFW desired ports (`ysk-svc:bt-tracker:*`); **stop** removes them |
 | Settings | `ysk-server bt-tracker settings get\|set …` | write-panel | Persists JSON + desired exposure ports. **Listen ports need restart** if already running |
 | Re-seed | `ysk-server bt-tracker restore` | write-panel | Also on `serve` boot |
 | Swarm table | `ysk-server bt-tracker torrents` | read | Prefer live in-process swarm |
 | Jobs | `ysk-server bt-tracker jobs [--id ID]` | read | Large-share create-torrent queue |
-| Add library torrent | `ysk-server bt-tracker add --file FILE\|--magnet URI --root public --path DIR` | write-panel | Persists; WebTorrent runs in `serve` |
+| Inspect torrent / magnet | `ysk-server bt-tracker inspect --file FILE\|--magnet URI` | read | Parses metadata, size, and file tree without downloading |
+| Add library torrent | `ysk-server bt-tracker add --file FILE\|--magnet URI --root public --path DIR [--seed-existing]` | write-panel | Persists row (live-synced via `StoreSession`); WebTorrent runs in `serve` |
 | Library list / pause / resume / remove | `library` · `pause` · `resume` · `remove [--delete-files]` | write-panel | |
 | Extra trackers | `bt-tracker trackers add\|remove\|enable\|disable --url URL` | write-panel | Merged into WebTorrent announce |
 | Create BT share | `ysk-server files shares create --mode bt\|both …` | write-panel | `.torrent` + seed |
@@ -147,6 +148,7 @@ Public guest tracker proxy stays `/api/v1/public/bt-tracker` (no auth).
 - Library dest is Files sandbox only. Engine is bundled **WebTorrent** — not qBittorrent / Transmission / aria2.  
 - CLI `add` does not download in the CLI process (that process exits).  
 - Extra trackers default empty; the product does not ship a recommended public list.  
+- Supply-chain isolation: `cross-spawn` is pinned to `7.1.2`, and `bittorrent-tracker`'s transitive `ip@2.0.1` dependency is invoked only via `ip.toString()` during UDP announce parsing (never used for SSRF or private/public IP ACL checks).  
 
 ## Panel-only ⚠️
 

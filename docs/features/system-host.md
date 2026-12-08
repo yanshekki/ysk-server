@@ -25,9 +25,9 @@ Operate the **control-plane host**: systemd unit, service matrix, metrics, netwo
 | Host overview / metrics | `ysk-server host overview\|metrics --json` | read | |
 | Services matrix | `ysk-server services … --json` | read | |
 | Control-plane unit | `ysk-server system unit-install --execute` | write-host | |
-| Service exposure list/put/sync | `ysk-server network exposure …` | write-host | `ysk-svc` rules |
+| Service exposure list/put/sync | `ysk-server network exposure …` · `network ifaces` | read / write-host | `ysk-svc` UFW rules + interface inventory |
 | Real-IP status/set/refresh | `ysk-server real-ip status\|set\|refresh` | write-host | refresh needs execute |
-| Panel TLS | `ysk-server ssl panel-tls status\|enable\|disable\|issue` | write-host | issue needs execute |
+| Panel TLS | `ysk-server ssl panel-tls status\|enable\|disable\|issue` | write-host | issue needs execute; panel formats human-readable local TLS expiry dates |
 | Update hub (panel + services + runtimes + apt) | `ysk-server updates hub [--refresh-runtimes] --json` | read | Same `entries` as `GET /api/v1/updates` |
 | Package inventory | `ysk-server updates inventory\|refresh --json` | read | Apt list only |
 | Apply package | `ysk-server updates apply --package … --execute` | write-host | |
@@ -61,7 +61,7 @@ Full argv: [../cli/reference.md](../cli/reference.md).
 - Readiness may exit non-zero while still returning full JSON.  
 - Product overlay does not heal leftover host files; leftovers stay visible until the matching apply command.  
 - On `/system` export, leftover `public-files-*` nginx confs can be removed (ConfirmDialog + EXECUTE + root). `000-default` is unused, not leftover, and is not deleted here. The live public-files conf (from meta) is treated as managed.  
-- Stopping the control-plane unit and disabling panel HTTPS require a confirm phrase. Pack uninstall is disabled when nothing is selected.  
+- Stopping the control-plane unit and disabling panel HTTPS require a confirm phrase. Pack uninstall is disabled when nothing is selected. Related system, services, systemd, readiness, updates, and software workspaces connect via a shared `WorkspaceSwitcher`.  
 - The sidebar footer shows the panel version and, when the update hub has a newer candidate, a “new version x.y.z” link to `/updates`.  
 
 ## Panel-only ⚠️

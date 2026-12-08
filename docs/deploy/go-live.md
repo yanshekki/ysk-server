@@ -1,138 +1,138 @@
-# Go-live（生產上線）一頁手冊
+# Go-live one-page checklist
 
 > Language: English | [中文](./go-live-ZH.md)
 
-YSK Server 是 **單機控制平面**。生產 = **root + `YSK_EXECUTE=1` + 強密碼 + 2FA + 安全 listen**。
+YSK Server is a **single-host control plane**. Production readiness = **root + `YSK_EXECUTE=1` + strong password + panel 2FA / Passkey + safe listener bind**.
 
-完整運維清單見 [admin-ops-checklist.md](./admin-ops-checklist.md)。本頁是 **最短上線路徑**。
+Full operational checklist: [admin-ops-checklist.md](./admin-ops-checklist.md). This page is the **shortest production path**.
 
 ---
 
-## 0. 一分鐘決策
+## 0. One-minute decision
 
-| 你有 | 模式 |
-|------|------|
-| 非 root 或無 `YSK_EXECUTE` | **degraded** — 可寫 dataDir；系統套用會 blocked（正常） |
-| root + `YSK_EXECUTE=1` + nginx + node | 可達 **production_capable** |
+| Host privilege | Mode |
+|----------------|------|
+| Non-root or `YSK_EXECUTE` off | **degraded** — writes `dataDir`; host system mutations return `blocked` (expected) |
+| root + `YSK_EXECUTE=1` + nginx + node | Eligible for **production_capable** |
 
 ```bash
 export YSK_EXECUTE=1
 ysk-server readiness --data-dir /var/lib/ysk-server --json
-# productionReady == true 先當「主機可真 apply」
+# Treat host apply as ready only when productionReady == true
 ```
 
 ---
 
-## 1. 安裝控制平面
+## 1. Initialize control plane
 
 ```bash
-# 強密碼（禁止 admin/admin 除非本地 dev）
+# Strong password (admin/admin is rejected unless local dev)
 export YSK_ADMIN_PASSWORD='use-a-long-random-secret'
 ysk-server setup --data-dir /var/lib/ysk-server --host 127.0.0.1 --port 9287
 
-# 本地 dev 先可以用弱密碼（不要用在公網）
+# Local dev only (never on public networks):
 # ysk-server setup --allow-insecure-defaults --data-dir .ysk
 ```
 
-| 檢查 | 做什麼 |
-|------|------|
-| 密碼 | 最少 8 字、不是 `admin` / 常見弱密碼；否則 setup **拒絕**（除非 `--allow-insecure-defaults`） |
-| Listen | 預設 **127.0.0.1**；公網 0.0.0.0 要有 UFW / reverse proxy |
-| dataDir | `chmod 750`（或 700）；不要 world-writable |
+| Check | Requirement |
+|-------|-------------|
+| Password | At least 8 chars, not `admin` or common weak strings; otherwise `setup` **refuses** |
+| Listen | Default **127.0.0.1**; public `0.0.0.0` requires UFW / HTTPS reverse proxy |
+| `dataDir` | `chmod 750` (or `700`), `ysk.json` enforced `0600`; never world-writable |
 
 ---
 
-## 2. 啟動
+## 2. Start service
 
 ```bash
-# 開發
+# Development
 ysk-server serve --config /var/lib/ysk-server/config.json
 
-# 生產 unit
-ysk-server system unit-install --enable --data-dir /var/lib/ysk-server
-systemctl status ysk-server   # 名稱以 unit 模板為準
+# Production systemd unit
+ysk-server system unit-install --enable --data-dir /var/lib/ysk-server --execute
+systemctl status ysk-server
 ```
 
-- 登入後：**立即改密**（若曾 insecure bootstrap，login 會標 `mustChangePassword`）
-- **Security → 2FA**：admin 必須開 TOTP（可開 `security.require_admin_totp`）
-- 嚴格模式：`security.require_admin_totp_strict=1` → 未 2FA 不准 admin session
+- First sign-in: **change password immediately** if `mustChangePassword` is flagged on `/login`
+- **Security → 2FA & Passkeys**: enroll TOTP and/or register a **WebAuthn Passkey** (optional `security.require_admin_totp`)
+- Strict mode: `security.require_admin_totp_strict=1` blocks admin sessions until 2FA is enrolled
 
 ---
 
-## 3. 安全最低線（上線前）
+## 3. Minimum security baseline (before public traffic)
 
-- [ ] 已改預設密碼；readiness **admin-password** = ready  
-- [ ] admin **2FA** 已開  
-- [ ] listen **不是** 裸奔公網（或已有防火牆 + TLS reverse proxy）  
-- [ ] dataDir 權限合理（readiness **datadir-perms**）  
-- [ ] `YSK_EXECUTE=1` **只** 在可信主機 / systemd Environment  
-- [ ] 防火牆放行 80/443；**管理埠 9287 不要** 直接對全世界  
+- [ ] Default password changed; readiness **admin-password** = `ready`  
+- [ ] Admin **panel 2FA** or **WebAuthn Passkey** enrolled  
+- [ ] Listener is **not** exposed over plain HTTP (or sits behind UFW + TLS)  
+- [ ] `dataDir` permissions verified (readiness **datadir-perms**, `ysk.json` `0600`)  
+- [ ] `YSK_EXECUTE=1` enabled **only** on trusted hosts / systemd `Environment`  
+- [ ] Firewall allows `80/443`; **panel port 9287** restricted or firewalled  
 
 ---
 
-## 4. 第一個站（黃金路徑）
+## 4. First site (golden path)
 
-1. 建 Project → 系統用戶（`ysks_*` + home）  
-2. Deploy（Node / PHP / static）— 查看 notes 是 systemd 定 degraded  
-3. 發佈 Nginx + SSL  
-4. `curl -I https://your.domain`  
+1. Create Project → OS user isolation (`ysks_*` + home directory)  
+2. Deploy (Node `releases/<ts>` snapshot / PHP-FPM Unix socket / static) — inspect `notes`  
+3. Publish Nginx + Let's Encrypt SSL  
+4. Verify `curl -I https://your.domain`  
 
-CLI 對等（agents 優先）：
+CLI parity (preferred for automation and AI agents):
 
 ```bash
 ysk-server projects list --json
 ysk-server readiness --json
-ysk-server nginx …   # 見 docs/cli/reference.md
+ysk-server nginx status --json   # see docs/cli/reference.md
 ```
 
 ---
 
-## 5. 郵件 / DNS（可選）
+## 5. Mail / DNS (optional)
 
-- 面板寫 zone ≠ registrar 已指；PTR / Port 25 **主機商負責**  
-- 見 admin-ops-checklist §3–4  
+- Writing a DNS zone in the panel ≠ registrar NS delegation; **PTR and Port 25** belong to your VPS provider  
+- See [admin-ops-checklist.md](./admin-ops-checklist.md) §3–4  
 
 ---
 
-## 6. 備份
+## 6. Backups & proactive alerting
 
 ```bash
-ysk-server backup all --data-dir /var/lib/ysk-server
-# 再裝每日 cron（面板 Cron → 安裝到系統 crontab）
+YSK_EXECUTE=1 ysk-server backup run --project-id control-plane --execute --json
+# Install daily cron schedule + optional Telegram/Slack/Discord/Webhook alerts on /metrics
 ```
 
 ---
 
-## 7. 誠實紅線（不要當成 bug）
+## 7. Honesty boundaries (not bugs)
 
-| 現象 | 含義 |
-|------|------|
-| `ok: false` / blocked | 無 EXECUTE 或無 root — **fail-closed 正確** |
-| 已寫入 conf 服務未跑 | 要 apply / reload / install unit |
-| productionReady=false | 未達 root+EXECUTE+nginx+node 等硬門檻 |
-
----
-
-## 8. 相關文件
-
-| 文件 | 用途 |
-|------|------|
-| [admin-ops-checklist.md](./admin-ops-checklist.md) | 完整管理員 checklist |
-| [spec-readiness.md](./spec-readiness.md) | readiness 定義 |
-| [production-mvp.md](./production-mvp.md) | MVP 生產邊界 |
-| [../cli/reference.md](../cli/reference.md) | CLI 全表 |
-| [../agent/README.md](../agent/README.md) | AI agent 規則 |
+| Observation | Meaning |
+|-------------|---------|
+| `ok: false` / `blocked` (`exit 3`) | `YSK_EXECUTE` off or non-root — **fail-closed by design** |
+| Config `written` but service inactive | Needs `--execute` apply / reload / unit install |
+| `productionReady: false` | Host has not yet met root + EXECUTE + nginx + node prerequisites |
 
 ---
 
-## 9. CLI 快速對照
+## 8. Related documents
+
+| Document | Role |
+|----------|------|
+| [admin-ops-checklist.md](./admin-ops-checklist.md) | Full administrator checklist |
+| [spec-readiness.md](./spec-readiness.md) | Readiness probe specification |
+| [production-mvp.md](./production-mvp.md) | Single-host production boundaries |
+| [../cli/reference.md](../cli/reference.md) | Complete CLI reference |
+| [../agent/README.md](../agent/README.md) | AI agent operating rules |
+
+---
+
+## 9. Quick CLI reference
 
 ```text
 ysk-server setup [--admin-password] [--allow-insecure-defaults] [--host] [--port]
 ysk-server serve [--host 127.0.0.1] [--port 9287]
 ysk-server readiness --json
-ysk-server doctor          # 若已提供
+ysk-server doctor --json
 ysk-server projects list --json
 ```
 
-**Panel 有的運維能力，CLI 應對等** — 缺就報 issue / 補 catalog。
+**Every production panel capability has a CLI counterpart** (`0` open gaps in `cli-panel-parity.mjs --strict`), and CLI store writes auto-sync live with the running `ysk-server serve` daemon.

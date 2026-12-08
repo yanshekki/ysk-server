@@ -15,7 +15,7 @@
 | 路徑 | `/validators` |
 | 導覽鍵 | `validators` |
 | 主要分頁／動作 | 節點 · 磁碟 · 說明 |
-| 能力 | `validators.read`（列表）· `validators.manage`（稍後變更）· `validators.wipe`（稍後清空） |
+| 能力 | `validators.read`（列表）· `validators.manage`（變更）· `validators.wipe`（清空／刪除） |
 | RBAC | 檢視者可列出；操作者可管理；管理員可清空 |
 
 ## 能力對照
