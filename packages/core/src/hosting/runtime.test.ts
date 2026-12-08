@@ -80,6 +80,18 @@ describe('multi-version runtimes', () => {
     expect(normalizeRuntimeVersion('rust', undefined)).toBe('stable');
   });
 
+  it('detectInstalledPhpVersion reads only the given etcPhpDir (hermetic)', () => {
+    const etcPhp = mkdtempSync(join(tmpdir(), 'ysk-etc-php-'));
+    try {
+      expect(detectInstalledPhpVersion(undefined, etcPhp)).toBe('8.2');
+      mkdirSync(join(etcPhp, '8.2', 'fpm'), { recursive: true });
+      mkdirSync(join(etcPhp, '8.5', 'fpm'), { recursive: true });
+      expect(detectInstalledPhpVersion(undefined, etcPhp)).toBe('8.5');
+    } finally {
+      rmSync(etcPhp, { recursive: true, force: true });
+    }
+  });
+
   it('accepts shape-valid versions outside legacy lists; rejects garbage', () => {
     expect(selectNodeRuntime('16').version).toBe('16');
     expect(selectPhpRuntime('7.4').version).toBe('7.4');
