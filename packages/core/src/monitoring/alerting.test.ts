@@ -6,9 +6,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { JsonStore } from '../db/store.js';
 import type { HostExecutor, RunResult } from '../host/executor.js';
 import {
+  buildValidatorInstance,
+  upsertValidatorInstance,
+} from '../hosting/validators/store.js';
+import {
   ALERT_CHANNELS_SETTINGS_KEY,
   deleteAlertChannel,
   evaluateAndDispatchAlerts,
+  evaluateProactiveAlerts,
   listAlertChannelsPublic,
   sendTestAlert,
   upsertAlertChannel,
@@ -227,5 +232,103 @@ describe('proactive outbound alerting', () => {
     });
     expect(third.dispatched).toHaveLength(5);
     expect(postCount).toBe(10);
+  });
+
+  it('evaluates validator proactive alerts: OOMKilled, 0 peers, 15m height stall, and Cardano KES <= 7d', async () => {
+    const { dir, db } = setup();
+    const nowMs = Date.parse('2026-12-08T12:00:00.000Z');
+
+    const solInst = upsertValidatorInstance(dir, {
+      ...buildValidatorInstance({
+        dataDir: dir,
+        chain: 'sol',
+        network: 'mainnet-beta',
+        profile: 'validator-ready',
+        slug: 'oom1',
+        ports: { rpc: 8899, p2p: 8001 },
+      }),
+      desiredState: 'running',
+    });
+
+    const adaInst = upsertValidatorInstance(dir, {
+      ...buildValidatorInstance({
+        dataDir: dir,
+        chain: 'ada',
+        network: 'mainnet',
+        profile: 'validator-ready',
+        slug: 'pool1',
+        ports: { metrics: 12798, p2p: 3001 },
+      }),
+      desiredState: 'running',
+    });
+
+    const host: HostExecutor = {
+      ...mockHost(),
+      runCommand: async (argv) => {
+        if (argv[0] === 'docker' && argv.includes('ps')) {
+          if (argv.some((a) => a.includes(solInst.id))) {
+            return empty({
+              stdout: `${JSON.stringify({ State: 'exited', Status: 'Exited (137) 1 minute ago', ExitCode: 137 })}\n`,
+            });
+          }
+          if (argv.some((a) => a.includes(adaInst.id))) {
+            return empty({
+              stdout: `${JSON.stringify({ State: 'running', Status: 'Up 2 hours', ExitCode: 0 })}\n`,
+            });
+          }
+        }
+        return empty();
+      },
+    };
+
+    const adaMetricsText = [
+      'cardano_node_metrics_connectedPeers_int 0',
+      'cardano_node_metrics_blockNum_int 11223344',
+      'cardano_node_metrics_remainingKESPeriods_int 3', // 3 * 1.5d = 4.5d <= 7d
+    ].join('\n');
+
+    const probeFetch: typeof fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes(':12798/metrics')) {
+        return new Response(adaMetricsText, { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    };
+
+    const healthyHostMetrics = {
+      uptimeSec: 1000,
+      cpuCount: 4,
+      loadavg: [0.2, 0.2, 0.2] as [number, number, number],
+      memory: { total: 1000, free: 800, available: 800, usedRatio: 0.2 },
+      disk: { path: '/', total: 1000, free: 800, usedRatio: 0.2 },
+      alerts: [],
+    };
+
+    // First evaluation at t=0: records initial tipHeight 11223344, emits OOM + 0 peers + KES expiry
+    const first = await evaluateProactiveAlerts({
+      db,
+      host,
+      dataDir: dir,
+      nowMs,
+      metricsOverride: healthyHostMetrics,
+      probeFetchImpl: probeFetch,
+    });
+    const firstKeys = first.map((e) => e.key);
+    expect(firstKeys).toContain(`validator:oom:${solInst.id}`);
+    expect(firstKeys).toContain(`validator:no-peers:${adaInst.id}`);
+    expect(firstKeys).toContain(`validator:kes:${adaInst.id}`);
+    expect(firstKeys).not.toContain(`validator:stalled:${adaInst.id}`);
+
+    // Second evaluation at t=+16m with unchanged height 11223344 -> emits stalled alert!
+    const second = await evaluateProactiveAlerts({
+      db,
+      host,
+      dataDir: dir,
+      nowMs: nowMs + 16 * 60_000,
+      metricsOverride: healthyHostMetrics,
+      probeFetchImpl: probeFetch,
+    });
+    const secondKeys = second.map((e) => e.key);
+    expect(secondKeys).toContain(`validator:stalled:${adaInst.id}`);
   });
 });

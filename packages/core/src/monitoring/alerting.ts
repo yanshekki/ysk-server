@@ -14,10 +14,23 @@
 
 import { createHmac, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import type { ValidatorInstanceDto } from 'ysk-server-shared';
 import { ErrorCodes, YskError } from 'ysk-server-shared';
 import type { YskDatabase } from '../db/database.js';
 import type { HostExecutor } from '../host/executor.js';
 import { parseCertExpiryFromPath } from '../hosting/ssl-certs.js';
+import { ensureBtcRpcAuth } from '../hosting/validators/adapters/phase2.js';
+import {
+  composeFilePath,
+  composeLogs,
+  composeProjectName,
+  composePsInfo,
+} from '../hosting/validators/compose-runner.js';
+import {
+  isValidatorOomHint,
+  pickValidatorContainerHint,
+} from '../hosting/validators/runtime-status.js';
+import { instanceDir, listValidatorInstances } from '../hosting/validators/store.js';
 import { assertSafeOutboundUrl } from '../net/ssrf.js';
 import {
   decryptPrivateKey,
@@ -28,6 +41,10 @@ import { collectDiskMounts, collectMetrics, type MetricsSnapshot } from './metri
 
 export const ALERT_CHANNELS_SETTINGS_KEY = 'alert_channels_json';
 export const ALERT_COOLDOWNS_SETTINGS_KEY = 'alert_cooldowns_json';
+export const VALIDATOR_TIP_TRACKER_SETTINGS_KEY = 'validator_tip_tracker_json';
+export const VALIDATOR_STALL_THRESHOLD_MS = 15 * 60_000; // 15 minutes
+export const CARDANO_KES_PERIOD_DAYS = 1.5; // 129,600 slots = 36 hours
+export const CARDANO_KES_WARN_DAYS = 7;
 export const DEFAULT_ALERT_COOLDOWN_MS = 30 * 60_000; // 30 minutes
 const ENC_PREFIX = 'yskenc:v1:';
 
@@ -81,7 +98,7 @@ export type ProactiveAlertSeverity = 'warn' | 'critical';
 export interface ProactiveAlertEvent {
   key: string;
   severity: ProactiveAlertSeverity;
-  category: 'disk' | 'cpu' | 'memory' | 'ssl' | 'systemd' | 'test';
+  category: 'disk' | 'cpu' | 'memory' | 'ssl' | 'systemd' | 'validator' | 'test';
   title: string;
   message: string;
   details?: Record<string, unknown>;
@@ -481,12 +498,283 @@ export async function sendTestAlert(input: {
   };
 }
 
+export interface ValidatorProbeSnapshot {
+  peers: number | null;
+  tipHeight: number | null;
+  kesRemainingPeriods: number | null;
+}
+
+async function probeValidatorAlertTelemetry(
+  inst: ValidatorInstanceDto,
+  fetchFn: typeof fetch,
+): Promise<ValidatorProbeSnapshot> {
+  const out: ValidatorProbeSnapshot = {
+    peers: null,
+    tipHeight: null,
+    kesRemainingPeriods: null,
+  };
+  try {
+    if (inst.chain === 'ada') {
+      const res = await fetchFn(`http://127.0.0.1:${inst.ports.metrics ?? 12798}/metrics`, {
+        signal: AbortSignal.timeout(4_000),
+      });
+      if (res.ok) {
+        const text = await res.text();
+        const peerM =
+          text.match(/cardano_node_metrics_connectedPeers_int\s+(\d+)/) ??
+          text.match(/cardano_node_metrics_peersAsInt\s+(\d+)/);
+        const tipM =
+          text.match(/cardano_node_metrics_blockNum_int\s+(\d+)/) ??
+          text.match(/cardano_node_metrics_slotNum_int\s+(\d+)/);
+        const kesM = text.match(/cardano_node_metrics_remainingKESPeriods_int\s+(-?\d+)/);
+        if (peerM) out.peers = Number(peerM[1]);
+        if (tipM) out.tipHeight = Number(tipM[1]);
+        if (kesM) out.kesRemainingPeriods = Number(kesM[1]);
+      }
+      return out;
+    }
+    if (inst.chain === 'eth') {
+      const rpcUrl = `http://127.0.0.1:${inst.ports.rpc ?? 8545}`;
+      const [blkRes, peerRes] = await Promise.all([
+        fetchFn(rpcUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
+          signal: AbortSignal.timeout(4_000),
+        }),
+        fetchFn(`http://127.0.0.1:${inst.ports.beacon ?? 5052}/eth/v1/node/peer_count`, {
+          signal: AbortSignal.timeout(4_000),
+        }).catch(() => null),
+      ]);
+      if (blkRes.ok) {
+        const j = (await blkRes.json()) as { result?: string };
+        if (typeof j.result === 'string') out.tipHeight = Number.parseInt(j.result, 16);
+      }
+      if (peerRes?.ok) {
+        const pj = (await peerRes.json()) as { data?: { connected?: string | number } };
+        if (pj.data?.connected != null) out.peers = Number(pj.data.connected);
+      }
+      return out;
+    }
+    if (inst.chain === 'avax') {
+      const base = `http://127.0.0.1:${inst.ports.rpc ?? 9650}`;
+      const [pRes, bRes] = await Promise.all([
+        fetchFn(`${base}/ext/info`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'info.peers', params: {} }),
+          signal: AbortSignal.timeout(4_000),
+        }).catch(() => null),
+        fetchFn(`${base}/ext/bc/C/rpc`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'eth_blockNumber', params: [] }),
+          signal: AbortSignal.timeout(4_000),
+        }).catch(() => null),
+      ]);
+      if (pRes?.ok) {
+        const pj = (await pRes.json()) as { result?: { numPeers?: string | number } };
+        if (pj.result?.numPeers != null) out.peers = Number(pj.result.numPeers);
+      }
+      if (bRes?.ok) {
+        const bj = (await bRes.json()) as { result?: string };
+        if (typeof bj.result === 'string') out.tipHeight = Number.parseInt(bj.result, 16);
+      }
+      return out;
+    }
+    if (inst.chain === 'near') {
+      const res = await fetchFn(`http://127.0.0.1:${inst.ports.rpc ?? 3030}/status`, {
+        signal: AbortSignal.timeout(4_000),
+      });
+      if (res.ok) {
+        const j = (await res.json()) as {
+          sync_info?: { latest_block_height?: number };
+          validators?: unknown[];
+          num_active_peers?: number;
+        };
+        if (typeof j.sync_info?.latest_block_height === 'number') {
+          out.tipHeight = j.sync_info.latest_block_height;
+        }
+        if (typeof j.num_active_peers === 'number') out.peers = j.num_active_peers;
+      }
+      return out;
+    }
+    if (inst.chain === 'btc') {
+      const creds = ensureBtcRpcAuth(inst);
+      const auth = Buffer.from(`${creds.user}:${creds.pass}`, 'utf8').toString('base64');
+      const url = `http://127.0.0.1:${inst.ports.rpc ?? 8332}/`;
+      const headers = { 'content-type': 'application/json', authorization: `Basic ${auth}` };
+      const [cRes, nRes] = await Promise.all([
+        fetchFn(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ jsonrpc: '1.0', id: 1, method: 'getblockchaininfo', params: [] }),
+          signal: AbortSignal.timeout(4_000),
+        }),
+        fetchFn(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ jsonrpc: '1.0', id: 2, method: 'getconnectioncount', params: [] }),
+          signal: AbortSignal.timeout(4_000),
+        }).catch(() => null),
+      ]);
+      if (cRes.ok) {
+        const cj = (await cRes.json()) as { result?: { blocks?: number } };
+        if (typeof cj.result?.blocks === 'number') out.tipHeight = cj.result.blocks;
+      }
+      if (nRes?.ok) {
+        const nj = (await nRes.json()) as { result?: number };
+        if (typeof nj.result === 'number') out.peers = nj.result;
+      }
+      return out;
+    }
+    if (inst.chain === 'cosmos') {
+      const base = `http://127.0.0.1:${inst.ports.rpc ?? 26657}`;
+      const [sRes, nRes] = await Promise.all([
+        fetchFn(`${base}/status`, { signal: AbortSignal.timeout(4_000) }),
+        fetchFn(`${base}/net_info`, { signal: AbortSignal.timeout(4_000) }).catch(() => null),
+      ]);
+      if (sRes.ok) {
+        const sj = (await sRes.json()) as {
+          result?: { sync_info?: { latest_block_height?: string | number } };
+        };
+        const h = Number(sj.result?.sync_info?.latest_block_height);
+        if (Number.isFinite(h)) out.tipHeight = h;
+      }
+      if (nRes?.ok) {
+        const nj = (await nRes.json()) as { result?: { n_peers?: string | number } };
+        const p = Number(nj.result?.n_peers);
+        if (Number.isFinite(p)) out.peers = p;
+      }
+      return out;
+    }
+    if (inst.chain === 'sui') {
+      const res = await fetchFn(`http://127.0.0.1:${inst.ports.rpc ?? 9000}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'sui_getLatestCheckpointSequenceNumber',
+          params: [],
+        }),
+        signal: AbortSignal.timeout(4_000),
+      });
+      if (res.ok) {
+        const j = (await res.json()) as { result?: string | number };
+        const h = Number(j.result);
+        if (Number.isFinite(h)) out.tipHeight = h;
+      }
+      return out;
+    }
+    if (inst.chain === 'aptos') {
+      const res = await fetchFn(`http://127.0.0.1:${inst.ports.rpc ?? 8080}/v1`, {
+        signal: AbortSignal.timeout(4_000),
+      });
+      if (res.ok) {
+        const j = (await res.json()) as { block_height?: string | number };
+        const h = Number(j.block_height);
+        if (Number.isFinite(h)) out.tipHeight = h;
+      }
+      return out;
+    }
+    if (inst.chain === 'dot') {
+      const url = `http://127.0.0.1:${inst.ports.rpc ?? 9944}`;
+      const [hRes, bRes] = await Promise.all([
+        fetchFn(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'system_health', params: [] }),
+          signal: AbortSignal.timeout(4_000),
+        }),
+        fetchFn(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'chain_getHeader', params: [] }),
+          signal: AbortSignal.timeout(4_000),
+        }).catch(() => null),
+      ]);
+      if (hRes.ok) {
+        const hj = (await hRes.json()) as { result?: { peers?: number } };
+        if (typeof hj.result?.peers === 'number') out.peers = hj.result.peers;
+      }
+      if (bRes?.ok) {
+        const bj = (await bRes.json()) as { result?: { number?: string } };
+        if (typeof bj.result?.number === 'string') {
+          out.tipHeight = Number.parseInt(bj.result.number, 16);
+        }
+      }
+      return out;
+    }
+    if (inst.chain === 'sol') {
+      const url = `http://127.0.0.1:${inst.ports.rpc ?? 8899}`;
+      const [sRes, cRes] = await Promise.all([
+        fetchFn(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getSlot', params: [] }),
+          signal: AbortSignal.timeout(4_000),
+        }),
+        fetchFn(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'getClusterNodes', params: [] }),
+          signal: AbortSignal.timeout(4_000),
+        }).catch(() => null),
+      ]);
+      if (sRes.ok) {
+        const sj = (await sRes.json()) as { result?: number };
+        if (typeof sj.result === 'number') out.tipHeight = sj.result;
+      }
+      if (cRes?.ok) {
+        const cj = (await cRes.json()) as { result?: unknown[] };
+        if (Array.isArray(cj.result)) out.peers = Math.max(0, cj.result.length - 1);
+      }
+      return out;
+    }
+  } catch {
+    /* unreachable RPC handled cleanly */
+  }
+  return out;
+}
+
+type TipTrackerMap = Record<string, { height: number; changedAtMs: number }>;
+
+function loadTipTracker(db: YskDatabase): TipTrackerMap {
+  const raw = db.snapshot.settings?.[VALIDATOR_TIP_TRACKER_SETTINGS_KEY];
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: TipTrackerMap = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (
+        v &&
+        typeof v === 'object' &&
+        typeof (v as { height?: unknown }).height === 'number' &&
+        typeof (v as { changedAtMs?: unknown }).changedAtMs === 'number'
+      ) {
+        out[k] = v as { height: number; changedAtMs: number };
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function saveTipTracker(db: YskDatabase, map: TipTrackerMap): void {
+  db.snapshot.settings[VALIDATOR_TIP_TRACKER_SETTINGS_KEY] = JSON.stringify(map);
+  db.persist();
+}
+
 export async function evaluateProactiveAlerts(input: {
   db: YskDatabase;
   host: HostExecutor;
   dataDir?: string;
   metricsOverride?: MetricsSnapshot;
   nowMs?: number;
+  probeFetchImpl?: typeof fetch;
 }): Promise<ProactiveAlertEvent[]> {
   const nowMs = input.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
@@ -640,6 +928,132 @@ export async function evaluateProactiveAlerts(input: {
     }
   }
 
+  // 6. Blockchain validators: OOMKilled / crashed container, peers === 0, tip stall >= 15m, Cardano KES <= 7d
+  if (input.dataDir && input.host.executeEnabled()) {
+    const instances = listValidatorInstances(input.dataDir).filter(
+      (v) => v.desiredState === 'running',
+    );
+    if (instances.length > 0) {
+      const fetchFn = input.probeFetchImpl ?? globalThis.fetch;
+      const tipTracker = loadTipTracker(input.db);
+      const activeIds = new Set(instances.map((v) => v.id));
+      let trackerChanged = false;
+      for (const staleId of Object.keys(tipTracker)) {
+        if (!activeIds.has(staleId)) {
+          delete tipTracker[staleId];
+          trackerChanged = true;
+        }
+      }
+
+      for (const inst of instances) {
+        const composeFile = composeFilePath(instanceDir(input.dataDir, inst.id));
+        const project = composeProjectName(inst.id);
+        const ps = await composePsInfo({ host: input.host, file: composeFile, project });
+        const label = `${inst.slug} (${inst.chain}/${inst.network})`;
+
+        if (!ps.running || ps.restarting) {
+          let isOom = ps.exitCode === 137;
+          if (!isOom && !ps.missing) {
+            const logs = await composeLogs({
+              host: input.host,
+              file: composeFile,
+              project,
+              tail: 50,
+            }).catch(() => ({ lines: [] as string[] }));
+            const hint = pickValidatorContainerHint(logs.lines);
+            if (hint && isValidatorOomHint(hint)) isOom = true;
+          }
+          if (isOom) {
+            events.push({
+              key: `validator:oom:${inst.id}`,
+              category: 'validator',
+              severity: 'critical',
+              title: `Validator OOMKilled: ${label}`,
+              message: `Container for validator ${label} was terminated by the Linux OOM killer (exit 137). Increase limits.memory in validator settings.`,
+              details: { validatorId: inst.id, chain: inst.chain, network: inst.network },
+              at: nowIso,
+            });
+          } else {
+            events.push({
+              key: `validator:down:${inst.id}`,
+              category: 'validator',
+              severity: 'critical',
+              title: `Validator stopped unexpectedly: ${label}`,
+              message: `Validator ${label} has desiredState=running but container is ${ps.restarting ? 'crash-looping' : 'not running'}.`,
+              details: { validatorId: inst.id, chain: inst.chain, network: inst.network },
+              at: nowIso,
+            });
+          }
+          continue;
+        }
+
+        const probe = await probeValidatorAlertTelemetry(inst, fetchFn);
+        if (probe.peers === 0) {
+          events.push({
+            key: `validator:no-peers:${inst.id}`,
+            category: 'validator',
+            severity: 'warn',
+            title: `Validator has 0 peers: ${label}`,
+            message: `Validator ${label} is running with 0 connected P2P peers. Check firewall/UFW P2P ports and upstream bootnodes.`,
+            details: { validatorId: inst.id, chain: inst.chain, peers: 0 },
+            at: nowIso,
+          });
+        }
+
+        if (probe.tipHeight != null && Number.isFinite(probe.tipHeight) && probe.tipHeight > 0) {
+          const prev = tipTracker[inst.id];
+          if (!prev || prev.height !== probe.tipHeight) {
+            tipTracker[inst.id] = { height: probe.tipHeight, changedAtMs: nowMs };
+            trackerChanged = true;
+          } else if (nowMs - prev.changedAtMs >= VALIDATOR_STALL_THRESHOLD_MS) {
+            const stalledMin = Math.floor((nowMs - prev.changedAtMs) / 60_000);
+            events.push({
+              key: `validator:stalled:${inst.id}`,
+              category: 'validator',
+              severity: 'critical',
+              title: `Validator block height stalled (${stalledMin}m): ${label}`,
+              message: `Validator ${label} has remained at height/slot #${probe.tipHeight} for ${stalledMin} minutes (>= 15m threshold).`,
+              details: {
+                validatorId: inst.id,
+                chain: inst.chain,
+                tipHeight: probe.tipHeight,
+                stalledMinutes: stalledMin,
+              },
+              at: nowIso,
+            });
+          }
+        }
+
+        if (inst.chain === 'ada' && probe.kesRemainingPeriods != null) {
+          const remainingDays =
+            Math.round(probe.kesRemainingPeriods * CARDANO_KES_PERIOD_DAYS * 10) / 10;
+          if (remainingDays <= CARDANO_KES_WARN_DAYS) {
+            events.push({
+              key: `validator:kes:${inst.id}`,
+              category: 'validator',
+              severity: remainingDays <= 2 ? 'critical' : 'warn',
+              title:
+                remainingDays <= 0
+                  ? `Cardano KES certificate EXPIRED: ${label}`
+                  : `Cardano KES certificate expiring in ~${remainingDays}d: ${label}`,
+              message: `Cardano block producer ${label} has ${probe.kesRemainingPeriods} remaining KES period(s) (~${remainingDays} days <= ${CARDANO_KES_WARN_DAYS}d threshold). Rotate KES key and operational certificate immediately.`,
+              details: {
+                validatorId: inst.id,
+                remainingKesPeriods: probe.kesRemainingPeriods,
+                remainingDays,
+              },
+              at: nowIso,
+            });
+          }
+        }
+      }
+
+      if (trackerChanged) {
+        saveTipTracker(input.db, tipTracker);
+      }
+    }
+  }
+
   return events;
 }
 
@@ -678,6 +1092,7 @@ export async function evaluateAndDispatchAlerts(input: {
   nowMs?: number;
   metricsOverride?: MetricsSnapshot;
   fetchImpl?: typeof fetch;
+  probeFetchImpl?: typeof fetch;
 }): Promise<{
   ok: boolean;
   evaluated: ProactiveAlertEvent[];
@@ -694,6 +1109,7 @@ export async function evaluateAndDispatchAlerts(input: {
     dataDir: input.dataDir,
     metricsOverride: input.metricsOverride,
     nowMs,
+    probeFetchImpl: input.probeFetchImpl,
   });
 
   if (evaluated.length === 0 || channels.length === 0) {
