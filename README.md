@@ -2,24 +2,20 @@
   <img src="apps/web/public/logo.svg" width="72" alt="YSK Server" />
 </p>
 
-<h1 align="center">YSK Server</h1>
+# YSK Server
 
-<p align="center">
-  <strong>The Linux control plane for a host you own.</strong><br />
-  Web panel, CLI, and API — sites, mail, data, edge, and defense on one VPS or bare metal.
-</p>
+The Linux control plane for a host you own: web panel, CLI, and API for sites, mail, data, edge, and defense on one VPS or bare metal.
 
-<p align="center">
-  <a href="./README-ZH.md">中文</a>
-  ·
-  <a href="https://ysk.hk/products/ysk-server">Product page</a>
-  ·
-  <a href="https://ysk.hk/">ysk.hk</a>
-  ·
-  <a href="mailto:email@ysk.hk">email@ysk.hk</a>
-  ·
-  <a href="https://www.npmjs.com/package/ysk-server">npm</a>
-</p>
+Language: [中文](README.zh.md) · English
+
+| | |
+|---|---|
+| **Company** | [YSK Limited](https://ysk.hk/) |
+| **Website** | [https://ysk.hk/](https://ysk.hk/) |
+| **Product** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
+| **Contact** | [email@ysk.hk](mailto:email@ysk.hk) |
+| **Version** | 1.4.0 |
+| **License** | MIT |
 
 <p align="center">
   <a href="https://www.npmjs.com/package/ysk-server"><img alt="npm ysk-server" src="https://img.shields.io/npm/v/ysk-server.svg?style=flat-square&color=2ea043" /></a>
@@ -29,15 +25,44 @@
   <img alt="MIT" src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" />
 </p>
 
-> Language: **English** · [中文（香港書面語）](./README-ZH.md)
+## Overview
 
 Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install it on your machine; the same core drives the UI, `ysk-server` CLI, and HTTP API — including AI agents.
-
-## Why
 
 | Own the machine | One control plane | Honest apply | Production stack |
 |:----------------|:------------------|:-------------|:-----------------|
 | One Linux host you operate — VPS or bare metal | Panel, CLI, and API share one model | Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success | Sites, mail, databases, DNS/SSL, defense, Docker |
+
+## Features
+
+| Area | What ships |
+|:-----|:-----------|
+| **Sites** | Projects, Git deploy, per-site isolation |
+| **Files** | File manager, public shares, WebDAV, FTPS, BT Tracker / WebTorrent |
+| **Mail** | Domains, mailboxes, deliverability checks (inbox reputation is not guaranteed) |
+| **Data** | MySQL, MariaDB, PostgreSQL, Redis |
+| **Edge** | DNS, SSL, Nginx, Apache, CDN agents |
+| **Security** | Protection, SSH / 2FA, VPN, VNC |
+| **Containers** | Docker engine |
+| **Ops** | Metrics, logs, terminal, cron, backups, updates |
+| **Validators** | 10-chain L1 nodes & HTTPS/WSS RPC Gateway |
+
+## Requirements
+
+**Ubuntu 22.04 / 24.04 / 26.04** as **root**. Other Linux: best-effort. Node.js **22+**.
+
+## Quick start
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.sh | bash -s -- --non-interactive
+```
+
+`install.sh` writes the systemd unit, bootstrap TLS, and prints a **one-time** admin password.
+
+1. Open **`https://<server-ip>:9287`** (accept the self-signed warning once).
+2. Sign in with the credentials at the end of install (also `$dataDir/BOOTSTRAP-CREDENTIALS.txt`).
+3. Change the password. Turn on 2FA.
+4. Issue a trusted panel certificate when you have a domain.
 
 ## What's new in 1.4.0
 
@@ -115,33 +140,16 @@ Free, open, **single-host**. Not a multi-tenant panel-as-a-service. You install 
 
 ## Install
 
-**Ubuntu 22.04 / 24.04 / 26.04** as **root**. Other Linux: best-effort.
-
-### Recommended
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.sh | bash -s -- --non-interactive
-```
-
-`install.sh` writes the systemd unit, bootstrap TLS, and prints a **one-time** admin password.
-
-### After install
-
-1. Open **`https://<server-ip>:9287`** (accept the self-signed warning once).
-2. Sign in with the credentials at the end of install (also `$dataDir/BOOTSTRAP-CREDENTIALS.txt`).
-3. Change the password. Turn on 2FA.
-4. Issue a trusted panel certificate when you have a domain.
-
 ### Other ways
 
 ```bash
 npm install -g ysk-server
-sudo ysk-server setup --admin-user admin --admin-password 'YourStrongPass1!' --data-dir /var/lib/ysk-server
+sudo ysk-server setup --admin-user admin --admin-password '<strong-password>' --data-dir /var/lib/ysk-server
 export YSK_EXECUTE=1
 sudo ysk-server serve
 ```
 
-Weak default `admin` is rejected. Prefer `install.sh` on a fresh host.
+Weak default password `admin` is rejected. Prefer `install.sh` on a fresh host.
 
 ```bash
 git clone https://github.com/yanshekki/ysk-server.git
@@ -156,22 +164,6 @@ sudo ./uninstall.sh --all --keep-data --yes
 # also wipe registered data:
 sudo ./uninstall.sh --all --purge-data --yes
 ```
-
-Guides: [install](docs/getting-started/install.md) · [uninstall](docs/getting-started/uninstall.md) · [docs index](docs/INDEX.md)
-
-## Capabilities
-
-| Area | What ships |
-|:-----|:-----------|
-| **Sites** | Projects, Git deploy, per-site isolation |
-| **Files** | File manager, public shares, WebDAV, FTPS, BT Tracker / WebTorrent |
-| **Mail** | Domains, mailboxes, deliverability checks (inbox reputation is not guaranteed) |
-| **Data** | MySQL, MariaDB, PostgreSQL, Redis |
-| **Edge** | DNS, SSL, Nginx, Apache, CDN agents |
-| **Security** | Protection, SSH / 2FA, VPN, VNC |
-| **Containers** | Docker engine |
-| **Ops** | Metrics, logs, terminal, cron, backups, updates |
-| **Validators** | 10-chain L1 nodes & HTTPS/WSS RPC Gateway |
 
 ## CLI
 
@@ -210,11 +202,23 @@ pnpm --filter ysk-server exec node --import tsx/esm src/cli.ts serve --data-dir 
 
 Architecture and contribution notes live under **[docs/](docs/INDEX.md)** and **[CONTRIBUTING.md](./CONTRIBUTING.md)**.
 
+## Documentation
+
+- [Install](docs/getting-started/install.md)
+- [Uninstall](docs/getting-started/uninstall.md)
+- [Docs index](docs/INDEX.md)
+- [CLI reference](docs/cli/reference.md)
+- [Agent commands](docs/agent/commands.json)
+- [Agent skill](.grok/skills/ysk-server/SKILL.md)
+- [Changelog](./CHANGELOG.md)
+- [Contributing](./CONTRIBUTING.md)
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
+
 ---
 
-<p align="center">
-  <strong>YSK Server</strong> · control without a landlord ·
-  <a href="https://ysk.hk/products/ysk-server">Product page</a> ·
-  <a href="https://ysk.hk/">ysk.hk</a> ·
-  <a href="mailto:email@ysk.hk">email@ysk.hk</a>
-</p>
+[YSK Limited](https://ysk.hk/) · [https://ysk.hk/](https://ysk.hk/) · [email@ysk.hk](mailto:email@ysk.hk)
+
+Copyright © 2026 YSK Limited.

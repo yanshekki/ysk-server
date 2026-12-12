@@ -26,6 +26,7 @@ function walk(dir, acc = []) {
 function zhPathFor(enPath) {
   const base = enPath.split('/').pop();
   const dir = dirname(enPath);
+  if (enPath === join(root, 'README.md')) return join(root, 'README.zh.md');
   if (base === 'INDEX.md') return join(dir, 'INDEX-ZH.md');
   if (base === 'AI-Secure-Linux-Server-Manager-Spec.md') {
     return join(dir, 'AI-Secure-Linux-Server-Manager-Spec-ZH.md');
