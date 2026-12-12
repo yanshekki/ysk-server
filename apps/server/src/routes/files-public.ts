@@ -62,7 +62,7 @@ export async function handleFilesPublicRoutes(
     try {
       const { root } = resolveRoot(ctx, share.root, { skipCap: true });
       const fm = new FileManager(root);
-      const file = fm.openDownload(share.path, 32 * 1024 * 1024);
+      const file = fm.openDownload(share.path);
       bumpShareDownload(ctx.db, token);
       res.writeHead(200, {
         'Content-Type': file.mime,
@@ -394,7 +394,7 @@ export async function handleFilesPublicRoutes(
     try {
       const { root } = resolveRoot(ctx, share.root, { skipCap: true });
       const fm = new FileManager(root);
-      const file = fm.openDownload(share.path, 32 * 1024 * 1024);
+      const file = fm.openDownload(share.path);
       bumpShareDownload(ctx.db, token);
       res.writeHead(200, {
         'Content-Type': file.mime,

@@ -62,6 +62,8 @@ describe('GET inventory RBAC per factory role', () => {
       '/api/v1/search?q=panel',
       '/api/v1/network',
       '/api/v1/system/host',
+      '/api/v1/system/export',
+      '/api/v1/system/exports',
       '/api/v1/resources/nginx/sites',
       '/api/v1/auth/me',
       '/api/v1/files',
@@ -79,6 +81,9 @@ describe('GET inventory RBAC per factory role', () => {
       assertReachable('operator', path, (await getAuth(ts, path, operTok)).status);
       assertReachable('admin', path, (await getAuth(ts, path, adminTok)).status);
     }
+
+    expect((await getAuth(ts, '/api/v1/system/migrate', viewerTok)).status).toBe(403);
+    expect((await getAuth(ts, '/api/v1/system/migrate', operTok)).status).toBe(403);
 
     expect((await getAuth(ts, '/api/v1/users', viewerTok)).status).toBe(403);
     expect((await getAuth(ts, '/api/v1/users', operTok)).status).toBe(403);

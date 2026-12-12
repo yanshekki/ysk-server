@@ -103,6 +103,15 @@ describe('matchMutatingRouteCap', () => {
       'settings.system',
       'backups.restore',
     ]);
+    expect(matchGetRouteCaps('/api/v1/system/export')).toEqual(
+      expect.arrayContaining(['dashboard.read', 'services.read']),
+    );
+    expect(matchGetRouteCaps('/api/v1/system/exports')).toEqual(
+      expect.arrayContaining(['dashboard.read', 'services.read']),
+    );
+    expect(matchGetRouteCaps('/api/v1/system/exports/snap.json')).toEqual(
+      expect.arrayContaining(['dashboard.read', 'services.read']),
+    );
     expect(matchMutatingRouteAnyOf('POST', '/api/v1/auth/api-keys')).toEqual([
       'users.self',
       'security.api_keys.admin',
@@ -165,6 +174,9 @@ describe('matchMutatingRouteCap', () => {
       '/api/v1/system/host-identity',
       '/api/v1/system/software',
       '/api/v1/system/services/matrix',
+      '/api/v1/system/export',
+      '/api/v1/system/exports',
+      '/api/v1/system/exports/snap.json',
       '/api/v1/projects',
       '/api/v1/email/domains',
       '/api/v1/logs/overview',
@@ -179,6 +191,10 @@ describe('matchMutatingRouteCap', () => {
       expect(roleHasGet('operator', path), path).toBe(true);
       expect(roleHasGet('admin', path), path).toBe(true);
     }
+    expect(roleHasGet('viewer', '/api/v1/system/export')).toBe(true);
+    expect(roleHasGet('operator', '/api/v1/system/export')).toBe(true);
+    expect(roleHasGet('viewer', '/api/v1/system/migrate')).toBe(false);
+    expect(roleHasGet('operator', '/api/v1/system/migrate')).toBe(false);
     expect(roleHasGet('viewer', '/api/v1/users')).toBe(false);
     expect(roleHasGet('operator', '/api/v1/users')).toBe(false);
     expect(roleHasGet('admin', '/api/v1/users')).toBe(true);

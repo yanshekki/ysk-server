@@ -86,6 +86,33 @@ describe('FileManager sandbox', () => {
     }
   });
 
+  it('openDownload streams without a size cap and 413s only when maxBytes is set', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ysk-fm-dl-'));
+    try {
+      const fm = new FileManager(dir);
+      fm.writeText('big.bin', '0123456789abcdef');
+      const uncapped = fm.openDownload('big.bin');
+      expect(uncapped.size).toBe(16);
+      const body = await new Promise<string>((resolve, reject) => {
+        const chunks: Buffer[] = [];
+        uncapped.stream.on('data', (c: Buffer) => chunks.push(c));
+        uncapped.stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        uncapped.stream.on('error', reject);
+      });
+      expect(body).toBe('0123456789abcdef');
+      let capped: unknown;
+      try {
+        fm.openDownload('big.bin', 8);
+      } catch (e) {
+        capped = e;
+      }
+      expect(capped).toBeInstanceOf(YskError);
+      expect((capped as YskError).httpStatus).toBe(413);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('copy, move, trash restore, sort and search', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ysk-fm2-'));
     const fm = new FileManager(dir);

@@ -201,6 +201,19 @@ describe('rbac-guard', () => {
     ).toThrow(YskError);
   });
 
+  it('enforceGetRouteCaps allows dashboard.read on system export GET', () => {
+    const ctx = mockCtx({ caps: ['dashboard.read'] });
+    expect(() =>
+      enforceGetRouteCaps(ctx, mockReq('tok'), 'GET', '/api/v1/system/export'),
+    ).not.toThrow();
+    expect(() =>
+      enforceGetRouteCaps(ctx, mockReq('tok'), 'GET', '/api/v1/system/exports'),
+    ).not.toThrow();
+    expect(() =>
+      enforceGetRouteCaps(ctx, mockReq('tok'), 'GET', '/api/v1/system/exports/snap.json'),
+    ).not.toThrow();
+  });
+
   it('enforceGetRouteCaps allows viewer mail.read on email GET', () => {
     const ctx = mockCtx({ caps: ['mail.read'] });
     expect(() =>

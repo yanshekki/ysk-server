@@ -564,7 +564,8 @@ export const GET_ROUTE_CAP_RULES: readonly GetRouteCapRule[] = [
   },
   {
     pattern: /^\/api\/v1\/system\/export/,
-    caps: ['settings.system'],
+    caps: ['dashboard.read', 'services.read', 'settings.system'],
+    note: 'SPA /system export tab has no path guard — factory viewer/operator keep GET',
   },
   {
     pattern: /^\/api\/v1\/system\/redis/,
