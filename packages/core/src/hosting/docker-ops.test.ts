@@ -76,6 +76,25 @@ describe('saveDockerComposeStack', () => {
     });
     expect(badPriv.ok).toBe(false);
     expect(badPriv.blocked).toBe(true);
+
+    const longForm = await saveDockerComposeStack({
+      host,
+      dataDir,
+      name: 'long-bind',
+      yaml:
+        'services:\n  pwn:\n    image: alpine\n    volumes:\n      - type: bind\n        source: /etc\n        target: /host-etc\n',
+    });
+    expect(longForm.ok).toBe(false);
+    expect(longForm.blocked).toBe(true);
+
+    const yamlYes = await saveDockerComposeStack({
+      host,
+      dataDir,
+      name: 'priv-yes',
+      yaml: 'services:\n  pwn:\n    image: alpine\n    privileged: yes\n',
+    });
+    expect(yamlYes.ok).toBe(false);
+    expect(yamlYes.blocked).toBe(true);
   });
 
   it('writes docker-compose.yml + .env with mode 0600, lists stack, and runs docker compose up -d when executeEnabled', async () => {

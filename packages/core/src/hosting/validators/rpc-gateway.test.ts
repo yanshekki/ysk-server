@@ -8,6 +8,7 @@ import {
   configureValidatorRpcGateway,
   getValidatorRpcGateway,
   removeValidatorRpcGateway,
+  sanitizeCorsOrigin,
 } from './rpc-gateway.js';
 
 function stubHost(execute = false): HostExecutor {
@@ -139,5 +140,44 @@ describe('validator multi-chain RPC gateway', () => {
     expect(res.ok).toBe(true);
     const conf = readFileSync(join(dataDir, 'nginx', 'conf.d', `val-rpc-${btc.id}.conf`), 'utf8');
     expect(conf).toContain('proxy_set_header Authorization "Basic ');
+  });
+
+  it('sanitizeCorsOrigin does not default invalid values to *', () => {
+    expect(sanitizeCorsOrigin('')).toBe('');
+    expect(sanitizeCorsOrigin('not a origin')).toBe('');
+    expect(sanitizeCorsOrigin('https://dapp.example.com')).toBe('https://dapp.example.com');
+    expect(sanitizeCorsOrigin('*')).toBe('*');
+  });
+
+  it('requires confirmPublic to newly enable public RPC auth', async () => {
+    const dataDir = tmp();
+    const inst = buildValidatorInstance({
+      dataDir,
+      chain: 'eth',
+      network: 'hoodi',
+      profile: 'rpc',
+      ports: { rpc: 8545, ws: 8546, beacon: 5052, p2p: 30303, p2pCl: 9000 },
+    });
+    upsertValidatorInstance(dataDir, inst);
+    const blocked = await configureValidatorRpcGateway({
+      dataDir,
+      host: stubHost(false),
+      id: inst.id,
+      domain: 'rpc.example.com',
+      authMode: 'public',
+      execute: false,
+    });
+    expect(blocked.ok).toBe(false);
+    const ok = await configureValidatorRpcGateway({
+      dataDir,
+      host: stubHost(false),
+      id: inst.id,
+      domain: 'rpc.example.com',
+      authMode: 'public',
+      confirmPublic: true,
+      execute: false,
+    });
+    expect(ok.ok).toBe(true);
+    expect(ok.gateway?.authMode).toBe('public');
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertSafeOutboundUrl,
+  assertSafeOutboundUrlResolved,
   isBlockedSsrfHost,
   isCloudMetadataHost,
   isLoopbackHostname,
@@ -63,5 +64,14 @@ describe('ssrf guards', () => {
     expect(() =>
       assertSafeOutboundUrl('http://10.0.0.9/health', { policy: 'metadata' }),
     ).not.toThrow();
+  });
+
+  it('assertSafeOutboundUrlResolved blocks literal private/metadata IPs', async () => {
+    await expect(assertSafeOutboundUrlResolved('http://10.0.0.9/health')).rejects.toThrow(YskError);
+    await expect(
+      assertSafeOutboundUrlResolved('http://169.254.169.254/latest'),
+    ).rejects.toThrow(YskError);
+    const loop = await assertSafeOutboundUrlResolved('http://127.0.0.1:9/');
+    expect(loop.addresses.length).toBeGreaterThan(0);
   });
 });

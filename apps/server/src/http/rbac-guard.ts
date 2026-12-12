@@ -2,6 +2,9 @@
  * HTTP helpers for capability checks.
  */
 import {
+  ErrorCodes,
+  GET_FAIL_CLOSED_CAPS,
+  YskError,
   matchGetRouteCaps,
   matchMutatingRouteAnyOf,
   type CapabilityId,
@@ -28,11 +31,29 @@ export function requireCap(ctx: AppContext, user: UserDto, cap: CapabilityId): v
 export function requireAnyCap(
   ctx: AppContext,
   user: UserDto,
-  caps: readonly CapabilityId[],
+  caps: readonly CapabilityId[] | null | undefined,
 ): void {
+  const need = caps?.filter(Boolean) ?? [];
+  if (!need.length) {
+    requireCap(ctx, user, GET_FAIL_CLOSED_CAPS[0]!);
+    return;
+  }
   const have = new Set(effectiveCaps(ctx, user));
-  if (caps.some((c) => have.has(c))) return;
-  requireCap(ctx, user, caps[0]!);
+  if (need.some((c) => have.has(c))) return;
+  requireCap(ctx, user, need[0]!);
+}
+
+/** Mutating project ops: admin, owner, or factory operator (projects.write). Empty owner is not a skip. */
+export function assertProjectMutateAccess(
+  ctx: AppContext,
+  user: UserDto,
+  proj: { ownerUserId?: string; owner_user_id?: string },
+): void {
+  if (user.roles.includes('admin')) return;
+  const owner = String(proj.ownerUserId ?? proj.owner_user_id ?? '');
+  if (owner && owner === user.id) return;
+  if (effectiveCaps(ctx, user).includes('projects.write')) return;
+  throw new YskError(ErrorCodes.FORBIDDEN, 'Forbidden', { httpStatus: 403 });
 }
 
 export function effectiveCaps(ctx: AppContext, user: UserDto): string[] {
@@ -130,13 +151,11 @@ const GET_CAP_SKIP = [
 ];
 
 function skipGetRouteCaps(pathname: string): boolean {
+  // Public / anonymous subset only. Search + notifications are session GETs with caps.
   if (
     pathname === '/api/v1/health' ||
     pathname === '/api/v1/status' ||
-    pathname === '/api/v1/readiness' ||
-    pathname === '/api/v1/readiness/export' ||
-    pathname === '/api/v1/notifications' ||
-    pathname === '/api/v1/search'
+    pathname === '/api/v1/readiness'
   ) {
     return true;
   }
@@ -152,7 +171,7 @@ function skipGetRouteCaps(pathname: string): boolean {
 }
 
 /**
- * Central GET inventory gate (any-of caps). No-op when no rule or skipped.
+ * Central GET inventory gate (any-of caps). Unlisted /api/v1 GETs fail-closed.
  */
 export function enforceGetRouteCaps(
   ctx: AppContext,
@@ -164,7 +183,6 @@ export function enforceGetRouteCaps(
   if (!pathname.startsWith('/api/v1/')) return;
   if (skipGetRouteCaps(pathname)) return;
   const caps = matchGetRouteCaps(pathname);
-  if (!caps?.length) return;
   const user = authenticateReq(ctx, req);
   requireAnyCap(ctx, user, caps);
 }

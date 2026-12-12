@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
+import { factoryRolePolicy, type SystemRole } from './capabilities.js';
 import {
   canAccessPath,
   canSeeFeature,
   capsRequiredForPath,
+  GET_FAIL_CLOSED_CAPS,
   matchGetRouteCaps,
   matchMutatingRouteAnyOf,
   matchMutatingRouteCap,
 } from './route-capabilities.js';
+
+function roleHasGet(role: SystemRole, pathname: string): boolean {
+  const need = matchGetRouteCaps(pathname);
+  const have = new Set(factoryRolePolicy(role).capabilities);
+  return need.some((c) => have.has(c));
+}
 
 describe('matchMutatingRouteCap', () => {
   it('gates restore as backups.restore (not mere run)', () => {
@@ -73,18 +81,28 @@ describe('matchMutatingRouteCap', () => {
     expect(matchGetRouteCaps('/api/v1/ssl/certificates')).toEqual(
       expect.arrayContaining(['ssl.read']),
     );
-    expect(matchGetRouteCaps('/api/v1/auth/me')).toBeNull();
-    expect(matchGetRouteCaps('/api/v1/dashboard')).toBeNull();
+    // auth/me is skipped in enforceGetRouteCaps; matcher itself is fail-closed
+    expect(matchGetRouteCaps('/api/v1/auth/me')).toEqual(GET_FAIL_CLOSED_CAPS);
+    expect(matchGetRouteCaps('/api/v1/dashboard')).toEqual(
+      expect.arrayContaining(['dashboard.read']),
+    );
     expect(matchGetRouteCaps('/api/v1/validators')).toEqual(
       expect.arrayContaining(['validators.read']),
     );
     // SEC-02 & SEC-16 GET inventory rules
-    expect(matchGetRouteCaps('/api/v1/approvals')).toEqual(['approvals.respond']);
-    expect(matchGetRouteCaps('/api/v1/files')).toEqual(
-      expect.arrayContaining(['files.project']),
+    expect(matchGetRouteCaps('/api/v1/approvals')).toEqual(
+      expect.arrayContaining(['approvals.respond', 'approvals.view']),
     );
-    expect(matchGetRouteCaps('/api/v1/cron')).toEqual(['cron.manage']);
-    expect(matchGetRouteCaps('/api/v1/system/migrate')).toEqual(['settings.system']);
+    expect(matchGetRouteCaps('/api/v1/files')).toEqual(
+      expect.arrayContaining(['files.project', 'projects.read']),
+    );
+    expect(matchGetRouteCaps('/api/v1/cron')).toEqual(
+      expect.arrayContaining(['cron.manage', 'dashboard.read']),
+    );
+    expect(matchGetRouteCaps('/api/v1/system/migrate')).toEqual([
+      'settings.system',
+      'backups.restore',
+    ]);
     expect(matchMutatingRouteAnyOf('POST', '/api/v1/auth/api-keys')).toEqual([
       'users.self',
       'security.api_keys.admin',
@@ -114,6 +132,63 @@ describe('matchMutatingRouteCap', () => {
       'docker.wipe',
     );
     expect(matchGetRouteCaps('/api/v1/docker')).toEqual(expect.arrayContaining(['docker.read']));
+  });
+
+  it('GET inventory fail-closed + SPA-aligned prefixes', () => {
+    expect(matchGetRouteCaps('/api/v1/resources/mysql/databases')).toEqual(
+      expect.arrayContaining(['projects.read']),
+    );
+    expect(matchGetRouteCaps('/api/v1/network')).toEqual(
+      expect.arrayContaining(['dashboard.read', 'services.read']),
+    );
+    expect(matchGetRouteCaps('/api/v1/system/host')).toEqual(
+      expect.arrayContaining(['dashboard.read']),
+    );
+    expect(matchGetRouteCaps('/api/v1/ai/tasks')).toEqual(['settings.system']);
+    expect(matchGetRouteCaps('/api/v1/tools')).toEqual(
+      expect.arrayContaining(['services.control']),
+    );
+    expect(matchGetRouteCaps('/api/v1/search')).toEqual(['dashboard.read']);
+    expect(matchGetRouteCaps('/api/v1/future-unknown-inventory')).toEqual(
+      GET_FAIL_CLOSED_CAPS,
+    );
+  });
+
+  it('factory roles keep SPA-visible GET prefixes', () => {
+    const viewerOk = [
+      '/api/v1/dashboard/summary',
+      '/api/v1/search',
+      '/api/v1/notifications',
+      '/api/v1/resources/nginx/sites',
+      '/api/v1/network',
+      '/api/v1/system/host',
+      '/api/v1/system/host-identity',
+      '/api/v1/system/software',
+      '/api/v1/system/services/matrix',
+      '/api/v1/projects',
+      '/api/v1/email/domains',
+      '/api/v1/logs/overview',
+      '/api/v1/metrics',
+      '/api/v1/docker',
+      '/api/v1/validators',
+      '/api/v1/files',
+      '/api/v1/cron',
+    ];
+    for (const path of viewerOk) {
+      expect(roleHasGet('viewer', path), path).toBe(true);
+      expect(roleHasGet('operator', path), path).toBe(true);
+      expect(roleHasGet('admin', path), path).toBe(true);
+    }
+    expect(roleHasGet('viewer', '/api/v1/users')).toBe(false);
+    expect(roleHasGet('operator', '/api/v1/users')).toBe(false);
+    expect(roleHasGet('admin', '/api/v1/users')).toBe(true);
+    expect(roleHasGet('viewer', '/api/v1/ai/tasks')).toBe(false);
+    expect(roleHasGet('operator', '/api/v1/ai/tasks')).toBe(false);
+    expect(roleHasGet('operator', '/api/v1/tools')).toBe(true);
+    expect(roleHasGet('viewer', '/api/v1/tools')).toBe(false);
+    expect(roleHasGet('viewer', '/api/v1/vpn/status')).toBe(false);
+    expect(roleHasGet('operator', '/api/v1/terminal/targets')).toBe(true);
+    expect(roleHasGet('viewer', '/api/v1/terminal/targets')).toBe(false);
   });
 
   it('ssl upload is write-low before generic ssl rules', () => {

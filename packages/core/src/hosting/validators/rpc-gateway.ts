@@ -81,7 +81,7 @@ function loadStoredGateway(dataDir: string, id: string): StoredRpcGatewaySecret 
       authMode,
       apiKey,
       rateLimitRps: Number.isInteger(rps) && rps >= 1 && rps <= 5000 ? rps : 50,
-      corsOrigins: sanitizeCorsOrigin(String(raw.corsOrigins ?? '*')),
+      corsOrigins: sanitizeCorsOrigin(String(raw.corsOrigins ?? '')),
       allowIps: Array.isArray(raw.allowIps)
         ? raw.allowIps.map((x) => normalizeIpOrCidr(String(x))).filter((x): x is string => Boolean(x))
         : undefined,
@@ -115,7 +115,7 @@ function toSummaryDto(state: StoredRpcGatewaySecret | null): ValidatorRpcGateway
       authMode: 'api-key',
       apiKeyMasked: null,
       rateLimitRps: 50,
-      corsOrigins: '*',
+      corsOrigins: '',
       updatedAt: null,
     };
   }
@@ -135,10 +135,11 @@ function toSummaryDto(state: StoredRpcGatewaySecret | null): ValidatorRpcGateway
 
 export function sanitizeCorsOrigin(raw: string): string {
   const s = String(raw ?? '').trim();
-  if (!s || s === '*') return '*';
-  if (/[\r\n\0;{}'"\\$]/.test(s) || s.length > 256) return '*';
-  if (/^https?:\/\/[a-zA-Z0-9.:-]+$/.test(s)) return s;
-  return '*';
+  if (!s) return '';
+  if (s === '*') return '*';
+  if (/[\r\n\0;{}'"\\$]/.test(s) || s.length > 256) return '';
+  if (/^https?:\/\/[a-zA-Z0-9.:_-]+$/.test(s)) return s;
+  return '';
 }
 
 function chainHttpSuffix(chain: string): string {
@@ -330,9 +331,11 @@ export function renderValidatorRpcNginxConf(input: {
     proxy_read_timeout 3600s;
     proxy_send_timeout 300s;${upstreamAuthLine}`;
 
-  const corsHeaders = `    add_header Access-Control-Allow-Origin "${cors}" always;
+  const corsHeaders = cors
+    ? `    add_header Access-Control-Allow-Origin "${cors}" always;
     add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
-    add_header Access-Control-Allow-Headers "Content-Type, Authorization, X-YSK-RPC-Key, Solana-Client" always;`;
+    add_header Access-Control-Allow-Headers "Content-Type, Authorization, X-YSK-RPC-Key, Solana-Client" always;`
+    : '';
 
   const headerAuthGuard =
     state.authMode === 'api-key'
@@ -465,6 +468,8 @@ export async function configureValidatorRpcGateway(input: {
   rotateKey?: boolean;
   execute: boolean;
   systemConfDir?: string;
+  /** Required to newly enable authMode=public (existing public gateways keep working). */
+  confirmPublic?: boolean;
 }): Promise<ValidatorOpsResult & { gateway?: ValidatorRpcGatewayDetailDto }> {
   const inst = getValidatorInstance(input.dataDir, input.id);
   if (!inst) {
@@ -503,16 +508,24 @@ export async function configureValidatorRpcGateway(input: {
     btcBasicAuthBase64 = Buffer.from(`${creds.user}:${creds.pass}`, 'utf8').toString('base64');
   }
 
+  const requestedAuth = input.authMode ?? prev?.authMode ?? 'api-key';
+  if (requestedAuth === 'public' && input.confirmPublic !== true && prev?.authMode !== 'public') {
+    return blockedValidatorOp({
+      reason: 'validation',
+      instanceId: inst.id,
+      notes: ['confirmPublic is required to enable public RPC authMode'],
+    });
+  }
   const confName = rpcGatewayNginxConfName(inst.id);
   const confPath = join(input.dataDir, 'nginx', 'conf.d', confName);
   const nextState: StoredRpcGatewaySecret = {
     enabled: true,
     domain: cleanDomain,
     ssl: effectiveSsl,
-    authMode: input.authMode === 'public' ? 'public' : 'api-key',
+    authMode: requestedAuth === 'public' ? 'public' : 'api-key',
     apiKey,
     rateLimitRps,
-    corsOrigins: sanitizeCorsOrigin(input.corsOrigins ?? prev?.corsOrigins ?? '*'),
+    corsOrigins: sanitizeCorsOrigin(input.corsOrigins ?? prev?.corsOrigins ?? ''),
     allowIps: input.allowIps
       ? input.allowIps.map((x) => normalizeIpOrCidr(String(x))).filter((x): x is string => Boolean(x))
       : prev?.allowIps,

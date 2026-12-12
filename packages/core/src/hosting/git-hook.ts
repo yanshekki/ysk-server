@@ -103,8 +103,8 @@ function safeEq(a: string, b: string): boolean {
   return timingSafeEqual(ba, bb);
 }
 
-function hmacHex(secret: string, body: string, algo: 'sha256' | 'sha1'): string {
-  return createHmac(algo, secret).update(body, 'utf8').digest('hex');
+function hmacHex(secret: string, body: string): string {
+  return createHmac('sha256', secret).update(body, 'utf8').digest('hex');
 }
 
 /** True when the request presents the project hook secret (plain header or HMAC). */
@@ -123,16 +123,12 @@ export function verifyGitHookAuth(
   const hub256 = header(headers, 'x-hub-signature-256');
   if (hub256) {
     const m = hub256.match(/^sha256=([0-9a-f]+)$/i);
-    if (m && safeEq(m[1]!.toLowerCase(), hmacHex(secret, body, 'sha256'))) return true;
+    if (m && safeEq(m[1]!.toLowerCase(), hmacHex(secret, body))) return true;
   }
-  const hub1 = header(headers, 'x-hub-signature');
-  if (hub1) {
-    const m = hub1.match(/^sha1=([0-9a-f]+)$/i);
-    if (m && safeEq(m[1]!.toLowerCase(), hmacHex(secret, body, 'sha1'))) return true;
-  }
+  // SHA-1 x-hub-signature is no longer accepted (GitHub sends sha256).
   const gitea = header(headers, 'x-gitea-signature');
   if (gitea && /^[0-9a-f]+$/i.test(gitea)) {
-    if (safeEq(gitea.toLowerCase(), hmacHex(secret, body, 'sha256'))) return true;
+    if (safeEq(gitea.toLowerCase(), hmacHex(secret, body))) return true;
   }
   return false;
 }

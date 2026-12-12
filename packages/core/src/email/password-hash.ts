@@ -50,7 +50,7 @@ export async function hashMailboxPassword(password: string): Promise<PasswordHas
   }
 
   const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 32).toString('hex');
+  const hash = scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
   notes.push(tl('notes.auto.n0537'));
   return {
     scheme: 'YSK-SCRYPT',
@@ -64,7 +64,7 @@ export async function hashMailboxPassword(password: string): Promise<PasswordHas
  */
 export function hashMailboxPasswordSync(password: string): PasswordHashResult {
   const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 32).toString('hex');
+  const hash = scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
   return {
     scheme: 'YSK-SCRYPT',
     hash: `scrypt$${salt}$${hash}`,

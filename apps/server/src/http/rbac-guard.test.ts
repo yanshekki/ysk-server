@@ -208,6 +208,19 @@ describe('rbac-guard', () => {
     ).not.toThrow();
   });
 
+  it('enforceGetRouteCaps gates search and fail-closes unknown GET', () => {
+    const ctx = mockCtx({ caps: ['dashboard.read'] });
+    expect(() =>
+      enforceGetRouteCaps(ctx, mockReq('tok'), 'GET', '/api/v1/search'),
+    ).not.toThrow();
+    expect(() =>
+      enforceGetRouteCaps(ctx, mockReq('tok'), 'GET', '/api/v1/notifications'),
+    ).not.toThrow();
+    expect(() =>
+      enforceGetRouteCaps(ctx, mockReq('tok'), 'GET', '/api/v1/future-unknown-inventory'),
+    ).toThrow(YskError);
+  });
+
   it('isHostBrowseTokenPath matches iframe content and form only', () => {
     expect(isHostBrowseTokenPath('/api/v1/host-browse/sessions/s1/content')).toBe(true);
     expect(isHostBrowseTokenPath('/api/v1/host-browse/sessions/s1/form')).toBe(true);

@@ -48,6 +48,8 @@ export interface UserDto {
   capabilityGrants?: CapabilityId[];
   /** Per-user revokes */
   capabilityRevokes?: CapabilityId[];
+  /** Present when this session was issued via impersonate. */
+  impersonatedBy?: { id: string; username: string };
 }
 
 export interface HealthResponse {

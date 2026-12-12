@@ -109,6 +109,8 @@ export interface StoreSession {
   user_agent?: string;
   ip?: string;
   label?: string;
+  impersonator_user_id?: string;
+  impersonator_username?: string;
 }
 
 export interface StoreProject {
@@ -219,6 +221,8 @@ export interface StoreAudit {
   detail: unknown;
   ok: boolean;
   created_at: string;
+  /** When set, `actor` is the impersonator and this is the target user. */
+  onBehalfOf?: string;
 }
 
 export interface StoreData {

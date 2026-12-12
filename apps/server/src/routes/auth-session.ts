@@ -10,6 +10,7 @@ import {
   LOGIN_BODY_LIMIT,
   readBody,
   sendJson,
+  sessionCookieHeader,
 } from '../http/util.js';
 
 export async function handleAuthSessionRoutes(
@@ -61,7 +62,9 @@ export async function handleAuthSessionRoutes(
               userAgent: String(req.headers['user-agent'] ?? '').slice(0, 200),
             },
           );
-          sendJson(res, 200, result);
+          sendJson(res, 200, result, {
+            'Set-Cookie': sessionCookieHeader(result.token),
+          });
           return true;
         } catch (e) {
           if (e instanceof YskError) {
@@ -88,7 +91,7 @@ export async function handleAuthSessionRoutes(
       }
       if (method === 'POST' && url.pathname === '/api/v1/auth/logout') {
         ctx.auth.logout(getBearer(req));
-        sendJson(res, 200, { ok: true });
+        sendJson(res, 200, { ok: true }, { 'Set-Cookie': sessionCookieHeader('', { clear: true }) });
         return true;
       }
       if (method === 'GET' && url.pathname === '/api/v1/auth/me') {

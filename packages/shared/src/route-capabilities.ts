@@ -452,8 +452,9 @@ export function matchMutatingRouteAnyOf(
 }
 
 /**
- * Authenticated GET inventory → any-of capabilities (viewer factory read caps).
- * Unlisted GETs stay session-only. Agent poller / public / self-service skipped in enforce.
+ * Authenticated GET inventory → any-of capabilities.
+ * Unlisted GETs fail-closed to settings.system (same as mutating fallback).
+ * Public / self-service / token paths are skipped in enforceGetRouteCaps.
  */
 export type GetRouteCapRule = {
   pattern: RegExp;
@@ -461,19 +462,26 @@ export type GetRouteCapRule = {
   note?: string;
 };
 
+/** Fail-closed default for unlisted authenticated GET /api/v1/* */
+export const GET_FAIL_CLOSED_CAPS: readonly CapabilityId[] = ['settings.system'];
+
 export const GET_ROUTE_CAP_RULES: readonly GetRouteCapRule[] = [
   { pattern: /^\/api\/v1\/users(\/|$)/, caps: ['users.manage', 'rbac.policy'] },
+  { pattern: /^\/api\/v1\/packages(\/|$)/, caps: ['packages.manage', 'users.manage'] },
   { pattern: /^\/api\/v1\/rbac(\/|$)/, caps: ['rbac.policy', 'users.manage'] },
   { pattern: /^\/api\/v1\/audit(\/|$)/, caps: ['audit.export', 'settings.system'] },
   { pattern: /^\/api\/v1\/email(\/|$)/, caps: ['mail.read', 'mail.write', 'mail.apply'] },
   { pattern: /^\/api\/v1\/ssl(\/|$)/, caps: ['ssl.read', 'ssl.upload', 'ssl.issue'] },
   { pattern: /^\/api\/v1\/backups(\/|$)/, caps: ['backups.read', 'backups.run', 'backups.restore'] },
   { pattern: /^\/api\/v1\/projects(\/|$)/, caps: ['projects.read', 'projects.write'] },
+  { pattern: /^\/api\/v1\/templates(\/|$)/, caps: ['projects.read', 'projects.write'] },
   { pattern: /^\/api\/v1\/dns(\/|$)/, caps: ['dns.read', 'dns.apply'] },
   { pattern: /^\/api\/v1\/cdn(\/|$)/, caps: ['projects.read', 'publish.apply'] },
   { pattern: /^\/api\/v1\/logs(\/|$)/, caps: ['logs.read', 'logs.purge'] },
   { pattern: /^\/api\/v1\/metrics(\/|$)/, caps: ['metrics.read'] },
+  { pattern: /^\/api\/v1\/monitoring(\/|$)/, caps: ['metrics.read'] },
   { pattern: /^\/api\/v1\/updates(\/|$)/, caps: ['updates.read', 'updates.apply'] },
+  { pattern: /^\/api\/v1\/scheduler(\/|$)/, caps: ['updates.read', 'updates.apply', 'cron.manage'] },
   {
     pattern: /^\/api\/v1\/validators(\/|$)/,
     caps: ['validators.read', 'validators.manage', 'validators.wipe'],
@@ -484,7 +492,15 @@ export const GET_ROUTE_CAP_RULES: readonly GetRouteCapRule[] = [
   },
   { pattern: /^\/api\/v1\/defense(\/|$)/, caps: ['firewall.read', 'firewall.edit', 'firewall.flush'] },
   {
+    pattern: /^\/api\/v1\/protection(\/|$)/,
+    caps: ['firewall.read', 'firewall.edit', 'firewall.flush'],
+  },
+  {
     pattern: /^\/api\/v1\/system\/firewall/,
+    caps: ['firewall.read', 'firewall.edit', 'firewall.flush'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/fail2ban/,
     caps: ['firewall.read', 'firewall.edit', 'firewall.flush'],
   },
   {
@@ -497,7 +513,8 @@ export const GET_ROUTE_CAP_RULES: readonly GetRouteCapRule[] = [
   },
   {
     pattern: /^\/api\/v1\/ssh(\/|$)/,
-    caps: ['settings.system', 'security.policy', 'backups.run'],
+    caps: ['settings.system', 'security.policy', 'backups.run', 'users.self'],
+    note: 'SPA /security is visible to factory viewer (users.self)',
   },
   {
     pattern: /^\/api\/v1\/fleet(\/|$)/,
@@ -517,28 +534,128 @@ export const GET_ROUTE_CAP_RULES: readonly GetRouteCapRule[] = [
   },
   {
     pattern: /^\/api\/v1\/approvals(\/|$)/,
-    caps: ['approvals.respond'],
+    caps: ['approvals.respond', 'approvals.view'],
   },
   {
     pattern: /^\/api\/v1\/files(\/|$)/,
-    caps: ['files.project'],
+    caps: ['files.project', 'projects.read', 'dashboard.read'],
+    note: 'SPA /files has no path guard — factory viewer must keep GET',
   },
   {
     pattern: /^\/api\/v1\/cron(\/|$)/,
-    caps: ['cron.manage'],
+    caps: ['cron.manage', 'dashboard.read', 'services.read'],
+    note: 'SPA /cron has no path guard — factory viewer must keep GET',
   },
   {
     pattern: /^\/api\/v1\/system\/migrate(\/|$)/,
+    caps: ['settings.system', 'backups.restore'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/db\/[^/]+\/console/,
+    caps: ['mysql.console.write', 'services.control', 'settings.system'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/db\/sql-engine/,
+    caps: ['mysql.console.write', 'services.control', 'settings.system'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/db\/dumps/,
+    caps: ['settings.system', 'db.write'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/export/,
     caps: ['settings.system'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/redis/,
+    caps: ['mysql.console.write', 'services.control', 'settings.system'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/bt-tracker/,
+    caps: ['projects.read', 'files.project'],
+  },
+  {
+    pattern: /^\/api\/v1\/system\/db/,
+    caps: ['services.read', 'db.write', 'dashboard.read'],
+  },
+  {
+    pattern: /^\/api\/v1\/system(\/|$)/,
+    caps: ['dashboard.read', 'services.read', 'settings.system'],
+    note: 'SPA /system + AppShell host-identity/software/matrix are visible to factory viewer',
+  },
+  {
+    pattern: /^\/api\/v1\/resources(\/|$)/,
+    caps: ['projects.read', 'dns.read', 'ssl.read', 'mail.read'],
+  },
+  {
+    pattern: /^\/api\/v1\/network(\/|$)/,
+    caps: ['dashboard.read', 'services.read', 'settings.system'],
+    note: 'SPA /network has no path guard — factory viewer must keep GET',
+  },
+  {
+    pattern: /^\/api\/v1\/ai(\/|$)/,
+    caps: ['settings.system'],
+  },
+  {
+    pattern: /^\/api\/v1\/tools$/,
+    caps: ['services.control', 'settings.system'],
+  },
+  {
+    pattern: /^\/api\/v1\/readiness\/export$/,
+    caps: ['dashboard.read', 'settings.system'],
+  },
+  {
+    pattern: /^\/api\/v1\/dashboard(\/|$)/,
+    caps: ['dashboard.read'],
+  },
+  {
+    pattern: /^\/api\/v1\/search$/,
+    caps: ['dashboard.read'],
+  },
+  {
+    pattern: /^\/api\/v1\/notifications$/,
+    caps: ['dashboard.read', 'users.self'],
+  },
+  {
+    pattern: /^\/api\/v1\/vpn(\/|$)/,
+    caps: ['network.vpn'],
+  },
+  {
+    pattern: /^\/api\/v1\/vnc(\/|$)/,
+    caps: ['network.vnc'],
+  },
+  {
+    pattern: /^\/api\/v1\/hosting(\/|$)/,
+    caps: ['projects.read', 'services.read', 'runtime.tuning'],
+  },
+  {
+    pattern: /^\/api\/v1\/runtimes(\/|$)/,
+    caps: ['projects.read', 'services.read', 'runtime.tuning'],
+  },
+  {
+    pattern: /^\/api\/v1\/db(\/|$)/,
+    caps: ['projects.read', 'db.write'],
+  },
+  {
+    pattern: /^\/api\/v1\/sftp(\/|$)/,
+    caps: ['files.project', 'projects.read'],
+  },
+  {
+    pattern: /^\/api\/v1\/security(\/|$)/,
+    caps: ['users.self', 'security.policy', 'firewall.read'],
+  },
+  {
+    pattern: /^\/api\/v1\/agents(\/|$)/,
+    caps: ['services.read', 'services.control', 'runtime.tuning'],
   },
 ];
 
-/** Resolve any-of caps for a GET, or null if no inventory rule. */
-export function matchGetRouteCaps(pathname: string): readonly CapabilityId[] | null {
+/** Resolve any-of caps for a GET. Unlisted /api/v1 paths fail-closed. */
+export function matchGetRouteCaps(pathname: string): readonly CapabilityId[] {
   for (const rule of GET_ROUTE_CAP_RULES) {
     if (rule.pattern.test(pathname)) return rule.caps;
   }
-  return null;
+  return GET_FAIL_CLOSED_CAPS;
 }
 
 /**

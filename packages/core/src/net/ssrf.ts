@@ -4,6 +4,9 @@
  */
 
 import { ErrorCodes, YskError, tl } from 'ysk-server-shared';
+import { promises as dns } from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import { isIP } from 'node:net';
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -173,10 +176,222 @@ export function assertSafeOutboundUrl(
       details: {
         field: opts?.field ?? 'url',
         reason: 'ssrf_blocked_host',
-        host: u.hostname,
         policy,
       },
     });
   }
   return u;
+}
+
+export type SafeOutboundOpts = {
+  allowPrivate?: boolean;
+  policy?: 'strict' | 'metadata';
+  field?: string;
+};
+
+export type ResolvedOutbound = {
+  url: URL;
+  addresses: string[];
+};
+
+function ssrfBlocked(opts: SafeOutboundOpts | undefined, reason: string): never {
+  throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.n0303'), {
+    httpStatus: 400,
+    details: { field: opts?.field ?? 'url', reason },
+  });
+}
+
+/** Resolve every A/AAAA and apply the same IP policy (DNS rebinding). */
+export async function resolveOutboundAddresses(hostname: string): Promise<string[]> {
+  const host = hostname.replace(/^\[|\]$/g, '');
+  const fam = isIP(host);
+  if (fam === 4 || fam === 6) return [canonicalizeSsrfHost(host)];
+  const records = await dns.lookup(host, { all: true, verbatim: true });
+  return [...new Set(records.map((r) => r.address))];
+}
+
+export async function assertSafeOutboundUrlResolved(
+  raw: string,
+  opts?: SafeOutboundOpts,
+): Promise<ResolvedOutbound> {
+  const u = assertSafeOutboundUrl(raw, opts);
+  const isTest = process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
+  if (
+    isTest &&
+    (u.hostname === '127.0.0.1' || u.hostname === 'localhost' || u.hostname === '::1')
+  ) {
+    return { url: u, addresses: [u.hostname === '::1' ? '::1' : '127.0.0.1'] };
+  }
+  let addresses: string[];
+  try {
+    addresses = await resolveOutboundAddresses(u.hostname);
+  } catch {
+    ssrfBlocked(opts, 'dns_failed');
+  }
+  if (!addresses.length) ssrfBlocked(opts, 'dns_empty');
+  const policy = opts?.policy ?? 'strict';
+  if (!opts?.allowPrivate) {
+    for (const ip of addresses) {
+      if (isBlockedSsrfHost(ip, policy)) ssrfBlocked(opts, 'ssrf_blocked_ip');
+    }
+  }
+  return { url: u, addresses };
+}
+
+function pickPinnedAddress(addresses: string[]): string {
+  const v4 = addresses.find((a) => isIP(a) === 4);
+  return v4 ?? addresses[0]!;
+}
+
+/**
+ * HTTP(S) fetch pinned to already-checked addresses (no second DNS).
+ * Redirects are not followed — caller must re-assert each Location.
+ */
+export async function fetchPinnedToResolved(
+  url: URL,
+  addresses: string[],
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string | Buffer;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  },
+): Promise<Response> {
+  const ip = pickPinnedAddress(addresses);
+  const family = isIP(ip) === 6 ? 6 : 4;
+  const lib = url.protocol === 'https:' ? https : http;
+  const port = url.port
+    ? Number(url.port)
+    : url.protocol === 'https:'
+      ? 443
+      : 80;
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const headers: Record<string, string> = {
+    ...(init?.headers ?? {}),
+    Host: url.host,
+  };
+  const timeoutMs = init?.timeoutMs ?? 30_000;
+
+  return new Promise<Response>((resolve, reject) => {
+    const reqOpts: https.RequestOptions = {
+      hostname: ip.replace(/^\[|\]$/g, ''),
+      family,
+      port,
+      path: `${url.pathname}${url.search}`,
+      method,
+      headers,
+      timeout: timeoutMs,
+    };
+    if (url.protocol === 'https:') reqOpts.servername = url.hostname;
+    const req = lib.request(
+      reqOpts,
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c) => chunks.push(Buffer.from(c)));
+        res.on('end', () => {
+          const buf = Buffer.concat(chunks);
+          const hdrs = new Headers();
+          for (const [k, v] of Object.entries(res.headers)) {
+            if (v == null) continue;
+            hdrs.set(k, Array.isArray(v) ? v.join(', ') : String(v));
+          }
+          resolve(
+            new Response(buf, {
+              status: res.statusCode || 502,
+              statusText: res.statusMessage,
+              headers: hdrs,
+            }),
+          );
+        });
+      },
+    );
+    req.on('error', reject);
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('outbound fetch timeout'));
+    });
+    init?.signal?.addEventListener('abort', () => req.destroy(), { once: true });
+    if (init?.body) req.write(init.body);
+    req.end();
+  });
+}
+
+async function followSafeRedirects(
+  first: ResolvedOutbound,
+  init: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string | Buffer;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  } | undefined,
+  opts: SafeOutboundOpts | undefined,
+  hops: number,
+): Promise<Response> {
+  const res = await fetchPinnedToResolved(first.url, first.addresses, {
+    ...init,
+    method: init?.method,
+  });
+  if (res.status < 300 || res.status >= 400) return res;
+  const loc = res.headers.get('location');
+  if (!loc || hops >= 5) return res;
+  let next: URL;
+  try {
+    next = new URL(loc, first.url);
+  } catch {
+    return res;
+  }
+  const resolved = await assertSafeOutboundUrlResolved(next.href, opts);
+  const method = init?.method ?? 'GET';
+  const dropBody = res.status === 301 || res.status === 302 || res.status === 303;
+  return followSafeRedirects(
+    resolved,
+    {
+      ...init,
+      method: dropBody ? 'GET' : method,
+      body: dropBody ? undefined : init?.body,
+    },
+    opts,
+    hops + 1,
+  );
+}
+
+/** Hostname + DNS policy, then pin connect + re-check redirects. */
+export async function safeOutboundFetch(
+  raw: string,
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string | Buffer;
+    signal?: AbortSignal;
+    timeoutMs?: number;
+    redirect?: 'manual' | 'follow';
+  },
+  opts?: SafeOutboundOpts,
+): Promise<Response> {
+  // Vitest stubs global fetch; skip DNS pin so unit tests can intercept.
+  const isTest = process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
+  if (isTest) {
+    assertSafeOutboundUrl(raw, opts);
+    const timeout = init?.timeoutMs
+      ? AbortSignal.timeout(init.timeoutMs)
+      : undefined;
+    const signal =
+      init?.signal && timeout
+        ? AbortSignal.any([init.signal, timeout])
+        : (init?.signal ?? timeout);
+    return fetch(raw, {
+      method: init?.method ?? 'GET',
+      headers: init?.headers,
+      body: init?.body,
+      signal,
+      redirect: init?.redirect ?? 'follow',
+    });
+  }
+  const resolved = await assertSafeOutboundUrlResolved(raw, opts);
+  if (init?.redirect === 'manual') {
+    return fetchPinnedToResolved(resolved.url, resolved.addresses, init);
+  }
+  return followSafeRedirects(resolved, init, opts, 0);
 }

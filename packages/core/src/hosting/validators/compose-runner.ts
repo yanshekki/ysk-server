@@ -8,6 +8,7 @@ import type { HostExecutor } from '../../host/executor.js';
 import type { ValidatorInstanceDto } from 'ysk-server-shared';
 import { runOpts, type OpsLogFn } from '../ops-log.js';
 import { parseJsonLines, reconcileDockerState } from '../docker/parse.js';
+import { validateComposeFileSafety, validateComposeYamlSafety } from '../compose-safety.js';
 
 export function composeProjectName(id: string): string {
   return `yskval-${id}`.toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 48);
@@ -91,50 +92,18 @@ export function validateValidatorComposeSafety(
   instDir?: string,
 ): string | null {
   const body = String(yaml ?? '');
-  if (!body.trim()) return 'Compose YAML cannot be empty';
-  if (Buffer.byteLength(body, 'utf8') > 512 * 1024) return 'Compose YAML exceeds 512 KiB limit';
-  if (body.includes('\0')) return 'Compose YAML contains null bytes';
-  if (!/(?:^|\n)\s*services\s*:/m.test(body)) {
-    return 'Compose YAML must define a top-level services: block';
-  }
   if (!body.includes('ysk-server validators') && !body.includes(inst.id)) {
     return 'composeNotManaged';
-  }
-  if (/(?:^|\n)\s*privileged\s*:\s*['"]?true['"]?\b/im.test(body)) {
-    return 'privileged: true is not allowed in validator compose files';
-  }
-  if (/(?:^|\n)\s*(?:network_mode|pid|ipc|userns_mode|cgroup)\s*:\s*['"]?host['"]?\b/im.test(body)) {
-    return 'host namespace mode (network_mode/pid/ipc/userns_mode: host) is not allowed';
-  }
-  if (/(?:^|\n)\s*(?:cap_add|devices)\s*:/im.test(body)) {
-    return 'cap_add and raw host devices are not allowed in validator compose files';
-  }
-  if (/(?:^|\n)\s*security_opt\s*:[\s\S]{0,160}unconfined/im.test(body)) {
-    return 'unconfined security_opt is not allowed in validator compose files';
-  }
-  if (/docker\.sock\b/i.test(body)) {
-    return 'Mounting docker.sock is not allowed in validator compose files';
   }
   const cleanData = String(inst.dataPath ?? '').replace(/\/+$/, '');
   const cleanInst = (instDir || (cleanData.endsWith('/data') ? dirname(cleanData) : cleanData)).replace(
     /\/+$/,
     '',
   );
-  const allowedPrefixes = [cleanData, cleanInst].filter(Boolean);
-  for (const line of body.split('\n')) {
-    const m = line.match(/^\s*-\s*['"]?(\/[^:'"\s]*)\s*:/);
-    if (!m) continue;
-    const hostSrc = m[1]!.replace(/\/+$/, '') || '/';
-    if (hostSrc === '/etc/localtime') continue;
-    if (hostSrc.includes('..')) {
-      return `Path traversal in volume mount is not allowed: ${hostSrc}`;
-    }
-    const ok = allowedPrefixes.some((p) => hostSrc === p || hostSrc.startsWith(`${p}/`));
-    if (!ok) {
-      return `Volume host path outside validator directory is not allowed: ${hostSrc}`;
-    }
-  }
-  return null;
+  return validateComposeYamlSafety(body, {
+    mode: 'validator',
+    allowedHostPrefixes: [cleanData, cleanInst].filter(Boolean),
+  });
 }
 
 /**
@@ -380,6 +349,10 @@ export async function composeUp(input: {
   onLog?: OpsLogFn;
   signal?: AbortSignal;
 }): Promise<{ ok: boolean; stdout: string; stderr: string; argv: string[] }> {
+  const safety = validateComposeFileSafety(input.file);
+  if (safety) {
+    return { ok: false, stdout: '', stderr: safety, argv: [] };
+  }
   const argv = ['docker', 'compose', '-f', input.file, '-p', input.project, 'up', '-d'];
   const r = await input.host.runCommand(argv, {
     ...runOpts({ execute: input.execute, timeoutMs: 600_000, onLog: input.onLog, signal: input.signal }),

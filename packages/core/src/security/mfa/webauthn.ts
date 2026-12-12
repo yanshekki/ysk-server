@@ -185,7 +185,7 @@ export async function beginWebAuthnRegistration(input: {
     })),
     authenticatorSelection: {
       residentKey: 'preferred',
-      userVerification: 'preferred',
+      userVerification: 'required',
     },
   });
   blob.currentChallenge = options.challenge;
@@ -228,7 +228,7 @@ export async function finishWebAuthnRegistration(input: {
       expectedChallenge: blob.currentChallenge,
       expectedOrigin,
       expectedRPID,
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
   } catch (e) {
     blob.currentChallenge = undefined;
@@ -296,7 +296,7 @@ export async function beginWebAuthnAuthentication(input: {
       id: c.credentialID,
       transports: c.transports,
     })),
-    userVerification: 'preferred',
+    userVerification: 'required',
   });
   blob.currentChallenge = options.challenge;
   blob.expectedOrigin = rpCtx.origin;
@@ -340,7 +340,7 @@ export async function finishWebAuthnAuthentication(input: {
       expectedChallenge: blob.currentChallenge,
       expectedOrigin,
       expectedRPID,
-      requireUserVerification: false,
+      requireUserVerification: true,
       credential: {
         id: use.credentialID,
         publicKey: Buffer.from(use.credentialPublicKey, 'base64url'),
@@ -447,7 +447,7 @@ export async function beginWebAuthnLogin(input: {
   const options = await generateAuthenticationOptions({
     rpID: rpCtx.rpID,
     ...(allowCredentials ? { allowCredentials: allowCredentials as never } : {}),
-    userVerification: 'preferred',
+    userVerification: 'required',
   });
   const challengeId = randomBytes(16).toString('hex');
   pendingLoginChallenges.set(challengeId, {
@@ -513,7 +513,7 @@ export async function finishWebAuthnLogin(input: {
       expectedChallenge: pending.challenge,
       expectedOrigin,
       expectedRPID,
-      requireUserVerification: false,
+      requireUserVerification: true,
       credential: {
         id: matchedCred.credentialID,
         publicKey: Buffer.from(matchedCred.credentialPublicKey, 'base64url'),

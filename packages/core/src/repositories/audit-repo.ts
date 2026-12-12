@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { YskDatabase } from '../db/database.js';
 import type { StoreAudit } from '../db/store.js';
+import { requestActorAls } from '../security/request-actor.js';
 
 export type AuditEvent = StoreAudit;
 
@@ -13,15 +14,20 @@ export class AuditRepository {
     resource?: string;
     detail: unknown;
     ok: boolean;
+    onBehalfOf?: string;
   }): AuditEvent {
+    const als = requestActorAls.getStore();
     const event: AuditEvent = {
       id: randomUUID(),
-      actor: input.actor,
+      actor: als?.actor ?? input.actor,
       action: input.action,
       resource: input.resource,
       detail: input.detail,
       ok: input.ok,
       created_at: new Date().toISOString(),
+      ...(als?.onBehalfOf || input.onBehalfOf
+        ? { onBehalfOf: als?.onBehalfOf ?? input.onBehalfOf }
+        : {}),
     };
     this.db.snapshot.audit_events.unshift(event);
     // cap

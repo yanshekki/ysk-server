@@ -109,6 +109,7 @@ export * from './bt-tracker/index.js';
 export * from './validators/index.js';
 export * from './docker/index.js';
 export * from './docker-ops.js';
+export * from './compose-safety.js';
 export * from './fail2ban-ops.js';
 export * from './log-center/index.js';
 export * from './host-migrate/index.js';

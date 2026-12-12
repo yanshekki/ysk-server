@@ -233,13 +233,17 @@ export class UsersAdminService {
       expires_at: expiresAt,
       created_at: new Date().toISOString(),
       label: `impersonate:${actor.username}`,
+      impersonator_user_id: actor.id,
+      impersonator_username: actor.username,
     });
     this.audit?.append({
       actor: actor.username,
       action: 'users.impersonate',
       resource: target.username,
-      detail: { targetId: target.id },
-      ok: true });
+      detail: { targetId: target.id, onBehalfOf: target.username },
+      ok: true,
+      onBehalfOf: target.username,
+    });
     return {
       token,
       expiresAt,
@@ -248,7 +252,10 @@ export class UsersAdminService {
         username: target.username,
         roles: [...target.roles],
         locale: target.locale,
-        totpEnabled: Boolean(target.totp_enabled) } };
+        totpEnabled: Boolean(target.totp_enabled),
+        impersonatedBy: { id: actor.id, username: actor.username },
+      },
+    };
   }
 
   listPackages(): StorePackage[] {

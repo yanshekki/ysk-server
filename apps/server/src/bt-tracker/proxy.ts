@@ -65,6 +65,16 @@ export async function handleBtTrackerPublicProxy(
   const upstreamHost = trackerUpstreamHost(ctx);
   const rest = url.pathname.slice(BT_TRACKER_PUBLIC_PREFIX.length) || '/';
   const targetPath = rest.startsWith('/') ? rest : `/${rest}`;
+  if (/stats/i.test(targetPath)) {
+    try {
+      const { authenticateReq } = await import('../http/util.js');
+      authenticateReq(ctx, req);
+    } catch {
+      res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, code: 'YSK_UNAUTHORIZED' }));
+      return true;
+    }
+  }
   const targetUrl = `http://${upstreamHost}:${port}${targetPath}${url.search}`;
 
   await new Promise<void>((resolve) => {
@@ -72,12 +82,14 @@ export async function handleBtTrackerPublicProxy(
       ...req.headers,
       host: `${upstreamHost}:${port}`,
     };
-    // Avoid hop-by-hop
+    // Avoid hop-by-hop + credentials (tracker is unauthenticated)
     delete headers['connection'];
     delete headers['transfer-encoding'];
     delete headers['keep-alive'];
     delete headers['proxy-connection'];
     delete headers['upgrade'];
+    delete headers['authorization'];
+    delete headers['cookie'];
 
     const preq = httpRequest(
       targetUrl,

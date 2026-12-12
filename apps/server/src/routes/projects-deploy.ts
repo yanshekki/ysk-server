@@ -11,6 +11,7 @@ import {
   sendJson,
   sendOpsResult,
 } from '../http/util.js';
+import { assertProjectMutateAccess } from '../http/rbac-guard.js';
 
 export async function handleProjectsDeployRoutes(
   ctx: AppContext,
@@ -23,13 +24,10 @@ export async function handleProjectsDeployRoutes(
     method === 'GET' &&
     url.pathname.match(/^\/api\/v1\/projects\/[^/]+\/releases$/)
   ) {
-    const user = ctx.auth.authenticate(getBearer(req));
+    ctx.auth.authenticate(getBearer(req));
     const id = url.pathname.split('/')[4];
     const proj = ctx.projects.get(id);
-    if (!user.roles.includes('admin') && proj.ownerUserId && proj.ownerUserId !== user.id) {
-      sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
-      return true;
-    }
+    void proj;
     const out = ctx.projectOps.listProjectReleases(id);
     sendJson(res, 200, { ok: true, ...out });
     return true;
@@ -41,7 +39,9 @@ export async function handleProjectsDeployRoutes(
     const user = ctx.auth.authenticate(getBearer(req));
     const id = url.pathname.split('/')[4];
     const proj = ctx.projects.get(id);
-    if (!user.roles.includes('admin') && proj.ownerUserId && proj.ownerUserId !== user.id) {
+    try {
+      assertProjectMutateAccess(ctx, user, proj);
+    } catch {
       sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: 'Forbidden' });
       return true;
     }

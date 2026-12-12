@@ -9,7 +9,7 @@ export const fetchTransport: LlmTransport = {
   async complete(input) {
     // SSRF: private/loopback only when hostname is loopback or env opts in.
     // Do not match "localhost" as a substring of the URL (query / fragment).
-    const { assertSafeOutboundUrl, isLoopbackHostname } = await import('../net/ssrf.js');
+    const { assertSafeOutboundUrl, isLoopbackHostname, safeOutboundFetch } = await import('../net/ssrf.js');
     let hostname = '';
     try {
       hostname = new URL(input.baseUrl.trim()).hostname;
@@ -29,15 +29,20 @@ export const fetchTransport: LlmTransport = {
 
     let res: Response;
     try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model: input.model,
-          messages: input.messages,
-          temperature: input.temperature ?? 0.2,
-        }),
-      });
+      res = await safeOutboundFetch(
+        url,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model: input.model,
+            messages: input.messages,
+            temperature: input.temperature ?? 0.2,
+          }),
+          timeoutMs: 60_000,
+        },
+        { field: 'llm.baseUrl', allowPrivate },
+      );
     } catch (err) {
       throw new YskError(ErrorCodes.INTERNAL, tl('notes.auto.t0099', { v0: ((err as Error).message) }), {
         httpStatus: 502,
