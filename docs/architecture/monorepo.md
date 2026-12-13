@@ -2,16 +2,16 @@
 
 > Language: English | [中文](./monorepo-ZH.md)
 
-YSK Server **v1.4.0** is a `pnpm@9.15.9` workspace running on **Node.js >= 22** (CI pins **Node.js 24**) and compiled with **TypeScript 7** (`7.0.2`).
+YSK Server **v1.4.1** is a `pnpm@9.15.9` workspace running on **Node.js >= 22** (CI pins **Node.js 24**) and compiled with **TypeScript 7** (`7.0.2`).
 
 ```
 ysk-server/
   apps/
-    server/     # ysk-server (1.4.0) — HTTP/WS/SSE server + 59-handler CLI
+    server/     # ysk-server (1.4.1) — HTTP/WS/SSE server + 59-handler CLI
     web/        # ysk-server-web — React 19 + TypeScript 7 + Vite 8 panel
   packages/
-    shared/     # ysk-server-shared (1.4.0) — DTOs, RBAC tables, errors, 13 locales
-    core/       # ysk-server-core (1.4.0) — domain logic, store, HostExecutor
+    shared/     # ysk-server-shared (1.4.1) — DTOs, RBAC tables, errors, 13 locales
+    core/       # ysk-server-core (1.4.1) — domain logic, store, HostExecutor
   install/      # modular installer libraries + SHA-256 runtime checksums
   docs/         # bilingual EN/ZH product & architecture handbooks
   scripts/      # 17 CI quality gates, OIDC trusted publish, e2e suites
@@ -19,9 +19,9 @@ ysk-server/
 
 | Package | Version / publish role | Stack & dependencies |
 |---------|------------------------|----------------------|
-| `ysk-server-shared` | `1.4.0` (npm OIDC provenance) | Zero internal deps; DTOs, `route-capabilities.ts`, `dedupeOpsNotes()`, 13 locales (`12,997` keys) |
-| `ysk-server-core` | `1.4.0` (npm OIDC provenance) | Depends on `shared`; `@simplewebauthn/server`, `node:sqlite` / `sql.js`, `maxmind`, `playwright-core` |
-| `ysk-server` | `1.4.0` (npm CLI + embedded UI) | Depends on `core` + `shared`, `ws`, `node-pty`; bundles `apps/web/dist` into `public/web` on release |
+| `ysk-server-shared` | `1.4.1` (npm OIDC provenance) | Zero internal deps; DTOs, `route-capabilities.ts`, `dedupeOpsNotes()`, 13 locales (`12,997` keys) |
+| `ysk-server-core` | `1.4.1` (npm OIDC provenance) | Depends on `shared`; `@simplewebauthn/server`, `node:sqlite` / `sql.js`, `maxmind`, `playwright-core` |
+| `ysk-server` | `1.4.1` (npm CLI + embedded UI) | Depends on `core` + `shared`, `ws`, `node-pty`; bundles `apps/web/dist` into `public/web` on release |
 | `ysk-server-web` | Private workspace UI build | React `19.3`, Vite `8.4`, `i18next` `27.2`, `@xterm/xterm` `6`, `@novnc/novnc`, Design System 2.0 |
 
 ## Core folders (`packages/core/src`)

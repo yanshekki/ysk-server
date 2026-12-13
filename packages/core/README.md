@@ -6,7 +6,7 @@
 
 <p align="center">
   Hosting, security, persistence, and honest apply logic for
-  <a href="https://www.npmjs.com/package/ysk-server"><strong>YSK Server v1.4.0</strong></a>.
+  <a href="https://www.npmjs.com/package/ysk-server"><strong>YSK Server v1.4.1</strong></a>.
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@ npm install -g ysk-server
 
 Host mutations stay honest: **root** + `YSK_EXECUTE=1`, or the result is dry-run / blocked.
 
-## Exported domains (`1.4.0`)
+## Exported domains (`1.4.1`)
 
 - **Persistence (`db` / `repositories`)** — `StoreSession` with native in-process `node:sqlite` (WAL mode, `sql.js` fallback), deterministic IDs, and `reloadIfStale` live CLI ↔ daemon auto-sync across JSON, SQLite, and PostgreSQL stores.
 - **Hosting, releases & 10-chain validators (`hosting`)** — `project-releases` (Node build pipelines, `<homeDir>/releases/<ts>` snapshots, 1-click atomic rollback), Nginx → PHP-FPM Unix socket fast-path, `docker-ops` & managed Docker Compose stacks, SQL engines (MySQL, MariaDB, PostgreSQL via `runuser -u postgres`, Redis), PowerDNS, Let's Encrypt SSL, FTPS, WebDAV, BT Tracker, VPN, VNC, and 10-chain L1 validators (`eth`, `avax`, `near`, `ada` + Ogmios v7, `btc` Testnet4/txindex, `cosmos`, `sui`, `aptos`, `dot`, `sol`) with built-in Nginx HTTPS/WSS + `yskrpc_…` API-key RPC Gateways.
@@ -33,10 +33,10 @@ Host mutations stay honest: **root** + `YSK_EXECUTE=1`, or the result is dry-run
 
 | | |
 |:--|:--|
-| **Version** | `1.4.0` (lockstep with `ysk-server` and `ysk-server-shared`) |
+| **Version** | `1.4.1` (lockstep with `ysk-server` and `ysk-server-shared`) |
 | **Runtime** | Node.js `>=22` (CI & `install.sh` default to Node `24`) |
 | **Product** | [ysk-server](https://www.npmjs.com/package/ysk-server) |
-| **Depends on** | [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) (`1.4.0`) |
+| **Depends on** | [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) (`1.4.1`) |
 | **Source** | [github.com/yanshekki/ysk-server](https://github.com/yanshekki/ysk-server) (`packages/core`) |
 | **License** | MIT |
 

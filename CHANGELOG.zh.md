@@ -4,6 +4,17 @@
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
 
+## 1.4.1 — 2026-12-13
+
+### 安全
+- **關閉 API 安全審查發現 1–20 及第 21 項中的 Low 項** — 未匹配 GET 改為 fail-closed；出站請求加入主機名檢查、DNS 釘選與重新導向再檢；新 API 金鑰 90 日到期（沒有 `expires_at` 的既有金鑰維持有效）；Compose YAML 改用結構化政策，並在 `up` 前重驗磁碟檔；專案變更須 admin、擁有者或 `projects.write`；下載改串流；已認證用戶限 200 req/s 與兩條 SSE；登入加 HttpOnly `SameSite=Strict` `ysk_session` Cookie（Bearer 仍可用）；WebAuthn 強制 `userVerification`；冒充操作記錄執行者且不可經 API 金鑰進行；記住裝置 TTL 7 日；新開公開 RPC 須 `confirmPublic`，空白 CORS 不再變成 `*`；工具 `fsRoots` 限於工作區、`/tmp` 與獲准專案家目錄；BT tracker 新預設綁 `127.0.0.1`；Git hook 拒絕 SHA-1 簽章；`dig` 參數加固；錯誤允許清單與通用 500；以 HTTPS 提供服務時加 HSTS；CORS 只在允許清單內反映 Origin；scrypt 使用明確 `N=16384,r=8,p=1`。既有公開綁定、查詢字串分享／WS／SSO 密鑰，以及廠預設 viewer／operator 系統匯出 GET 維持兼容。見 [#39](https://github.com/yanshekki/ysk-server/pull/39)。
+
+### 依賴升級
+- `yaml` **2.8.1** → **2.8.3**（Dependabot [#41](https://github.com/yanshekki/ysk-server/pull/41)）。
+
+### 內部／CI
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.4.1**。
+
 ## 1.4.0 — 2026-12-08
 
 ### 新功能

@@ -14,7 +14,7 @@ Language: [English](README.md) · 中文
 | **網站** | [https://ysk.hk/](https://ysk.hk/) |
 | **產品** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
 | **聯絡** | [email@ysk.hk](mailto:email@ysk.hk) |
-| **版本** | 1.4.0 |
+| **版本** | 1.4.1 |
 | **授權** | MIT |
 
 <p align="center">
@@ -64,6 +64,18 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 3. 更改密碼。啟用 2FA。
 4. 取得域名後，為面板簽發受信任憑證。
 
+## 1.4.1 新內容
+
+### 安全
+- **關閉 API 安全審查發現 1–20 及第 21 項中的 Low 項** — 未匹配 GET fail-closed、出站 SSRF 釘選、新 API 金鑰 90 日到期、結構化 Compose YAML 政策、專案物件級變更檢查、串流下載、已認證 RPS／SSE 限制、HttpOnly `ysk_session` Cookie、WebAuthn `userVerification`、冒充審計、RPC `confirmPublic`、工具根目錄沙箱，以及 HSTS／CORS／scrypt 等 Low 項。既有公開綁定與 Bearer 工作階段維持兼容。見 [#39](https://github.com/yanshekki/ysk-server/pull/39)。
+
+### 依賴升級
+- `yaml` **2.8.1** → **2.8.3**（Dependabot [#41](https://github.com/yanshekki/ysk-server/pull/41)）。
+
+### 內部／CI
+- 本頁只保留最近三個版本。
+- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.4.1**。
+
 ## 1.4.0 新內容
 
 ### 新功能
@@ -103,26 +115,6 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 - 通過 `cli-panel-parity.mjs --strict`（並無未封口缺口）、刷新 `install/checksums.sha256`，並同步更新雙語產品文件。
 - 本頁只保留最近三個版本。
 - **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.3.0**。
-
-## 1.2.0 新內容
-
-### 新功能
-- **Design System 2.0 與深淺雙主題** — 首幀同步解析外觀主題（`system`／`light`／`dark`，消除啟動閃白）、WCAG AA 對比度色彩、三級按鈕尺寸、50+ 枚向量 SVG 圖標、滑出式 `Drawer`、SVG 即時趨勢 `Sparkline` 與 `MetricRing`、置中模態 `⌘K`／`Ctrl+K` 全域命令面板、主機上線清單，以及行動端網頁終端機觸控快捷鍵列。
-- **WebAuthn Passkey 無密碼登入** — `/login` 新增一鍵 Passkey 登入（`POST /api/v1/auth/webauthn/login/begin|finish`）。
-
-### 改進
-- **原生 `node:sqlite`（WAL）狀態庫與快捷互動** — 進程內 `node:sqlite` 取代 `sql.js` 子進程寫入（保留 `sql.js` 後備）；側邊欄預設「核心與已裝」精簡視圖；儀表板並行 SWR 快取配 30 秒環形時序歷史；專案網絡支援一鍵簽發 SSL 與「儲存並發布至 Nginx」；SQL 引擎頁支援逐庫匯出。
-
-### 修正
-- **完整備份還原與多語系清理** — `restoreProjectBackup` 自動解密還原 `.env.enc` 並匯入 `.sql` 備份；修正 `NginxPage` 狀態標誌錯誤顯示為綠色、原始 ISO 到期日字串，以及 `zh-HK`／`zh-CN` 中損壞的 `{{...}}` 插值變數與被誤譯的 CLI 旗標。
-
-### 安全
-- Restic 與 SQL 密碼改經進程 `env` 傳遞（不入 `argv`），Restic／S3 憑證採用 `yskenc:v1:` 靜態加密，Postgres 暫存檔收緊為 `0600`，並修正中央路由守衛 `users.impersonate` 優先順序。
-
-### 內部／CI
-- 於 `pnpm gates` 新增 `pnpm i18n:check-placeholders` 並同步更新雙語產品文件。
-- 本頁只保留最近三個版本。
-- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.2.0**。
 
 [完整變更紀錄](./CHANGELOG.zh.md)
 

@@ -30,6 +30,18 @@ Free, open, **single-host**. Install on your VPS or bare metal. The same core dr
 
 Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 
+## What's new in 1.4.1
+
+### Security
+- **API review findings 1–20 and Low items in 21** — fail-closed unmatched GET, outbound SSRF pinning, 90-day TTL on new API keys, structured Compose YAML policy, object-level project mutate checks, streaming downloads, authenticated RPS/SSE limits, HttpOnly `ysk_session` cookie, required WebAuthn `userVerification`, impersonation audit, RPC `confirmPublic`, workspace-bounded tool roots, and related Low items (HSTS, CORS reflect, explicit scrypt). Compatibility kept for existing public binds and Bearer sessions. See [#39](https://github.com/yanshekki/ysk-server/pull/39).
+
+### Dependency upgrades
+- `yaml` **2.8.1** → **2.8.3** (Dependabot [#41](https://github.com/yanshekki/ysk-server/pull/41)).
+
+### Internal & CI
+- This page keeps the latest three versions.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.1**.
+
 ## What's new in 1.4.0
 
 ### New features
@@ -59,21 +71,6 @@ Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 ### Internal & CI
 - This page keeps the latest three versions.
 - `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.3.0**.
-
-## What's new in 1.2.0
-
-### New features
-- **Design System 2.0 & Light/Dark themes** — flash-free Light/Dark themes, WCAG AA contrast tokens, 3-tier buttons, 50+ vector SVG icons, slide-over `Drawer`, SVG `Sparkline` & `MetricRing`, modal `⌘K` / `Ctrl+K` Command Palette, WebAuthn **Passkey sign-in** on `/login`, and mobile Web Terminal touch toolbar.
-
-### Improvements
-- In-process Node `node:sqlite` (WAL) store (`sql.js` fallback), streamlined **Core & Installed** sidebar, parallel SWR Dashboard with 30s metrics history, and 1-click SSL + Nginx publish in Project Network.
-
-### Fixes & Security
-- Full project backup restore now imports `.sql` dumps and encrypted `.env.enc` sidecars; Restic/SQL credentials pass via `env` and encrypt at rest (`yskenc:v1:`); fixed `NginxPage` status badge and 13-locale placeholder gates (`pnpm i18n:check-placeholders`).
-
-### Internal & CI
-- This page keeps the latest three versions.
-- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.2.0**.
 
 [Full changelog](https://github.com/yanshekki/ysk-server/blob/main/CHANGELOG.md)
 
@@ -142,8 +139,8 @@ ysk-server readiness --json
 | Package | Role |
 |:--------|:-----|
 | **[ysk-server](https://www.npmjs.com/package/ysk-server)** | **This package** — CLI + API + embedded panel |
-| [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) | Types and locales (1.4.0) |
-| [ysk-server-core](https://www.npmjs.com/package/ysk-server-core) | Hosting and security core (1.4.0) |
+| [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) | Types and locales (1.4.1) |
+| [ysk-server-core](https://www.npmjs.com/package/ysk-server-core) | Hosting and security core (1.4.1) |
 
 `ysk-server` **bundles** shared and core so `npm install -g` is reliable.
 

@@ -14,7 +14,7 @@ Language: [中文](README.zh.md) · English
 | **Website** | [https://ysk.hk/](https://ysk.hk/) |
 | **Product** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
 | **Contact** | [email@ysk.hk](mailto:email@ysk.hk) |
-| **Version** | 1.4.0 |
+| **Version** | 1.4.1 |
 | **License** | MIT |
 
 <p align="center">
@@ -64,6 +64,18 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 3. Change the password. Turn on 2FA.
 4. Issue a trusted panel certificate when you have a domain.
 
+## What's new in 1.4.1
+
+### Security
+- **API review findings 1–20 and Low items in 21** — fail-closed unmatched GET, outbound SSRF pinning, 90-day TTL on new API keys, structured Compose YAML policy, object-level project mutate checks, streaming downloads, authenticated RPS/SSE limits, HttpOnly `ysk_session` cookie, required WebAuthn `userVerification`, impersonation audit, RPC `confirmPublic`, workspace-bounded tool roots, and related Low items (HSTS, CORS reflect, explicit scrypt). Compatibility kept for existing public binds and Bearer sessions. See [#39](https://github.com/yanshekki/ysk-server/pull/39).
+
+### Dependency upgrades
+- `yaml` **2.8.1** → **2.8.3** (Dependabot [#41](https://github.com/yanshekki/ysk-server/pull/41)).
+
+### Internal & CI
+- This page keeps the latest three versions.
+- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.1** together.
+
 ## What's new in 1.4.0
 
 ### New features
@@ -103,26 +115,6 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 - Sealed CLI parity (`cli-panel-parity.mjs --strict`, `0` open gaps), refreshed `install/checksums.sha256`, and updated bilingual docs.
 - This page keeps the latest three versions.
 - **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.3.0** together.
-
-## What's new in 1.2.0
-
-### New features
-- **Design System 2.0 & Light/Dark themes** — flash-free theme resolution (`system` / `light` / `dark`), WCAG AA contrast tokens, 3-tier button sizing, 50+ vector SVG icons, slide-over `Drawer`, SVG telemetry `Sparkline` & `MetricRing`, modal `⌘K` / `Ctrl+K` Command Palette, Go-Live checklist, and mobile Web Terminal quick-key bar.
-- **WebAuthn Passkey sign-in** — one-tap passwordless Passkey login on `/login` (`POST /api/v1/auth/webauthn/login/begin|finish`).
-
-### Improvements
-- **Native `node:sqlite` (WAL) store & SWR UX** — in-process `node:sqlite` replaces `sql.js` child-process writes (`sql.js` kept as fallback); streamlined **Core & Installed** sidebar; parallel SWR Dashboard bootstrap with 30s time-series history; one-click SSL issue + **Save & Publish to Nginx** in Project Network; per-DB SQL export.
-
-### Fixes
-- **Verified backup restore & i18n cleanup** — `restoreProjectBackup` now restores encrypted `.env.enc` sidecars and imports `.sql` dumps; fixed `NginxPage` false-green status badge, raw ISO dates, and corrupted `{{...}}` placeholders / CLI flags in `zh-HK` and `zh-CN`.
-
-### Security
-- Restic and SQL credentials pass via process `env` (never `argv`), Restic/S3 secrets use `yskenc:v1:` encryption at rest, Postgres spool files use `0600`, and `users.impersonate` precedes `users.manage` in central route guards.
-
-### Internal & CI
-- Added `pnpm i18n:check-placeholders` to `pnpm gates` and updated bilingual docs.
-- This page keeps the latest three versions.
-- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.2.0** together.
 
 [Full changelog](./CHANGELOG.md)
 

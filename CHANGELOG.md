@@ -4,6 +4,17 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
+## 1.4.1 — 2026-12-13
+
+### Security
+- **API review findings 1–20 and Low items in 21** — fail-closed unmatched GET, outbound SSRF (hostname check, DNS pin, redirect re-check), 90-day TTL on new API keys (keys without `expires_at` stay valid), structured Compose YAML policy with on-disk re-validation before `up`, object-level project mutate checks, streaming downloads, authenticated 200 req/s and two SSE streams, HttpOnly `SameSite=Strict` `ysk_session` cookie (Bearer still works), required WebAuthn `userVerification`, impersonation ALS/audit (blocked via API key), 7-day remember-device TTL, RPC `confirmPublic` with empty CORS origin no longer becoming `*`, workspace-bounded tools `fsRoots`, BT tracker new default bind `127.0.0.1`, reject SHA-1 git hook signatures, harden `dig` argv, JSON/error allowlist with generic 500s, HSTS when serving HTTPS, CORS Origin reflect only on allowlist, and explicit scrypt `N=16384,r=8,p=1`. Compatibility kept for existing public binds, query-string share/WS/SSO secrets, and factory viewer/operator system-export GETs. See [#39](https://github.com/yanshekki/ysk-server/pull/39).
+
+### Dependency upgrades
+- `yaml` **2.8.1** → **2.8.3** (Dependabot [#41](https://github.com/yanshekki/ysk-server/pull/41)).
+
+### Internal & CI
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.4.1**.
+
 ## 1.4.0 — 2026-12-08
 
 ### New features

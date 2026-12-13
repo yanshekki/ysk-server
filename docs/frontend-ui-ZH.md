@@ -2,7 +2,7 @@
 
 > 語言：中文（香港書面語）| [English](./frontend-ui.md)
 
-## 技術棧（`v1.4.0`）
+## 技術棧（`v1.4.1`）
 
 - 應用：`apps/web`（React `19` + TypeScript `7` + Vite `8` + Vitest `5`）
 - Design System 2.0：語義化深淺雙主題設計代幣（`tokens.css` + `design-system-v2.css`）、外置首幀 `/theme-init.js`（`0` 個 CSP 內聯腳本錯誤）、50+ 向量 SVG `FeatureIcon` 圖示、橫跨 19 個頁面的單行觸控橫向捲動 `WorkspaceSwitcher`、右側滑出 `Drawer`、SVG `Sparkline` 與 `MetricRing`
