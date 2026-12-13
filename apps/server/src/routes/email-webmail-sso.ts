@@ -58,6 +58,15 @@ export async function handleEmailWebmailSsoRoutes(
           req.socket.remoteAddress ||
           'local'
         : req.socket.remoteAddress || 'local';
+    const allow = process.env.YSK_WEBMAIL_SSO_ALLOW?.trim();
+    if (allow) {
+      const allowed = allow.split(',').map((s) => s.trim()).filter(Boolean);
+      const okIp = allowed.some((a) => ip === a || ip.endsWith(a) || (a.includes('/') ? ip.startsWith(a.split('/')[0]!) : false));
+      if (!okIp) {
+        sendJson(res, 403, { ok: false, message: 'forbidden', code: 'YSK_FORBIDDEN' });
+        return true;
+      }
+    }
     const rlKey = `sso:${ip}`;
     const gate = checkRateLimit('webmail-sso', rlKey, {
       maxFailures: 20,

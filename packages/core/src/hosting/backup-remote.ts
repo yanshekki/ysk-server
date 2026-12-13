@@ -7,7 +7,10 @@ import type { JsonStore } from '../db/store.js';
 import type { HostExecutor } from '../host/executor.js';
 import { existsSync } from 'node:fs';
 import { shellBinExists } from './software-probe/index.js';
-import { assertSafeOutboundUrl, isMetadataOrLoopbackHost } from '../net/ssrf.js';
+import {
+  assertHostNotImdsResolved,
+  assertSafeOutboundUrlNoImdsResolved,
+} from '../net/ssrf.js';
 import { bashAnsiCQuote } from '../security/ssh-identity/ops.js';
 import { shellQuote } from './project-user-run.js';
 
@@ -134,12 +137,16 @@ export async function testBackupRemote(input: {
   if (remote.kind === 'local' && !(remote.path || '').trim()) {
     return { ok: false, notes: [...notesPrefix, tl('notes.auto.n1474')], kind: remote.kind };
   }
-  if (remote.kind === 'sftp' && remote.host && isMetadataOrLoopbackHost(remote.host)) {
-    return { ok: false, kind: 'sftp', notes: [...notesPrefix, tl('notes.auto.n0303')] };
+  if (remote.kind === 'sftp' && remote.host) {
+    try {
+      await assertHostNotImdsResolved(remote.host);
+    } catch {
+      return { ok: false, kind: 'sftp', notes: [...notesPrefix, tl('notes.auto.n0303')] };
+    }
   }
   if (remote.kind === 's3' && remote.s3Endpoint?.trim()) {
     try {
-      assertSafeOutboundUrl(remote.s3Endpoint.trim(), {
+      await assertSafeOutboundUrlNoImdsResolved(remote.s3Endpoint.trim(), {
         field: 's3Endpoint',
         policy: 'strict',
       });
@@ -433,12 +440,16 @@ export async function pushBackupRemote(input: {
   if (!existsSync(input.localArchivePath)) {
     return { ok: false, notes: [tl('notes.auto.n0990')] };
   }
-  if (remote.kind === 'sftp' && remote.host && isMetadataOrLoopbackHost(remote.host)) {
-    return { ok: false, notes: [tl('notes.auto.n0303')] };
+  if (remote.kind === 'sftp' && remote.host) {
+    try {
+      await assertHostNotImdsResolved(remote.host);
+    } catch {
+      return { ok: false, notes: [tl('notes.auto.n0303')] };
+    }
   }
   if (remote.kind === 's3' && remote.s3Endpoint?.trim()) {
     try {
-      assertSafeOutboundUrl(remote.s3Endpoint.trim(), {
+      await assertSafeOutboundUrlNoImdsResolved(remote.s3Endpoint.trim(), {
         field: 's3Endpoint',
         policy: 'strict',
       });

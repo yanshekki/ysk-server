@@ -96,7 +96,10 @@ export async function handleMetricsOpsRoutes(
 
   /** SSE: metrics + processes + top header every interval (batch, not PTY) */
   if (method === 'GET' && url.pathname === '/api/v1/metrics/stream') {
-    ctx.auth.authenticate(getBearer(req));
+    const user = ctx.auth.authenticate(getBearer(req));
+    const { rejectSseOverQuota, releaseSseSlot } = await import('../http/auth-rate-limit.js');
+    if (rejectSseOverQuota(res, user.id)) return true;
+    req.on('close', () => releaseSseSlot(user.id));
     const { collectMetricsDeep, collectProcessSnapshot } = await import('ysk-server-core');
     const intervalSec = Math.max(
       1,

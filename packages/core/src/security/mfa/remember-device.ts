@@ -8,7 +8,7 @@ import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypt
 import type { JsonStore } from '../../db/store.js';
 import { resolveMasterKey } from '../ssh-identity/crypto.js';
 
-const DEFAULT_DAYS = 30;
+const DEFAULT_DAYS = 7;
 
 function hmacKey(dataDir: string): Buffer {
   // Fail closed: never use a static fallback key in production
@@ -55,6 +55,8 @@ export function verifyRememberDeviceToken(input: {
   db: JsonStore;
   userId: string;
   token: string;
+  userAgent?: string;
+  ip?: string;
 }): boolean {
   if (!input.token.startsWith('yskdev_')) return false;
   const body = input.token.slice('yskdev_'.length);
@@ -82,7 +84,14 @@ export function verifyRememberDeviceToken(input: {
   if (!Number.isFinite(exp) || Date.now() > exp) return false;
   const hashes = loadDeviceHashes(input.db, input.userId);
   const h = createHash('sha256').update(input.token).digest('hex');
-  return hashes.some((d) => d.id === deviceId && d.hash === h && d.exp >= Date.now());
+  const row = hashes.find((d) => d.id === deviceId && d.hash === h && d.exp >= Date.now());
+  if (!row) return false;
+  if (input.userAgent && row.ua) {
+    const a = row.ua.trim().toLowerCase().slice(0, 40);
+    const b = input.userAgent.trim().toLowerCase().slice(0, 40);
+    if (a && b && !a.startsWith(b) && !b.startsWith(a)) return false;
+  }
+  return true;
 }
 
 export function listRememberDevices(db: JsonStore, userId: string) {

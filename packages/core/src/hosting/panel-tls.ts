@@ -109,7 +109,8 @@ export type BootstrapPanelTlsResult = {
 
 /**
  * Generate (or reuse) self-signed panel cert for IP-first login and enable TLS in config.
- * HTTPS-only: sets tlsHttpsOnly + listenHost 0.0.0.0 by default.
+ * HTTPS-only. Does not change an already-configured listenHost.
+ * Public bind (0.0.0.0) only when `listenHost` is passed explicitly.
  */
 export function ensureBootstrapPanelTls(input: {
   dataDir: string;
@@ -250,12 +251,14 @@ export function ensureBootstrapPanelTls(input: {
       tlsCertPath: paths.certPath,
       tlsKeyPath: paths.keyPath,
       tlsHttpsOnly: true,
-      listenHost: input.listenHost ?? '0.0.0.0',
+      ...(input.listenHost?.trim() ? { listenHost: input.listenHost.trim() } : {}),
     });
     if (input.listenPort != null) next.listenPort = input.listenPort;
     writeConfigFile(configPath, next);
     configUpdated = true;
-    notes.push('config.json: tlsEnabled + tlsHttpsOnly + listenHost=0.0.0.0');
+    notes.push(
+      `config.json: tlsEnabled + tlsHttpsOnly (listenHost=${next.listenHost ?? 'unchanged'})`,
+    );
   } else {
     notes.push(`config missing at ${configPath} — cert written; run setup then tls bootstrap again`);
   }

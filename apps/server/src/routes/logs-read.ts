@@ -126,7 +126,10 @@ export async function handleLogsReadRoutes(
    * - Falls back seamlessly to diffed polling in mock/test mode or when binaries/files are unavailable.
    */
   if (method === 'GET' && url.pathname === '/api/v1/logs/stream') {
-    ctx.auth.authenticate(getBearer(req));
+    const user = ctx.auth.authenticate(getBearer(req));
+    const { rejectSseOverQuota, releaseSseSlot } = await import('../http/auth-rate-limit.js');
+    if (rejectSseOverQuota(res, user.id)) return true;
+    req.on('close', () => releaseSseSlot(user.id));
     const core = await import('ysk-server-core');
     const {
       queryLogSource,

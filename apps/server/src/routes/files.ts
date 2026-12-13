@@ -30,9 +30,16 @@ export async function handleFilesRoutes(
   let rootKey: string;
   let owner: { linuxUser: string; linuxGroup: string; homeDir: string } | undefined;
   try {
-    ({ root, rootKey, owner } = resolveRoot(ctx, rootParam, { user }));
+    ({ root, rootKey, owner } = resolveRoot(ctx, rootParam, {
+      user,
+      mutate: method !== 'GET' && method !== 'HEAD',
+    }));
   } catch (e) {
-    sendJson(res, 400, {
+    const status =
+      e && typeof e === 'object' && 'httpStatus' in e
+        ? Number((e as { httpStatus: number }).httpStatus) || 400
+        : 400;
+    sendJson(res, status, {
       ok: false,
       message: e instanceof Error ? e.message : tl('notes.auto.n1008') });
     return true;

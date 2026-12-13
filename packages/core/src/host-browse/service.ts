@@ -7,7 +7,8 @@ import { BrowserEngine } from './browser-engine.js';
 import { probeChrome } from './chrome-probe.js';
 import { buildOutboundHeaders, filterResponseMetaHeaders } from './headers.js';
 import { extractTitle, rewriteCss, rewriteHtml } from './rewrite-html.js';
-import { assertHostBrowseTarget } from './ssrf.js';
+import { fetchPinnedToResolved } from '../net/ssrf.js';
+import { resolveHostBrowseTarget } from './ssrf.js';
 import {
   HostBrowseSessionStore,
   type HostBrowseSession,
@@ -894,8 +895,11 @@ export class HostBrowseService {
     const signal = this.store.beginAbortable(s);
 
     let current: URL;
+    let pinned: string[] = [];
     try {
-      current = await assertHostBrowseTarget(rawUrl, ssrfOpts);
+      const resolved = await resolveHostBrowseTarget(rawUrl, ssrfOpts);
+      current = resolved.url;
+      pinned = resolved.addresses;
     } catch (e) {
       if (e instanceof YskError && e.code === ErrorCodes.HOST_BROWSE_SSRF) {
         return {
@@ -945,13 +949,13 @@ export class HostBrowseService {
       let res: Response;
       const timer = setTimeout(() => s.abort?.abort(), timeoutMs);
       try {
-        res = await fetch(current.href, {
+        res = await fetchPinnedToResolved(current, pinned, {
           method,
           headers,
           body:
             body != null && method !== 'GET' && method !== 'HEAD' ? body : undefined,
-          redirect: 'manual',
           signal,
+          timeoutMs,
         });
       } catch (e) {
         if (signal.aborted) {
@@ -981,7 +985,9 @@ export class HostBrowseService {
           break;
         }
         try {
-          next = await assertHostBrowseTarget(next.href, ssrfOpts);
+          const redirected = await resolveHostBrowseTarget(next.href, ssrfOpts);
+          next = redirected.url;
+          pinned = redirected.addresses;
         } catch (e) {
           if (e instanceof YskError && e.code === ErrorCodes.HOST_BROWSE_SSRF) {
             return {

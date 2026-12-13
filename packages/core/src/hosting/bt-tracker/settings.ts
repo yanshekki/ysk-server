@@ -46,7 +46,7 @@ export function normalizeBtTrackerSettings(s: BtTrackerSettings): BtTrackerSetti
   let seederPortMax = clampPort(s.seederPortMax, 6889);
   if (seederPortMax < seederPortMin) seederPortMax = seederPortMin;
   return {
-    listenHost: String(s.listenHost || '0.0.0.0').trim() || '0.0.0.0',
+    listenHost: String(s.listenHost || '127.0.0.1').trim() || '127.0.0.1',
     httpPort,
     udpPort,
     wsEnabled: s.wsEnabled !== false,

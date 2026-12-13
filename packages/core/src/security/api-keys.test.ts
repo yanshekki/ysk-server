@@ -41,6 +41,7 @@ describe('api-keys', () => {
     const listed = listApiKeys(db);
     expect(listed).toHaveLength(1);
     expect(listed[0]!.id).toBe(key.id);
+    expect(listed[0]!.expires_at).toBeTruthy();
     // never leak hash/token in public list
     expect(JSON.stringify(listed[0])).not.toMatch(/token_hash/);
 
@@ -90,6 +91,24 @@ describe('api-keys', () => {
     expect(listApiKeys(db)[0]!.last_used_at).toBeUndefined();
     verifyApiKey(db, token);
     expect(listApiKeys(db)[0]!.last_used_at).toBeTruthy();
+    closeDatabase(db);
+  });
+
+  it('rejects expired keys; keys without expires_at stay valid', () => {
+    const db = openTmp();
+    const { token, key } = createApiKey(db, { name: 'ttl', userId: 'u' });
+    const row = (db.snapshot.api_keys ?? []).find((k) => k.id === key.id) as {
+      expires_at?: string;
+    };
+    row.expires_at = new Date(Date.now() - 1000).toISOString();
+    expect(verifyApiKey(db, token)).toBeNull();
+
+    const { token: legacyTok, key: legacy } = createApiKey(db, { name: 'legacy', userId: 'u2' });
+    const legacyRow = (db.snapshot.api_keys ?? []).find((k) => k.id === legacy.id) as {
+      expires_at?: string;
+    };
+    delete legacyRow.expires_at;
+    expect(verifyApiKey(db, legacyTok)).toBe('u2');
     closeDatabase(db);
   });
 });

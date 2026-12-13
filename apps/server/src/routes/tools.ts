@@ -38,6 +38,16 @@ export async function handleToolsRoutes(
         };
         const workspaceDir = join(ctx.dataDir, 'workspace');
         mkdirSync(workspaceDir, { recursive: true });
+        const { effectiveCaps } = await import('../http/rbac-guard.js');
+        const caps = new Set(effectiveCaps(ctx, user));
+        const canAllProjects = user.roles.includes('admin') || caps.has('projects.write');
+        const projectHomes: string[] = [];
+        for (const p of ctx.db.snapshot.projects ?? []) {
+          const home = String((p as { home_dir?: string }).home_dir ?? '').trim();
+          if (!home) continue;
+          const owner = String((p as { owner_user_id?: string }).owner_user_id ?? '');
+          if (canAllProjects || owner === user.id) projectHomes.push(home);
+        }
         const result = await executeToolCall(
           {
             tool: data.tool ?? '',
@@ -55,8 +65,7 @@ export async function handleToolsRoutes(
             host: ctx.host,
             audit: ctx.audit,
             dataDir: workspaceDir,
-            // Project homes often live under /home; still boundary-checked (no .. escape)
-            fsRoots: ['/tmp', '/home'],
+            fsRoots: [workspaceDir, '/tmp', ...projectHomes],
           },
           data.approvalId,
         );

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { DockerComposeProject } from 'ysk-server-shared';
 import type { HostExecutor } from '../host/executor.js';
 import { classifyDockerArgv } from './docker/argv.js';
+import { validateComposeFileSafety, validateComposeYamlSafety } from './compose-safety.js';
 import {
   appliedDockerOp,
   blockedDockerOp,
@@ -40,32 +41,6 @@ export type SaveDockerComposeStackResult = DockerOpsResult & {
   envPath?: string;
   written?: string[];
 };
-
-function validateComposeYamlSafety(yaml: string): string | null {
-  if (!yaml || !yaml.trim()) {
-    return 'Compose YAML cannot be empty';
-  }
-  if (Buffer.byteLength(yaml, 'utf8') > 512 * 1024) {
-    return 'Compose YAML exceeds 512 KiB limit';
-  }
-  if (yaml.includes('\0')) {
-    return 'Compose YAML contains null bytes';
-  }
-  if (!/(?:^|\n)\s*services\s*:/m.test(yaml)) {
-    return 'Compose YAML must define a top-level services: block';
-  }
-  // Reject host-breakout directives consistent with classifyDockerArgv
-  if (/(?:^|\n)\s*privileged\s*:\s*true\b/im.test(yaml)) {
-    return 'privileged: true is not allowed in managed compose stacks';
-  }
-  if (/(?:^|\n)\s*(?:network_mode|pid|ipc|userns_mode|cgroup)\s*:\s*['"]?host['"]?\b/im.test(yaml)) {
-    return 'host namespace mode (network_mode/pid/ipc/userns_mode: host) is not allowed';
-  }
-  if (/\/var\/run\/docker\.sock\b|^\s*-\s*['"]?\/(?:etc|root|boot|proc|sys)(?:\/|:)/m.test(yaml)) {
-    return 'Mounting critical host paths (/etc, /root, /boot, /proc, /sys, docker.sock) is not allowed';
-  }
-  return null;
-}
 
 function serializeComposeEnv(
   env: string | Record<string, string> | undefined,
@@ -237,6 +212,20 @@ export async function saveDockerComposeStack(
       ...blockedDockerOp({
         reason: 'missing_binary',
         notes: [`Saved ${composePath}, but docker compose plugin is missing`, ...probe.notes],
+      }),
+      stackName: name,
+      composePath,
+      envPath,
+      written,
+    };
+  }
+
+  const diskErr = validateComposeFileSafety(composePath);
+  if (diskErr) {
+    return {
+      ...blockedDockerOp({
+        reason: 'validation',
+        notes: [diskErr],
       }),
       stackName: name,
       composePath,

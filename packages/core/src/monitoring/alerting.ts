@@ -31,7 +31,7 @@ import {
   pickValidatorContainerHint,
 } from '../hosting/validators/runtime-status.js';
 import { instanceDir, listValidatorInstances } from '../hosting/validators/store.js';
-import { assertSafeOutboundUrl } from '../net/ssrf.js';
+import { assertSafeOutboundUrl, safeOutboundFetch } from '../net/ssrf.js';
 import {
   decryptPrivateKey,
   encryptPrivateKey,
@@ -413,12 +413,18 @@ export async function dispatchAlertToChannel(
       }
     }
 
-    const res = await f(targetUrl, {
-      method: 'POST',
-      headers,
-      body: bodyStr,
-      signal: AbortSignal.timeout(10_000),
-    });
+    const res = opts?.fetchImpl
+      ? await f(targetUrl, {
+          method: 'POST',
+          headers,
+          body: bodyStr,
+          signal: AbortSignal.timeout(10_000),
+        })
+      : await safeOutboundFetch(
+          targetUrl,
+          { method: 'POST', headers, body: bodyStr, timeoutMs: 15_000 },
+          { field: 'webhookUrl' },
+        );
     const ok = res.status >= 200 && res.status < 300;
     return {
       channelId: channel.id,

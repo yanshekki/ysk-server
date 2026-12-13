@@ -15,6 +15,8 @@ import {
   cpSync,
   chmodSync,
   realpathSync,
+  createReadStream,
+  type ReadStream,
 } from 'node:fs';
 import { join, resolve, relative, dirname, basename, extname, sep } from 'node:path';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
@@ -260,6 +262,31 @@ export class FileManager {
       buffer: readFileSync(abs),
       mime: guessMime(name),
       name };
+  }
+
+  /** Stream a file without buffering the whole body. Optional maxBytes → 413. */
+  openDownload(
+    relPath: string,
+    maxBytes?: number,
+  ): { path: string; mime: string; name: string; size: number; stream: ReadStream } {
+    const abs = assertInside(this.root, relPath);
+    if (!existsSync(abs) || !statSync(abs).isFile()) {
+      throw new YskError(ErrorCodes.NOT_FOUND, tl('notes.files.fileNotFoundRel', { relPath }), { httpStatus: 404 });
+    }
+    const st = statSync(abs);
+    if (maxBytes != null && st.size > maxBytes) {
+      throw new YskError(ErrorCodes.VALIDATION, tl('notes.auto.t0003', { v0: maxBytes }), {
+        httpStatus: 413,
+      });
+    }
+    const name = basename(abs);
+    return {
+      path: relPath,
+      mime: guessMime(name),
+      name,
+      size: st.size,
+      stream: createReadStream(abs),
+    };
   }
 
   writeText(
@@ -734,7 +761,7 @@ export type FileShareRecord = {
  */
 export function hashSharePassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 32).toString('hex');
+  const hash = scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1 }).toString('hex');
   return `scrypt$${salt}$${hash}`;
 }
 
@@ -748,7 +775,7 @@ export function verifySharePasswordHash(stored: string, password: string): boole
     const parts = s.split('$');
     if (parts.length !== 3 || !parts[1] || !parts[2]) return false;
     try {
-      const actual = scryptSync(password, parts[1], 32).toString('hex');
+      const actual = scryptSync(password, parts[1], 32, { N: 16384, r: 8, p: 1 }).toString('hex');
       return safeHexEqual(actual, parts[2]);
     } catch {
       return false;

@@ -137,13 +137,16 @@ export function isHostAllowedForMode(
   return { ok: true };
 }
 
+export type HostBrowseResolved = { url: URL; addresses: string[] };
+
 /**
  * Full assert: parse URL, port, hostname policy, then DNS + every A/AAAA.
+ * Returns pinned addresses so the fetch can skip a second DNS lookup.
  */
-export async function assertHostBrowseTarget(
+export async function resolveHostBrowseTarget(
   raw: string,
   opts: HostBrowseSsrfOpts,
-): Promise<URL> {
+): Promise<HostBrowseResolved> {
   const field = opts.field ?? 'url';
   const u = parseBrowseUrl(raw, field);
 
@@ -169,7 +172,7 @@ export async function assertHostBrowseTarget(
   // Literal IP — already covered by hostname check
   const fam = isIP(u.hostname.replace(/^\[|\]$/g, ''));
   if (fam === 4 || fam === 6) {
-    return u;
+    return { url: u, addresses: [canonicalizeSsrfHost(u.hostname)] };
   }
 
   // DNS resolve all addresses and check each
@@ -218,5 +221,15 @@ export async function assertHostBrowseTarget(
     }
   }
 
-  return u;
+  return { url: u, addresses: addrs };
+}
+
+/**
+ * Full assert: parse URL, port, hostname policy, then DNS + every A/AAAA.
+ */
+export async function assertHostBrowseTarget(
+  raw: string,
+  opts: HostBrowseSsrfOpts,
+): Promise<URL> {
+  return (await resolveHostBrowseTarget(raw, opts)).url;
 }

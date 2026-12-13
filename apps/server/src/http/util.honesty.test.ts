@@ -130,6 +130,22 @@ describe('getBearer / parseUrl / localeFromRequest', () => {
     ).toBeUndefined();
   });
 
+  it('getBearer falls back to HttpOnly session cookie', () => {
+    expect(
+      getBearer({
+        headers: { cookie: 'ysk_session=cookie.token' },
+      } as IncomingMessage),
+    ).toBe('cookie.token');
+    expect(
+      getBearer({
+        headers: {
+          authorization: 'Bearer header.token',
+          cookie: 'ysk_session=cookie.token',
+        },
+      } as IncomingMessage),
+    ).toBe('header.token');
+  });
+
   it('parseUrl builds URL from host', () => {
     const req = {
       url: '/api/v1/health?x=1',
@@ -214,6 +230,7 @@ describe('sendJson / sendOpsResult / sendError / readBody', () => {
     sendError(res2, new Error('boom'));
     expect(res2.statusCode).toBe(500);
     expect(JSON.parse(res2.body).code).toBe('YSK_INTERNAL');
+    expect(JSON.parse(res2.body).message).not.toMatch(/boom/);
 
     const res3 = mockRes();
     sendError(res3, 'string-err');

@@ -17,6 +17,14 @@ export type JsonObject = Record<string, unknown>;
 export async function readJsonBody(req: IncomingMessage): Promise<JsonObject> {
   const raw = await readBody(req);
   if (!raw || !raw.trim()) return {};
+  const ct = String(req.headers['content-type'] ?? '').toLowerCase();
+  if (ct && !ct.includes('json') && !ct.includes('text/plain')) {
+    throw yskError(ErrorCodes.VALIDATION, {
+      httpStatus: 400,
+      messageKey: 'errors.http.invalidJson',
+      details: { reason: 'content_type' },
+    });
+  }
   try {
     const v = JSON.parse(raw) as unknown;
     if (v === null || typeof v !== 'object' || Array.isArray(v)) {

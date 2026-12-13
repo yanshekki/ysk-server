@@ -37,6 +37,8 @@ import {
 import { assessPassword, isBootstrapDefaultPassword } from '../security/password-policy.js';
 
 const SCRYPT_KEYLEN = 64;
+/** Explicit Node defaults (N=16384, r=8, p=1) so hashes stay compatible. */
+const SCRYPT_OPTS = { N: 16384, r: 8, p: 1 } as const;
 /** Absolute max session lifetime */
 export const SESSION_ABS_MS = 24 * 60 * 60 * 1000;
 /** Idle timeout — no activity */
@@ -233,6 +235,8 @@ export class AuthService {
           db: this.db,
           userId: user.id,
           token: req.deviceToken,
+          userAgent: meta?.userAgent,
+          ip: meta?.ip,
         })
       ) {
         okSecond = true;
@@ -292,6 +296,7 @@ export class AuthService {
     const token = randomBytes(24).toString('hex');
     const createdAt = new Date(now).toISOString();
     const expiresAt = new Date(now + SESSION_ABS_MS).toISOString();
+    // New session id on every successful login (session fixation / rotation).
     this.sessions.insert({
       token,
       user_id: user.id,
@@ -816,7 +821,14 @@ export class AuthService {
     if (!Number.isFinite(lastSeen) || now - lastSeen > 60_000) {
       this.sessions.touch(token, nowIso);
     }
-    return toDto(user);
+    const dto = toDto(user);
+    if (session.impersonator_username) {
+      dto.impersonatedBy = {
+        id: session.impersonator_user_id ?? '',
+        username: session.impersonator_username,
+      };
+    }
+    return dto;
   }
 
 
@@ -898,11 +910,11 @@ export class AuthService {
 }
 
 export function hashPassword(password: string, salt: string): string {
-  return scryptSync(password, salt, SCRYPT_KEYLEN).toString('hex');
+  return scryptSync(password, salt, SCRYPT_KEYLEN, SCRYPT_OPTS).toString('hex');
 }
 
 export function verifyPassword(password: string, salt: string, expectedHex: string): boolean {
-  const actual = scryptSync(password, salt, SCRYPT_KEYLEN);
+  const actual = scryptSync(password, salt, SCRYPT_KEYLEN, SCRYPT_OPTS);
   const expected = Buffer.from(expectedHex, 'hex');
   if (actual.length !== expected.length) return false;
   return timingSafeEqual(actual, expected);

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { publicFilesRoot, chownProjectPath } from 'ysk-server-core';
 import type { UserDto } from 'ysk-server-shared';
 import type { AppContext } from '../app-context.js';
-import { requireCap } from '../http/rbac-guard.js';
+import { assertProjectMutateAccess, requireCap } from '../http/rbac-guard.js';
 
 /** Public share + WebDAV auth: 10 fails / 15m → 15m lock */
 export const PUBLIC_AUTH_RL = { maxFailures: 10, windowMs: 15 * 60_000, lockMs: 15 * 60_000 };
@@ -29,7 +29,13 @@ export function clientIp(req: IncomingMessage): string {
 export function resolveRoot(
   ctx: AppContext,
   rootParam: string,
-  opts?: { user?: UserDto; /** Public share download — token already authorized */ skipCap?: boolean },
+  opts?: {
+    user?: UserDto;
+    /** Public share download — token already authorized */
+    skipCap?: boolean;
+    /** Write/delete/share mutations need owner, admin, or projects.write */
+    mutate?: boolean;
+  },
 ): {
   root: string;
   rootKey: string;
@@ -48,6 +54,10 @@ export function resolveRoot(
         });
       }
       requireCap(ctx, opts.user, 'files.project');
+      if (opts.mutate) {
+        const projForAcl = ctx.projects.get(projectId);
+        assertProjectMutateAccess(ctx, opts.user, projForAcl);
+      }
     }
     const proj = ctx.projects.get(projectId);
     return {

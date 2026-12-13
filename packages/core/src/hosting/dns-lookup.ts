@@ -5,7 +5,22 @@ import { tl } from 'ysk-server-shared';
  */
 
 import { resolve4, resolve6, resolveMx, resolveTxt, resolveCname } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import type { HostExecutor } from '../host/executor.js';
+
+const DNS_NAME_RE = /^(?=.{1,253}$)(?!-)[A-Za-z0-9._-]+(?<!-)$/;
+
+export function isSafeDnsLookupName(name: string): boolean {
+  const n = name.trim().replace(/\.$/, '');
+  if (!n || n.startsWith('+') || n.startsWith('-') || n.includes('..')) return false;
+  return DNS_NAME_RE.test(n);
+}
+
+export function isSafeDnsLookupServer(server: string): boolean {
+  const s = server.trim().replace(/^@/, '');
+  if (!s) return true;
+  return isIP(s) === 4 || isIP(s) === 6;
+}
 
 export type DnsLookupType = 'A' | 'AAAA' | 'MX' | 'TXT' | 'CNAME' | 'NS';
 
@@ -33,10 +48,20 @@ export async function lookupDns(input: {
   const type = (input.type ?? 'A').toUpperCase() as DnsLookupType;
   const server = (input.server ?? '').trim().replace(/^@/, '');
   const notes: string[] = [];
-  if (!name) {
+  if (!isSafeDnsLookupName(name)) {
     return {
       ok: false,
       name: '',
+      type,
+      answers: [],
+      notes: [tl('notes.auto.n1419')],
+      method: 'none',
+    };
+  }
+  if (server && !isSafeDnsLookupServer(server)) {
+    return {
+      ok: false,
+      name,
       type,
       answers: [],
       notes: [tl('notes.auto.n1419')],

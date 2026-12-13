@@ -108,6 +108,14 @@ export async function handleAdminUsersOpsRoutes(
   }
   if (method === 'POST' && url.pathname.match(/^\/api\/v1\/users\/[^/]+\/impersonate$/)) {
     const user = requireUserCap(ctx, req, 'users.impersonate');
+    if (ctx.auth.authenticateDetailed(getBearer(req)).viaApiKey) {
+      sendJson(res, 403, {
+        ok: false,
+        code: 'YSK_FORBIDDEN',
+        message: 'Impersonation is not allowed with API keys',
+      });
+      return true;
+    }
     const id = url.pathname.split('/')[4]!;
     const data = await readJsonBody(req).catch(() => ({}));
     try {
@@ -129,7 +137,10 @@ export async function handleAdminUsersOpsRoutes(
       username: user.username,
       roles: user.roles,
     });
-    sendJson(res, 200, result);
+    const { sessionCookieHeader } = await import('../http/util.js');
+    sendJson(res, 200, result, {
+      'Set-Cookie': sessionCookieHeader(result.token),
+    });
     return true;
   }
   if (method === 'GET' && url.pathname.match(/^\/api\/v1\/users\/[^/]+\/security$/)) {

@@ -260,9 +260,30 @@ export async function applyRedisServiceConfig(input: {
   if (confInstalled) notes.push(tl('notes.auto.t0229', { v0: (dest) }));
   else notes.push(tl('notes.auto.t0230', { v0: ((cp.stderr || cp.stdout).slice(0, 200)) }));
 
+  const REDIS_MAXMEMORY_RE = /^(0|\d{1,12}[kKmMgGtT]?[bB]?)$/;
+  const REDIS_POLICY = new Set([
+    'noeviction',
+    'allkeys-lru',
+    'volatile-lru',
+    'allkeys-lfu',
+    'volatile-lfu',
+    'allkeys-random',
+    'volatile-random',
+    'volatile-ttl',
+  ]);
+  const databases = Number.isInteger(settings.databases)
+    ? Math.min(64, Math.max(1, settings.databases))
+    : 16;
+  const maxmemory = REDIS_MAXMEMORY_RE.test(String(settings.maxmemory ?? '0').trim())
+    ? String(settings.maxmemory).trim()
+    : '0';
+  const policy = REDIS_POLICY.has(String(settings.maxmemoryPolicy))
+    ? settings.maxmemoryPolicy
+    : 'noeviction';
+
   // Runtime CONFIG SET where possible
   const cfg = await input.host.runCommand(
-    ['redis-cli', 'CONFIG', 'SET', 'databases', String(settings.databases)],
+    ['redis-cli', 'CONFIG', 'SET', 'databases', String(databases)],
     { timeoutMs: 10_000 },
   );
   const cfgOk = cfg.exitCode === 0 && cfg.stdout.trim().toUpperCase() === 'OK';
@@ -271,14 +292,14 @@ export async function applyRedisServiceConfig(input: {
   } else {
     notes.push(tl('notes.auto.n0086'));
   }
-  if (settings.maxmemory && settings.maxmemory !== '0') {
+  if (maxmemory && maxmemory !== '0') {
     await input.host.runCommand(
-      ['redis-cli', 'CONFIG', 'SET', 'maxmemory', settings.maxmemory],
+      ['redis-cli', 'CONFIG', 'SET', 'maxmemory', maxmemory],
       { timeoutMs: 10_000 },
     );
   }
   await input.host.runCommand(
-    ['redis-cli', 'CONFIG', 'SET', 'maxmemory-policy', settings.maxmemoryPolicy],
+    ['redis-cli', 'CONFIG', 'SET', 'maxmemory-policy', policy],
     { timeoutMs: 10_000 },
   );
   if (settings.requirepass) {

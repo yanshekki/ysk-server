@@ -726,6 +726,13 @@ export async function dockerComposeAction(input: DockerCtx & {
   if (!file) {
     return blockedDockerOp({ reason: 'validation', notes: [tl('docker.errors.composeMissing')] });
   }
+  if (input.action === 'up') {
+    const { validateComposeFileSafety } = await import('../compose-safety.js');
+    const safety = validateComposeFileSafety(file);
+    if (safety) {
+      return blockedDockerOp({ reason: 'validation', notes: [safety] });
+    }
+  }
   const probe = await probeDockerEngine(input.host);
   const missing = needDocker(probe);
   if (missing) return missing;

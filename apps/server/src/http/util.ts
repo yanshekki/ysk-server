@@ -12,6 +12,7 @@ import {
   type LocaleCode,
   type OpsResultInput,
 } from 'ysk-server-shared';
+import { requestActorAls } from 'ysk-server-core';
 
 export const DEFAULT_JSON_BODY_LIMIT = 1_048_576;
 export const LOGIN_BODY_LIMIT = 262_144;
@@ -56,8 +57,51 @@ export function readBody(
   });
 }
 
+/** Set when the control plane is serving TLS so HSTS can default on. */
+let servingHttps = false;
+export function setServingHttps(on: boolean): void {
+  servingHttps = on;
+}
+
+export const SESSION_COOKIE = 'ysk_session';
+
+export function getCookie(req: IncomingMessage, name: string): string | undefined {
+  const raw = req.headers.cookie;
+  if (!raw) return undefined;
+  for (const part of String(raw).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    const k = part.slice(0, idx).trim();
+    if (k !== name) continue;
+    try {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    } catch {
+      return part.slice(idx + 1).trim();
+    }
+  }
+  return undefined;
+}
+
+export function sessionCookieHeader(
+  token: string,
+  opts?: { secure?: boolean; clear?: boolean },
+): string {
+  if (opts?.clear || !token) {
+    return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`;
+  }
+  const parts = [
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Strict',
+    `Max-Age=${24 * 60 * 60}`,
+  ];
+  if (opts?.secure || servingHttps) parts.push('Secure');
+  return parts.join('; ');
+}
+
 /** Baseline security headers for all JSON API responses. */
-export function securityHeaders(): Record<string, string> {
+export function securityHeaders(req?: IncomingMessage): Record<string, string> {
   const headers: Record<string, string> = {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
@@ -66,27 +110,36 @@ export function securityHeaders(): Record<string, string> {
     'Cache-Control': 'no-store',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
   };
-  // CORS: same-origin panel needs no *; set YSK_CORS_ORIGIN for split-origin dev only
+  // CORS: echo YSK_CORS_ORIGIN only when it matches the request Origin
   const cors = process.env.YSK_CORS_ORIGIN?.trim();
-  if (cors && cors !== '*') {
-    headers['Access-Control-Allow-Origin'] = cors;
+  const origin = typeof req?.headers.origin === 'string' ? req.headers.origin.trim() : '';
+  if (cors && cors !== '*' && origin && origin === cors) {
+    headers['Access-Control-Allow-Origin'] = origin;
     headers['Access-Control-Allow-Headers'] =
       'Content-Type, Authorization, Accept-Language, X-Share-Password, X-Ysk-Agent-Token, X-YSK-Git-Hook';
     headers['Access-Control-Allow-Methods'] = 'GET,POST,PATCH,PUT,DELETE,OPTIONS';
+    headers['Access-Control-Allow-Credentials'] = 'true';
     headers.Vary = 'Origin';
   }
-  if (process.env.YSK_HSTS === '1' || process.env.YSK_HSTS === 'true') {
+  const hstsEnv = process.env.YSK_HSTS === '1' || process.env.YSK_HSTS === 'true';
+  if (servingHttps || hstsEnv) {
     headers['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains';
   }
   return headers;
 }
 
-export function sendJson(res: ServerResponse, status: number, body: unknown): void {
+export function sendJson(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  extraHeaders?: Record<string, string | string[]>,
+): void {
   const payload = JSON.stringify(body);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(payload),
-    ...securityHeaders(),
+    ...securityHeaders(res.req),
+    ...extraHeaders,
   });
   res.end(payload);
 }
@@ -196,8 +249,11 @@ const reqAuthUserCache = new WeakMap<IncomingMessage, import('ysk-server-shared'
 
 export function getBearer(req: IncomingMessage): string | undefined {
   const h = req.headers.authorization;
-  if (!h?.startsWith('Bearer ')) return undefined;
-  return h.slice('Bearer '.length).trim();
+  if (h?.startsWith('Bearer ')) {
+    const t = h.slice('Bearer '.length).trim();
+    if (t) return t;
+  }
+  return getCookie(req, SESSION_COOKIE);
 }
 
 /** Per-request cached session/API-key authentication to avoid repeated hashing across HTTP guards. */
@@ -208,6 +264,12 @@ export function authenticateReq(
   const hit = reqAuthUserCache.get(req);
   if (hit) return hit;
   const user = ctx.auth.authenticate(getBearer(req));
+  if (user.impersonatedBy) {
+    requestActorAls.enterWith({
+      actor: user.impersonatedBy.username,
+      onBehalfOf: user.username,
+    });
+  }
   reqAuthUserCache.set(req, user);
   return user;
 }
@@ -224,19 +286,48 @@ export function localeFromRequest(req: IncomingMessage, url?: URL): LocaleCode {
   });
 }
 
+const PUBLIC_ERROR_DETAIL_KEYS = new Set([
+  'field',
+  'reason',
+  'code',
+  'needsTotp',
+  'locked',
+  'retryAfterSec',
+  'idleTimeout',
+  'needsStepUp',
+  'replay',
+  'needPassword',
+  'mustEnrollTotp',
+  'mustChangePassword',
+  'needsReauth',
+  'needsTotpEnroll',
+  'requireAdminTotp',
+  'min',
+  'max',
+  'expected',
+  'allowed',
+]);
+
+function publicErrorDetails(details: unknown): Record<string, unknown> | undefined {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return undefined;
+  const src = details as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const k of PUBLIC_ERROR_DETAIL_KEYS) {
+    if (k in src) out[k] = src[k];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export function sendError(res: ServerResponse, err: unknown): void {
   if (err instanceof YskError) {
+    const details = publicErrorDetails(err.details);
     sendJson(res, err.httpStatus, {
       ok: false,
       code: err.code,
       message: err.localize(),
-      details: err.details,
-      ...(typeof err.details === 'object' && err.details
-        ? (err.details as object)
-        : {}),
+      ...(details ? { details, ...details } : {}),
     });
     return;
   }
-  const message = err instanceof Error ? err.message : tl('errors.http.internal');
-  sendJson(res, 500, { ok: false, code: 'YSK_INTERNAL', message });
+  sendJson(res, 500, { ok: false, code: 'YSK_INTERNAL', message: tl('errors.http.internal') });
 }

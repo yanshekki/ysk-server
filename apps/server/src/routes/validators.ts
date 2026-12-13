@@ -314,11 +314,12 @@ export async function handleValidatorsRoutes(
         id,
         domain: String(body.domain ?? ''),
         ssl: body.ssl !== undefined ? body.ssl !== false : undefined,
-        authMode: body.authMode === 'public' ? 'public' : 'api-key',
+        authMode: body.authMode === 'public' ? 'public' : body.authMode === 'api-key' ? 'api-key' : undefined,
         rateLimitRps: body.rateLimitRps != null ? Number(body.rateLimitRps) : undefined,
         corsOrigins: body.corsOrigins != null ? String(body.corsOrigins) : undefined,
         allowIps: Array.isArray(body.allowIps) ? body.allowIps.map(String) : undefined,
         rotateKey: body.rotateKey === true,
+        confirmPublic: body.confirmPublic === true,
         execute,
       });
       ctx.audit.append({

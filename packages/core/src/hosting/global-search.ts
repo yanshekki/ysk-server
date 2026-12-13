@@ -3,7 +3,7 @@
  * Designed for command-palette UX: ranked, kind-tagged, deep-link hrefs.
  */
 
-import { tl } from 'ysk-server-shared';
+import { canSeeFeature, tl, type CapabilityId } from 'ysk-server-shared';
 import type { YskDatabase } from '../db/database.js';
 
 export type SearchHit = {
@@ -117,7 +117,26 @@ function arr(snap: Record<string, unknown>, key: string): Array<Record<string, u
   return Array.isArray(v) ? (v as Array<Record<string, unknown>>) : [];
 }
 
-export function globalSearch(db: YskDatabase, q: string, limit = 40): SearchHit[] {
+const KIND_CAPS: Record<string, readonly CapabilityId[]> = {
+  user: ['users.manage', 'rbac.policy'],
+  share: ['files.project'],
+  cron: ['cron.manage'],
+};
+
+function allowSearchHit(hit: SearchHit, caps: ReadonlySet<string> | undefined): boolean {
+  if (!caps) return true;
+  if (hit.kind === 'page') return canSeeFeature(hit.id, [...caps] as CapabilityId[]);
+  const need = KIND_CAPS[hit.kind];
+  if (need?.length) return need.some((c) => caps.has(c));
+  return true;
+}
+
+export function globalSearch(
+  db: YskDatabase,
+  q: string,
+  limit = 40,
+  opts?: { capabilities?: readonly string[] },
+): SearchHit[] {
   const query = q.trim().toLowerCase();
   if (query.length < 1) return [];
   const hits: SearchHit[] = [];
@@ -397,7 +416,9 @@ export function globalSearch(db: YskDatabase, q: string, limit = 40): SearchHit[
   }
 
   hits.sort((a, b) => (b.score ?? 0) - (a.score ?? 0) || a.title.localeCompare(b.title));
-  return hits.slice(0, limit).map(({ score: _s, ...rest }) => rest);
+  const capSet = opts?.capabilities ? new Set(opts.capabilities) : undefined;
+  const filtered = capSet ? hits.filter((h) => allowSearchHit(h, capSet)) : hits;
+  return filtered.slice(0, limit).map(({ score: _s, ...rest }) => rest);
 }
 
 /** Exported for tests / UI quick-links without query */

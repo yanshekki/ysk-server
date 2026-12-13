@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { tl } from 'ysk-server-shared';
-import { assertSafeOutboundUrl } from '../net/ssrf.js';
+import { assertSafeOutboundUrl, safeOutboundFetch } from '../net/ssrf.js';
 
 export type OverlayInstall = {
   kind: 'npm-package' | 'monorepo' | 'unknown';
@@ -188,9 +188,14 @@ function officialTarballUrl(packageName: string, latest: string): string {
 
 async function downloadTarball(url: string, destFile: string): Promise<void> {
   const safe = assertOfficialTarballUrl(url);
-  const res = await fetch(safe.toString(), {
-    headers: { Accept: 'application/octet-stream', 'User-Agent': 'ysk-server-self-update' },
-  });
+  const res = await safeOutboundFetch(
+    safe.toString(),
+    {
+      headers: { Accept: 'application/octet-stream', 'User-Agent': 'ysk-server-self-update' },
+      timeoutMs: 120_000,
+    },
+    { field: 'selfUpdate.tarball' },
+  );
   if (!res.ok) {
     throw new Error(`HTTP ${res.status}`);
   }

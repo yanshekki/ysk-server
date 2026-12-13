@@ -47,6 +47,24 @@ describe('remember-device', () => {
     expect(
       verifyRememberDeviceToken({ dataDir, db, userId: 'user-b', token }),
     ).toBe(false);
+    expect(
+      verifyRememberDeviceToken({
+        dataDir,
+        db,
+        userId: 'user-a',
+        token,
+        userAgent: 'OtherBrowser/9.0',
+      }),
+    ).toBe(false);
+    expect(
+      verifyRememberDeviceToken({
+        dataDir,
+        db,
+        userId: 'user-a',
+        token,
+        userAgent: 'VitestAgent/1.0 extra',
+      }),
+    ).toBe(true);
   });
 
   it('rejects malformed tokens', () => {

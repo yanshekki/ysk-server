@@ -48,16 +48,21 @@ export async function handleFilesReadRoutes(
   if (method === 'GET' && url.pathname === '/api/v1/files/download') {
     const path = url.searchParams.get('path') ?? '';
     try {
-      const file = fm.readBinary(path);
+      const file = fm.openDownload(path);
       res.writeHead(200, {
         'Content-Type': file.mime,
-        'Content-Length': file.buffer.length,
+        'Content-Length': file.size,
         'Content-Disposition': `attachment; filename="${encodeURIComponent(file.name)}"`,
         'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
       });
-      res.end(file.buffer);
+      file.stream.pipe(res);
     } catch (e) {
-      sendJson(res, 404, {
+      const status =
+        e && typeof e === 'object' && 'httpStatus' in e
+          ? Number((e as { httpStatus: number }).httpStatus) || 404
+          : 404;
+      sendJson(res, status, {
         ok: false,
         message: e instanceof Error ? e.message : tl('notes.notFound') });
     }

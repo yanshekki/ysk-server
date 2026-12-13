@@ -128,13 +128,29 @@ describe('panel-tls', () => {
     const cfg = JSON.parse(readFileSync(configPath, 'utf8')) as YskConfig;
     expect(cfg.tlsEnabled).toBe(true);
     expect(cfg.tlsHttpsOnly).toBe(true);
-    expect(cfg.listenHost).toBe('0.0.0.0');
+    expect(cfg.listenHost).toBe('0.0.0.0'); // existing public bind kept
     expect(cfg.tlsCertPath).toBe(r.certPath);
     expect(loadPanelTlsOptions(cfg)).not.toBeNull();
     // idempotent reuse
     const r2 = ensureBootstrapPanelTls({ dataDir: dir, configPath, force: false });
     expect(r2.ok).toBe(true);
     expect(r2.regenerated).toBe(false);
+  });
+
+  it('ensureBootstrapPanelTls does not rewrite an existing loopback listenHost', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ysk-boot-tls-loop-'));
+    const configPath = join(dir, 'config.json');
+    writeFileSync(
+      configPath,
+      JSON.stringify({ ...baseConfig(dir), listenHost: '127.0.0.1' }, null, 2),
+    );
+    const r = ensureBootstrapPanelTls({ dataDir: dir, configPath, force: true });
+    if (!r.ok) {
+      expect(r.notes.join(' ')).toMatch(/openssl/i);
+      return;
+    }
+    const cfg = JSON.parse(readFileSync(configPath, 'utf8')) as YskConfig;
+    expect(cfg.listenHost).toBe('127.0.0.1');
   });
 
   it('applyPanelLetsEncrypt blocks without execute', async () => {

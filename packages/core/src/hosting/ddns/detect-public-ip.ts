@@ -3,6 +3,7 @@
  * Probe hosts match VPN + validators (ifconfig.me, ident.me, ipify).
  */
 import { isIpv4, isIpv6 } from 'ysk-server-shared';
+import { safeOutboundFetch } from '../../net/ssrf.js';
 
 export type PublicIpFetch = (url: string, timeoutMs: number) => Promise<string>;
 
@@ -48,15 +49,16 @@ export function isPublicIpv6(ip: string): boolean {
 }
 
 function defaultFetch(url: string, timeoutMs: number): Promise<string> {
-  const ac = new AbortController();
-  const t = setTimeout(() => ac.abort(), timeoutMs);
-  return fetch(url, { signal: ac.signal, headers: { accept: 'text/plain' } })
+  return safeOutboundFetch(
+    url,
+    { timeoutMs, headers: { accept: 'text/plain' } },
+    { field: 'ddns.publicIp' },
+  )
     .then(async (res) => {
       if (!res.ok) return '';
       return (await res.text()).trim().split(/\s+/)[0] ?? '';
     })
-    .catch(() => '')
-    .finally(() => clearTimeout(t));
+    .catch(() => '');
 }
 
 export async function detectPublicIpv4(

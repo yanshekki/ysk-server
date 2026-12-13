@@ -17,7 +17,13 @@ export interface ApiKeyPublic {
   readOnly: boolean;
   created_at: string;
   last_used_at?: string;
+  /** ISO expiry. Omitted on keys created before TTL was added (never expire). */
+  expires_at?: string;
 }
+
+/** Default lifetime for newly created keys. Existing keys without expires_at stay valid. */
+export const API_KEY_DEFAULT_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const LAST_USED_THROTTLE_MS = 5 * 60 * 1000;
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -33,6 +39,7 @@ function mapKey(k: Record<string, unknown>): ApiKeyPublic {
     readOnly: scope === 'read' || k.read_only === true,
     created_at: String(k.created_at ?? ''),
     last_used_at: k.last_used_at ? String(k.last_used_at) : undefined,
+    expires_at: k.expires_at ? String(k.expires_at) : undefined,
   };
 }
 
@@ -53,6 +60,7 @@ export function createApiKey(
   const raw = `ysk_${randomBytes(24).toString('base64url')}`;
   const prefix = raw.slice(0, 12);
   const now = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + API_KEY_DEFAULT_TTL_MS).toISOString();
   const row = {
     id: randomUUID(),
     name,
@@ -62,6 +70,7 @@ export function createApiKey(
     scope,
     read_only: scope === 'read',
     created_at: now,
+    expires_at: expiresAt,
   };
   if (!db.snapshot.api_keys) db.snapshot.api_keys = [];
   db.snapshot.api_keys.unshift(row);
@@ -109,8 +118,14 @@ export function verifyApiKeyDetailed(
       const a = Buffer.from(h, 'hex');
       const b = Buffer.from(stored, 'hex');
       if (a.length === b.length && timingSafeEqual(a, b)) {
-        k.last_used_at = new Date().toISOString();
-        db.persist();
+        const exp = k.expires_at ? String(k.expires_at) : '';
+        if (exp && exp < new Date().toISOString()) return null;
+        const nowMs = Date.now();
+        const last = k.last_used_at ? Date.parse(String(k.last_used_at)) : 0;
+        if (!Number.isFinite(last) || nowMs - last > LAST_USED_THROTTLE_MS) {
+          k.last_used_at = new Date(nowMs).toISOString();
+          db.persist();
+        }
         const scope = k.scope === 'read' ? 'read' : 'full';
         return {
           userId: String(k.user_id ?? ''),

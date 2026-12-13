@@ -35,6 +35,8 @@ describe('git hook secret + verify', () => {
     expect(verifyGitHookAuth({ 'x-gitlab-token': secret }, body, secret)).toBe(true);
     expect(verifyGitHookAuth({ 'x-gitea-signature': hex }, body, secret)).toBe(true);
     expect(verifyGitHookAuth({ 'x-ysk-git-hook': 'nope' }, body, secret)).toBe(false);
+    const sha1 = createHmac('sha1', secret).update(body, 'utf8').digest('hex');
+    expect(verifyGitHookAuth({ 'x-hub-signature': `sha1=${sha1}` }, body, secret)).toBe(false);
     expect(JSON.stringify(describeGitHook(dir, id, true))).not.toContain(secret);
     rmSync(dir, { recursive: true, force: true });
   });

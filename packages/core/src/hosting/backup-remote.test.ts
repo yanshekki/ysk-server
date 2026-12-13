@@ -319,6 +319,19 @@ describe('testBackupRemote', () => {
     expect(s3.kind).toBe('s3');
   });
 
+  it('does not SSRF-block LAN RFC1918 SFTP hosts', async () => {
+    const { host, db } = setup(true);
+    setBackupRemote(db, {
+      enabled: true,
+      kind: 'sftp',
+      host: '10.0.0.9',
+      username: 'ysk',
+      path: '/backups',
+    });
+    const sftp = await testBackupRemote({ host, db });
+    expect(sftp.notes.join(' ')).not.toMatch(/n0303|metadata|loopback/i);
+  });
+
   it('sftp probe does not require EXECUTE; local/s3 still do', async () => {
     const { host, db } = setup(false);
     setBackupRemote(db, {

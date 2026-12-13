@@ -62,6 +62,8 @@ export class SessionRepository {
       user_agent: session.user_agent,
       ip: session.ip,
       label: session.label,
+      impersonator_user_id: session.impersonator_user_id,
+      impersonator_username: session.impersonator_username,
       token_hash,
       token_prefix,
       // Do not persist plaintext token

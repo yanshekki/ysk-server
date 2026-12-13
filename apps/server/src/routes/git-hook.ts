@@ -35,13 +35,9 @@ export async function handleGitHookRoutes(
     return true;
   }
   const store = ctx.db.snapshot.projects.find((p) => p.id === id);
-  if (!store) {
-    sendJson(res, 404, { ok: false });
-    return true;
-  }
   const raw = await readBody(req);
-  const secret = readGitHookSecret(ctx.dataDir, id);
-  if (!secret || !verifyGitHookAuth(req.headers, raw, secret)) {
+  const secret = store ? readGitHookSecret(ctx.dataDir, id) : undefined;
+  if (!store || !secret || !verifyGitHookAuth(req.headers, raw, secret)) {
     sendJson(res, 401, { ok: false });
     return true;
   }
@@ -77,9 +73,8 @@ export async function handleGitHookRoutes(
       notes: result.notes?.slice(0, 12),
       commit: result.git?.commit,
     });
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    sendJson(res, 200, { ok: false, notes: [msg] });
+  } catch {
+    sendJson(res, 500, { ok: false, notes: ['deploy failed'] });
   }
   return true;
 }

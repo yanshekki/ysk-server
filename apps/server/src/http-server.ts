@@ -14,7 +14,9 @@ import {
   parseUrl,
   sendError,
   sendJson,
+  setServingHttps,
 } from './http/util.js';
+import { enforceAuthenticatedRps } from './http/auth-rate-limit.js';
 import { enforceGetRouteCaps, enforceMutatingRouteCaps } from './http/rbac-guard.js';
 import {
   enforceApiKeyReadOnly,
@@ -99,6 +101,7 @@ function attachRequestHandler(ctx: AppContext, webRoot: string | null) {
         }
 
         const method = req.method ?? 'GET';
+        enforceAuthenticatedRps(req, url.pathname);
 
         // Capability gate for critical mutating APIs (before any domain handler)
         enforceMutatingRouteCaps(ctx, req, method, url.pathname);
@@ -311,6 +314,7 @@ export function createControlPlaneServer(ctx: AppContext): CreateServerResult {
   if (tls) {
     server = createNodeHttpsServer(tls, handler);
     https = true;
+    setServingHttps(true);
   } else {
     if (ctx.config?.tlsEnabled) {
       const requireTls =
@@ -337,6 +341,7 @@ export function createControlPlaneServer(ctx: AppContext): CreateServerResult {
       );
     }
     server = createNodeHttpServer(handler);
+    setServingHttps(false);
   }
   attachWebSocketsWithUnmatchedDestroy(server, ctx);
   return { server, https };

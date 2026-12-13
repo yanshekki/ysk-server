@@ -3,7 +3,7 @@
  */
 
 export type BtTrackerSettings = {
-  /** Bind address for tracker HTTP/WS (default 0.0.0.0 when public; often 127.0.0.1 private) */
+  /** Bind address for tracker HTTP/WS (default 127.0.0.1; existing 0.0.0.0 configs are kept) */
   listenHost: string;
   /** HTTP + WebSocket tracker port (default 8000) */
   httpPort: number;
@@ -37,7 +37,7 @@ export type BtExtraTracker = {
 };
 
 export const DEFAULT_BT_TRACKER_SETTINGS: BtTrackerSettings = {
-  listenHost: '0.0.0.0',
+  listenHost: '127.0.0.1',
   httpPort: 8000,
   udpPort: 0,
   wsEnabled: true,

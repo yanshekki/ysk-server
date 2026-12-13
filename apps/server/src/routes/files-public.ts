@@ -62,14 +62,17 @@ export async function handleFilesPublicRoutes(
     try {
       const { root } = resolveRoot(ctx, share.root, { skipCap: true });
       const fm = new FileManager(root);
-      const file = fm.readBinary(share.path);
+      const file = fm.openDownload(share.path);
       bumpShareDownload(ctx.db, token);
       res.writeHead(200, {
         'Content-Type': file.mime,
-        'Content-Length': file.buffer.length,
+        'Content-Length': file.size,
         'Content-Disposition': `attachment; filename="${encodeURIComponent(file.name)}"`,
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
       });
-      res.end(file.buffer);
+      file.stream.pipe(res);
     } catch (e) {
       sendJson(res, 404, {
         ok: false,
@@ -159,11 +162,13 @@ export async function handleFilesPublicRoutes(
     }
     if (method === 'GET') {
       try {
-        const file = fm.readBinary(rel);
+        const file = fm.openDownload(rel);
         res.writeHead(200, {
           'Content-Type': file.mime,
-          'Content-Length': file.buffer.length });
-        res.end(file.buffer);
+          'Content-Length': file.size,
+          'X-Content-Type-Options': 'nosniff',
+        });
+        file.stream.pipe(res);
       } catch (e) {
         sendJson(res, 404, { ok: false, message: e instanceof Error ? e.message : tl('notes.notFound') });
       }
@@ -389,15 +394,18 @@ export async function handleFilesPublicRoutes(
     try {
       const { root } = resolveRoot(ctx, share.root, { skipCap: true });
       const fm = new FileManager(root);
-      const file = fm.readBinary(share.path);
+      const file = fm.openDownload(share.path);
       bumpShareDownload(ctx.db, token);
       res.writeHead(200, {
         'Content-Type': file.mime,
-        'Content-Length': file.buffer.length,
+        'Content-Length': file.size,
         'Content-Disposition': `attachment; filename="${encodeURIComponent(file.name)}"`,
         'Access-Control-Allow-Origin': '*',
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': 'no-store',
       });
-      res.end(file.buffer);
+      file.stream.pipe(res);
     } catch (e) {
       sendJson(res, 404, {
         ok: false,

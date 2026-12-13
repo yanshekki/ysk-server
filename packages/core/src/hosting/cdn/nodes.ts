@@ -12,7 +12,7 @@ import {
   type CdnNodeStatus,  tl} from 'ysk-server-shared';
 import type { JsonStore } from '../../db/store.js';
 import { probeTcp } from '../../email/live-checks.js';
-import { assertSafeOutboundUrl } from '../../net/ssrf.js';
+import { assertSafeOutboundUrl, safeOutboundFetch } from '../../net/ssrf.js';
 import { classifyHttpProbeFailure } from './http-probe-error.js';
 
 const KEY = 'cdn_nodes';
@@ -331,15 +331,16 @@ export async function probeCdnNode(
     method = 'http';
     try {
       // Re-check at probe time (stored URL may predate SSRF gate)
-      assertSafeOutboundUrl(healthTarget, { field: 'healthUrl', policy: 'metadata' });
-      const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 8_000);
-      const res = await fetch(healthTarget, {
-        method: 'GET',
-        redirect: 'manual',
-        signal: ac.signal,
-        headers: { 'User-Agent': 'ysk-cdn-probe/1' } });
-      clearTimeout(timer);
+      const res = await safeOutboundFetch(
+        healthTarget,
+        {
+          method: 'GET',
+          redirect: 'manual',
+          timeoutMs: 8_000,
+          headers: { 'User-Agent': 'ysk-cdn-probe/1' },
+        },
+        { field: 'healthUrl', policy: 'metadata' },
+      );
       // 2xx–3xx and even 404 on custom path still proves host reachable
       ok = res.status > 0 && res.status < 500;
       notes.push(
