@@ -16,6 +16,7 @@ import {
   resolveOverlayDest,
   versionFileContains,
 } from './self-update-overlay.js';
+import { safeOutboundFetch } from '../net/ssrf.js';
 
 export interface RegistryVersion {
   latest: string;
@@ -154,7 +155,7 @@ export async function fetchNpmLatest(
   packageName = CANONICAL_NPM_PACKAGE,
 ): Promise<RegistryVersion> {
   const url = `https://registry.npmjs.org/${encodeURIComponent(packageName)}/latest`;
-  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  const res = await safeOutboundFetch(url, { headers: { Accept: 'application/json' } });
   if (!res.ok) {
     throw new YskError(ErrorCodes.UPDATE_FAILED, tl('notes.auto.t0469', { v0: (res.status) }), {
       httpStatus: 502,
@@ -185,7 +186,7 @@ export async function fetchGithubLatest(
   repo = DEFAULT_GITHUB_REPO,
 ): Promise<RegistryVersion> {
   const url = `https://api.github.com/repos/${repo}/releases/latest`;
-  const res = await fetch(url, {
+  const res = await safeOutboundFetch(url, {
     headers: {
       Accept: 'application/vnd.github+json',
       'User-Agent': 'ysk-server-self-update',
@@ -227,7 +228,7 @@ export async function fetchGithubPackageJsonVersion(
   path = process.env.YSK_GITHUB_PACKAGE_JSON?.trim() || 'apps/server/package.json',
 ): Promise<RegistryVersion> {
   const url = `https://raw.githubusercontent.com/${repo}/${branch}/${path}`;
-  const res = await fetch(url, {
+  const res = await safeOutboundFetch(url, {
     headers: { 'User-Agent': 'ysk-server-self-update', Accept: 'application/json' },
   });
   if (!res.ok) {

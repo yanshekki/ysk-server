@@ -201,6 +201,61 @@ function ssrfBlocked(opts: SafeOutboundOpts | undefined, reason: string): never 
   });
 }
 
+async function resolveOutboundAddressesBounded(
+  hostname: string,
+  timeoutMs = 2500,
+): Promise<string[] | null> {
+  try {
+    return await Promise.race([
+      resolveOutboundAddresses(hostname),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('dns_timeout')), timeoutMs);
+      }),
+    ]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Hostname (or IP) plus DNS: block metadata/loopback after resolve.
+ * RFC1918 stays allowed so LAN SFTP/MinIO hosts keep working. DNS failure
+ * is fail-open (caller still probes) so offline/typo hosts are unchanged.
+ */
+export async function assertHostNotImdsResolved(host: string): Promise<void> {
+  const h = host.trim();
+  if (!h || isMetadataOrLoopbackHost(h)) {
+    ssrfBlocked({ field: 'host' }, 'ssrf_blocked_host');
+  }
+  // Unit tests stay offline; literal IMDS/loopback already rejected above.
+  const isTest = process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
+  if (isTest) return;
+  const addresses = await resolveOutboundAddressesBounded(h);
+  if (!addresses) return;
+  for (const a of addresses) {
+    if (isMetadataOrLoopbackHost(a)) ssrfBlocked({ field: 'host' }, 'ssrf_blocked_ip');
+  }
+}
+
+/**
+ * URL hostname policy (unchanged) plus DNS IMDS/loopback pin.
+ * Does not apply RFC1918 to resolved IPs — internal S3 DNS names stay valid.
+ */
+export async function assertSafeOutboundUrlNoImdsResolved(
+  raw: string,
+  opts?: SafeOutboundOpts,
+): Promise<URL> {
+  const u = assertSafeOutboundUrl(raw, opts);
+  const isTest = process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
+  if (isTest) return u;
+  const addresses = await resolveOutboundAddressesBounded(u.hostname);
+  if (!addresses) return u;
+  for (const a of addresses) {
+    if (isMetadataOrLoopbackHost(a)) ssrfBlocked(opts, 'ssrf_blocked_ip');
+  }
+  return u;
+}
+
 /** Resolve every A/AAAA and apply the same IP policy (DNS rebinding). */
 export async function resolveOutboundAddresses(hostname: string): Promise<string[]> {
   const host = hostname.replace(/^\[|\]$/g, '');

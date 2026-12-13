@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assertHostNotImdsResolved,
   assertSafeOutboundUrl,
+  assertSafeOutboundUrlNoImdsResolved,
   assertSafeOutboundUrlResolved,
   isBlockedSsrfHost,
   isCloudMetadataHost,
@@ -64,6 +66,17 @@ describe('ssrf guards', () => {
     expect(() =>
       assertSafeOutboundUrl('http://10.0.0.9/health', { policy: 'metadata' }),
     ).not.toThrow();
+  });
+
+  it('assertHostNotImdsResolved blocks IMDS/loopback but allows RFC1918', async () => {
+    await expect(assertHostNotImdsResolved('169.254.169.254')).rejects.toThrow(YskError);
+    await expect(assertHostNotImdsResolved('127.0.0.1')).rejects.toThrow(YskError);
+    await expect(assertHostNotImdsResolved('10.0.0.9')).resolves.toBeUndefined();
+    await expect(
+      assertSafeOutboundUrlNoImdsResolved('http://169.254.169.254/latest', {
+        policy: 'strict',
+      }),
+    ).rejects.toThrow(YskError);
   });
 
   it('assertSafeOutboundUrlResolved blocks literal private/metadata IPs', async () => {
