@@ -47,7 +47,7 @@
     "ysk-server-core": "workspace:*",
     "ysk-server-shared": "workspace:*",
     "node-pty": "^1.1.0",
-    "ws": "^8.23.1"
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
