@@ -3,7 +3,7 @@
 > Language: English | [中文](./product-feature-matrix-ZH.md)
 
 **Status:** product contract (source of truth)  
-**Rescored:** 2026-12-08 — **v1.4.1** (`ysk-server`, `ysk-server-core`, `ysk-server-shared` lockstep `1.4.1`). Marks reflect shipped production code across the Web Panel, 56-command CLI (`0` open gaps across 59 handlers), and HTTP API.  
+**Rescored:** 2026-12-20 — **v1.4.2** (`ysk-server`, `ysk-server-core`, `ysk-server-shared` lockstep `1.4.2`). Marks reflect shipped production code across the Web Panel, 56-command CLI (`0` open gaps across 59 handlers), and HTTP API.  
 **Research basis:** Hestia Control Panel v1.9.x and DirectAdmin official documentation benchmarked against YSK Server's single-host AI-ready Linux control plane.  
 **Rule:** UI never markets competitors. Every button executes a real operation or opens a context-carrying preset deep-link.
 
@@ -31,7 +31,7 @@
 | Tenancy | Admin → User + Package | Admin → Reseller → User + Package | Single-host Admin + Users/Packages + full `GET`/write RBAC (no Reseller tier) |
 | Sites | Web domain (PHP-FPM + Nginx/Apache) | Domain / subdomain / pointer | **Projects** across 9 runtimes, OS user isolation, `<homeDir>/releases/<ts>` snapshots & 1-click rollback |
 | DNS | BIND + DNSSEC + cluster | named + multi-server sync | PowerDNS (Ubuntu 24.04 port-53 auto-fix) + Cloudflare + DNSSEC + cluster (`written` ≠ `applied` until reload) |
-| Mail | Exim/Dovecot + SA/Clam + webmail | Exim/Dovecot + Rspamd/SA | Postfix + Dovecot + Rspamd + OpenDKIM + SnappyMail 3.2.1 / Roundcube 1.7.7 + honest deliverability |
+| Mail | Exim/Dovecot + SA/Clam + webmail | Exim/Dovecot + Rspamd/SA | Postfix + Dovecot + Rspamd + OpenDKIM + SnappyMail 3.3.3 / Roundcube 1.7.7 + honest deliverability |
 | DB | MySQL/Maria + optional PG + PMA | MySQL/Maria + PMA; optional Redis | MySQL / MariaDB (exclusive switch) / PostgreSQL (`runuser -u postgres`) / Redis **data + service + cluster** |
 | Files | FileGator | Built-in FM + FTP + Git | Sandboxed Files (trash/share/WebDAV) + FTPS + SFTP keys + BT Tracker / WebTorrent |
 | System & UI | Services / firewall / RRD | CustomBuild / BFM / task queue | Design System 2.0 (Light/Dark, `⌘K`, `390px`–`1440px+` responsive, 5-layer dedupe), Docker + Compose, SSE logs, encrypted alerting |
@@ -164,7 +164,7 @@
 | F5 | Autoreply / vacation notice | H | D | ✓ | P0 |
 | F6 | DKIM key generation + one-click copyable DNS record | 兩 | 兩 | ✓ | P0 |
 | F7 | SPF / DMARC record generator + live verification | 兩 | 兩 | ✓ | P0 |
-| F8 | Managed Webmail installer (SnappyMail **3.2.1** & Roundcube **1.7.7**) | 兩 | 兩 | ✓ | P1 |
+| F8 | Managed Webmail installer (SnappyMail **3.3.3** & Roundcube **1.7.7**) | 兩 | 兩 | ✓ | P1 |
 | F9 | Webmail SSO launch | — | D | ✓ | Better |
 | F10 | Per-domain Rspamd anti-spam policy | H | D | ✓ | P0 |
 | F11 | Optional ClamAV anti-virus | H | D | ✗ | P2 |

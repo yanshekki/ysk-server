@@ -1,8 +1,30 @@
 # 變更紀錄
 
-這是完整發布紀錄。`README-ZH.md` 只保留最近三個版本。
+這是完整發布紀錄。`README.zh.md` 只保留最近三個版本。
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
+
+## 1.4.2 — 2026-12-20
+
+### 安全
+- 每週供應鏈檢查。SnappyMail 預設下載改為 **3.3.3**（應用程式 tarball 存在，2026-12-17，7 126 157 bytes）。3.3.1（2026-12-09）是上游安全修補：郵件地址 XSS（GHSA-63mh-fhjg-6288）、純文字轉 HTML SSRF（GHSA-pj4h-72xq-c8wq）、ProxyExternal SSRF 只查 A 紀錄（GHSA-c7cr-pr8h-mpp5）、IMAP 帳號設定共用（GHSA-m3v9-gh63-3jc8）。3.3.2 預設打開 `block_private_ips` 同 `verify_peer`。今次用 3.3.3（第一個 3.3.x：未定義 `$sCID`、純文字連結、CSP `worker-src`）。解壓目錄仍是平坦的 `index.php` + `_include.php` + `snappymail/`。PHP ≥ **8.2**。網域 JSON 仍有 `shortLogin`（預設 `false`）。已經喺磁碟上的目錄，要再裝一次 webmail 先會換。
+- Roundcube 維持 **1.7.7**（1.7.x 最新；`roundcubemail-1.7.7-complete.tar.gz` 仍 HTTP 200，6 480 086 bytes）。
+- `ws` **8.23.4**，覆寫 `ws@<8.23.4`。8.23.2 修 GHSA-rx28-c24h-x234（無上限 pong 記憶體耗盡）同 GHSA-w7p6-25gg-jppr（未捕捉例外 DoS）。8.23.4 修 GHSA-8862-65x6-997w（超過 payload 上限仍繼續 permessage-deflate）同 GHSA-25qv-j4h4-x525（大量細緩衝塊二次方處理）。
+- `semver` 覆寫把 `>=7 <7.8.6` 抬到 **7.8.6**（GHSA-rfgr-cjwv-66j6／CVE-2026-137201 範圍解析 ReDoS，經 WebTorrent `prebuild-install` → `node-abi`）。
+- `ip@2.0.1`（經 `bittorrent-tracker@11.2.3`）上游仍未修。tracker 只喺 UDP announce 解析呼叫 `ip.toString()`。面板 DDNS 用自己的公網 IP 檢查。不加 override 或 fork。見 [docs/security/2026-12-20-supply-chain-ZH.md](docs/security/2026-12-20-supply-chain-ZH.md)。
+
+### 修正
+- `install.sh` 喺 `@simplewebauthn/server` 缺失時修復到 **14.2.1**，同 `packages/core` 一致。Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42) 修復釘仍係 **14.1.0**，Install matrix smoke 喺 22.04／24.04／26.04 失敗。`scripts/ci-install-smoke.sh` 仍然要求釘同 core 一致。
+
+### 依賴升級
+- 直接修補／次版本（含 #42 加之後嘅修補）：`@simplewebauthn/server` **14.2.1**、`@simplewebauthn/browser` **14.2.0**、`playwright-core` **1.66.1**、`yaml` **2.9.1**、`ws` **8.23.4**、Vite **8.4.4**、i18next **27.2.15**、`react-i18next` **18.0.4**、`react-router-dom` **7.18.8**、`@types/react` **19.3.4**、tsx **4.23.16**。
+- 覆寫：`ws` **8.23.4**、`semver` **7.8.6**。發布用 npm CLI 維持 **11.21.3**（11.x 最新）。
+- 留在現有線：pnpm **9.15.9**（12.30.1 延後；需要同意）、安裝程式 `pm2@6.0.14` 同 `node-gyp-build@4.8.4`、npm CLI 12（需要同意）、pm2 7（需要同意）、TypeScript **7.0.2**（7.1.2 延後）、Kotlin 編譯器 **2.1.0**。
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.4.2**。
+
+### 內部／CI
+- Actions 仍然 SHA 釘 checkout **v7.0.1**、setup-node **v7.2.0**、pnpm/action-setup **v6.1.1**。今週這三個都沒有更新的發布。
+- README 頁只保留最近三個版本。更舊的記喺呢度。今次發佈取代 Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42)。
 
 ## 1.4.1 — 2026-12-13
 

@@ -40,7 +40,7 @@ Core capabilities shipped through **v1.3.0**:
 - **13 locales** (`zh-HK` Hong Kong written Chinese default, `12,970` keys/locale, 56 localized About-tab guides, RTL support for `ar`/`ur`)
 - **Full web hosting** across 9 runtimes (Node.js with `<homeDir>/releases/<ts>` snapshots & 1-click rollback, PHP with Nginx → PHP-FPM Unix socket fast-path, Python, Go, Rust, Java, Kotlin, Bun, Static), SQL/NoSQL (MySQL, MariaDB, PostgreSQL, Redis), Files/FTPS/WebDAV/BT Tracker, SSL, PowerDNS/Cloudflare DNS, Nginx/Apache, Docker & Compose stack editor, VPN, VNC, and L1 validators (Beta)
 - **Proactive encrypted alerting & live observability** (Telegram, Slack, Discord, HMAC-SHA256 Webhooks encrypted with `yskenc:v1:`, 30s metrics history, live SSE `journalctl -f` / `tail -F` log streaming)
-- **Intelligent software updates** and **guided professional email stack** (Postfix, Dovecot, Rspamd, OpenDKIM, SnappyMail 3.2.1, Roundcube 1.7.7) with honest external deliverability checks
+- **Intelligent software updates** and **guided professional email stack** (Postfix, Dovecot, Rspamd, OpenDKIM, SnappyMail 3.3.3, Roundcube 1.7.7) with honest external deliverability checks
 
 ### 1.2 Core principles
 
@@ -221,14 +221,14 @@ apps/web/src/
 
 ### 5.1 Core goals
 
-- Deploy a hardened self-hosted mail stack (Postfix + Dovecot + Rspamd + OpenDKIM + Let's Encrypt + SnappyMail **3.2.1** / Roundcube **1.7.7**)
+- Deploy a hardened self-hosted mail stack (Postfix + Dovecot + Rspamd + OpenDKIM + Let's Encrypt + SnappyMail **3.3.3** / Roundcube **1.7.7**)
 - Provide automated DNS record generation and live health scoring while **stating honestly** what depends on external DNS, cloud port 25 policy, and IP reputation
 
 ### 5.2 Automated host stack
 
 - Postfix MTA + Dovecot IMAP/POP3 bootstrap and TLS binding
 - Rspamd anti-spam + OpenDKIM key generation and signing + DMARC policy helpers
-- Multi-domain, multi-mailbox, alias, quota, queue flush, and webmail installer (`SnappyMail 3.2.1` on PHP `>=8.2`, `Roundcube 1.7.7`)
+- Multi-domain, multi-mailbox, alias, quota, queue flush, and webmail installer (`SnappyMail 3.3.3` on PHP `>=8.2`, `Roundcube 1.7.7`)
 
 ### 5.3 Mandatory external operator checklist (surfaced in UI & CLI)
 
