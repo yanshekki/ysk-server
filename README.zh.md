@@ -14,7 +14,7 @@ Language: [English](README.md) · 中文
 | **網站** | [https://ysk.hk/](https://ysk.hk/) |
 | **產品** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
 | **聯絡** | [email@ysk.hk](mailto:email@ysk.hk) |
-| **版本** | 1.4.1 |
+| **版本** | 1.4.2 |
 | **授權** | MIT |
 
 <p align="center">
@@ -64,6 +64,23 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 3. 更改密碼。啟用 2FA。
 4. 取得域名後，為面板簽發受信任憑證。
 
+## 1.4.2 新內容
+
+### 安全
+- **ws 8.23.4** — 高風險 DoS 修補（8.23.2 記憶體耗盡／未捕捉例外；8.23.4 未中止的 deflate 與二次方 frame 塊）並覆寫 `ws@<8.23.4`。
+- **SnappyMail 3.3.3** — 預設下載由 3.2.1 改走這版（3.3.1 XSS／SSRF）。Roundcube 維持 **1.7.7**。
+- **semver 7.8.6** 覆寫修中等 ReDoS GHSA-rfgr-cjwv-66j6。`ip@2.0.1` 經 `bittorrent-tracker@11.2.3` 上游仍未修；不加 fork。
+
+### 修正
+- `install.sh` 修復 `@simplewebauthn/server@14.2.1`，與 core 一致。Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42) 因修復釘仍是 14.1.0 令 Install matrix smoke 失敗。
+
+### 依賴升級
+- #42 生產依賴加之後的修補：`@simplewebauthn/server` **14.2.1**、`@simplewebauthn/browser` **14.2.0**、`playwright-core` **1.66.1**、`yaml` **2.9.1**、`ws` **8.23.4**。另有 Vite **8.4.4**、i18next **27.2.15**、`react-i18next` **18.0.4**、`react-router-dom` **7.18.8**、`@types/react` **19.3.4**、tsx **4.23.16**。
+
+### 內部／CI
+- 本頁只保留最近三個版本。
+- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.4.2**。取代 Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42)。
+
 ## 1.4.1 新內容
 
 ### 安全
@@ -95,26 +112,6 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 - 新增 RPC Gateway 與主動式 Validator 告警測試套件、對齊 Ubuntu CI PHP 版本自動偵測斷言，並擴充 13 語系完整對齊詞庫（每語系 `12,997` 鍵）。
 - 本頁只保留最近三個版本。
 - **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.4.0**。
-
-## 1.3.0 新內容
-
-### 新功能
-- **版本快照、一鍵原子回滾與 PHP-FPM Socket 高速直連** — Node 建置管線於 `<homeDir>/releases/<timestamp>` 獨立部署並支援一鍵原子回滾（`/api/v1/projects/:id/releases|rollback`）；PHP 專案自動偵測主機 PHP-FPM Unix Socket（`fastcgi_pass unix:...`）。
-- **加密主動告警、內建 Compose 編排與即時 SSE 日誌** — 支援 Telegram、Slack、Discord 與 HMAC Webhook 主動告警（`yskenc:v1:` 靜態加密）、面板與 CLI 內建受管 Docker Compose YAML 編寫部署、真實增量 `journalctl -f`／`tail -F` SSE 串流，以及 `StoreSession` CLI ↔ Daemon 即時同步（59 個 CLI 處理器均無缺口）。
-
-### 改進
-- **手機、平板與電腦三端響應式升級 + 全站訊息去重** — `1024px` 側滑導航抽屜、19 頁單行觸控橫向滑動 `WorkspaceSwitcher`、行動端 `16px` 輸入框（避免 iOS 自動放大）、主機瀏覽器虛擬鍵盤（`⌨`）、四視窗 240 頁次 `0px` 橫向溢出驗證、外置 `/theme-init.js` 不會觸發 CSP 錯誤，以及五層 `OpsResult.notes`／狀態列／Toast／橫幅去重。
-
-### 修正
-- **Ubuntu 24.04 全棧安裝與 CLI 穩定度修復** — `install.sh` 自動排除 `systemd-resolved` 53 埠衝突、區分 Ubuntu／Debian PHP 套件源、以 `runuser -u postgres` 執行 PostgreSQL 開庫與匯出、隔離租戶 Node／Python 不污染 `/usr/local/bin`、修正 `uninstall.sh --purge-data` 零殘留卸載，並強化 CLI `--data-dir`、`--help` 與 `YSK_EXECUTE=1`（`exit 3`）安全閘門。
-
-### 安全
-- **21 項縱深防禦資安加固** — AI `ToolExecutor` `<dataDir>/workspace` 嚴格沙箱、綁定工具參數防重放審批權杖、SFTP 禁止寫入 `root`／系統帳號、防符號連結穿越之租戶 PM2／Cron／Tar／Chown 隔離、嚴格 WebAuthn Origin 比對、RFC 6143 VNC `viewOnly` 過濾、補齊 `GET` RBAC 規則、`ysk.json` 與遮罩安裝日誌 `0600` 權限，以及 Node Tarball SHA-256 校驗。
-
-### 內部／CI
-- 通過 `cli-panel-parity.mjs --strict`（並無未封口缺口）、刷新 `install/checksums.sha256`，並同步更新雙語產品文件。
-- 本頁只保留最近三個版本。
-- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.3.0**。
 
 [完整變更紀錄](./CHANGELOG.zh.md)
 

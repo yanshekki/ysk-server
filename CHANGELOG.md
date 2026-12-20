@@ -4,6 +4,28 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
+## 1.4.2 — 2026-12-20
+
+### Security
+- Weekly supply-chain pass. Default SnappyMail download is **3.3.3** (application tarball exists, 2026-12-17, 7 126 157 bytes). 3.3.1 (2026-12-09) is the upstream security patch: XSS in mail addresses (GHSA-63mh-fhjg-6288), SSRF in plain-to-HTML (GHSA-pj4h-72xq-c8wq), ProxyExternal SSRF guard A-records only (GHSA-c7cr-pr8h-mpp5), shared IMAP-account settings (GHSA-m3v9-gh63-3jc8). 3.3.2 turns `block_private_ips` and `verify_peer` on by default. 3.3.3 is the first 3.3.x used (undefined `$sCID`, plain-text links, CSP `worker-src`). Extract layout is still flat `index.php` + `_include.php` + `snappymail/`. PHP ≥ **8.2**. Domain JSON still has `shortLogin` (default `false`). An existing on-disk tree is not rewritten until webmail is installed again.
+- Roundcube stays **1.7.7** (latest 1.7.x; `roundcubemail-1.7.7-complete.tar.gz` still HTTP 200, 6 480 086 bytes).
+- `ws` **8.23.4** with override `ws@<8.23.4`. 8.23.2 patches GHSA-rx28-c24h-x234 (unbounded pong memory exhaustion) and GHSA-w7p6-25gg-jppr (uncaught-exception DoS). 8.23.4 patches GHSA-8862-65x6-997w (unaborted permessage-deflate after the payload limit) and GHSA-25qv-j4h4-x525 (quadratic processing of many tiny buffered chunks).
+- `semver` override lifts `>=7 <7.8.6` to **7.8.6** (GHSA-rfgr-cjwv-66j6 / CVE-2026-137201 ReDoS in range parsing, via WebTorrent `prebuild-install` → `node-abi`).
+- `ip@2.0.1` (via `bittorrent-tracker@11.2.3`) still has no upstream patch. The tracker calls `ip.toString()` only, in UDP announce parsing. Panel DDNS uses its own public-IP checks. No override or fork. See [docs/security/2026-12-20-supply-chain.md](docs/security/2026-12-20-supply-chain.md).
+
+### Fixes
+- `install.sh` repairs a missing `@simplewebauthn/server` with **14.2.1**, matching `packages/core`. Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42) left the repair on **14.1.0**, so Install matrix smoke on 22.04/24.04/26.04 failed. `scripts/ci-install-smoke.sh` still requires the pin to match core.
+
+### Dependency upgrades
+- Direct patch/minor this week (includes #42 plus later patches): `@simplewebauthn/server` **14.2.1**, `@simplewebauthn/browser` **14.2.0**, `playwright-core` **1.66.1**, `yaml` **2.9.1**, `ws` **8.23.4**, Vite **8.4.4**, i18next **27.2.15**, `react-i18next` **18.0.4**, `react-router-dom` **7.18.8**, `@types/react` **19.3.4**, tsx **4.23.16**.
+- Overrides: `ws` **8.23.4**, `semver` **7.8.6**. Release npm CLI stays **11.21.3** (latest 11.x).
+- Left on the current line: pnpm **9.15.9** (12.30.1 deferred; needs consent), installer `pm2@6.0.14` and `node-gyp-build@4.8.4`, npm CLI 12 (needs consent), pm2 7 (needs consent), TypeScript **7.0.2** (7.1.2 deferred), Kotlin compiler **2.1.0**.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.4.2**.
+
+### Internal & CI
+- Actions remain SHA-pinned at checkout **v7.0.1**, setup-node **v7.2.0**, and pnpm/action-setup **v6.1.1**. No newer release of those three.
+- README pages keep the latest three versions. Older notes live here. This cut supersedes Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42).
+
 ## 1.4.1 — 2026-12-13
 
 ### Security

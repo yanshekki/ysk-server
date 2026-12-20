@@ -3,7 +3,7 @@
 > 語言：中文（香港書面語）| [English](./product-feature-matrix.md)
 
 **狀態：** 產品契約（唯一真相來源）  
-**重新評分：** 2026-12-08 — **v1.4.1**（`ysk-server`、`ysk-server-core`、`ysk-server-shared` 同步 `1.4.1`）。所有標記均對應已交付的網頁面板、56 個一級 CLI 命令（59 個處理器維持 `0` 個未解缺口）及 HTTP API 實作，絕非行銷口號。  
+**重新評分：** 2026-12-20 — **v1.4.2**（`ysk-server`、`ysk-server-core`、`ysk-server-shared` 同步 `1.4.2`）。所有標記均對應已交付的網頁面板、56 個一級 CLI 命令（59 個處理器維持 `0` 個未解缺口）及 HTTP API 實作，絕非行銷口號。  
 **研究基準：** 對照 Hestia Control Panel v1.9.x 與 DirectAdmin 官方功能範圍，並結合 YSK Server 單機自主與 AI 安全控制平面定位。  
 **規則：** 介面絕不提及競品名稱；所有按鈕必須執行真實操作，或開啟帶預設上下文的深層連結。
 
@@ -31,7 +31,7 @@
 | 租戶模型 | Admin → User + Package | Admin → Reseller → User + Package | 單機管理員優先 + 用戶／方案配額 + 完整 `GET`／寫入 RBAC（不設 Reseller 層） |
 | 站點 | Web domain（PHP-FPM + Nginx/Apache） | Domain / subdomain / pointer | **專案（Projects）**：支援 9 種執行環境、OS 用戶隔離、`<homeDir>/releases/<ts>` 快照與一鍵回滾 |
 | DNS | BIND + DNSSEC + cluster | named + 多機同步 | PowerDNS（Ubuntu 24.04 自動修復 53 連接埠衝突）+ Cloudflare + DNSSEC + 叢集（`written` ≠ `applied`） |
-| 郵件 | Exim/Dovecot + SA/Clam + webmail | Exim/Dovecot + Rspamd/SA | Postfix + Dovecot + Rspamd + OpenDKIM + SnappyMail 3.2.1／Roundcube 1.7.7 + 誠實可送達性檢查 |
+| 郵件 | Exim/Dovecot + SA/Clam + webmail | Exim/Dovecot + Rspamd/SA | Postfix + Dovecot + Rspamd + OpenDKIM + SnappyMail 3.3.3／Roundcube 1.7.7 + 誠實可送達性檢查 |
 | 資料庫 | MySQL/Maria + 可選 PG + PMA | MySQL/Maria + PMA；可選 Redis | MySQL／MariaDB（互斥切換）／PostgreSQL（`runuser -u postgres`）／Redis **資料 + 服務 + 叢集頁** |
 | 檔案 | FileGator | 內建檔案管理 + FTP + Git | 沙盒檔案管理（回收桶／分享／WebDAV）+ FTPS + SFTP 金鑰 + BT Tracker／WebTorrent |
 | 系統與介面 | 服務／防火牆／RRD | CustomBuild／BFM／任務佇列 | Design System 2.0（深淺主題、`⌘K`、`390px`–`1440px+` 響應式、5 層去重）、Docker + Compose、SSE 日誌、加密告警 |
@@ -164,7 +164,7 @@
 | F5 | 自動回覆／休假通知 | H | D | ✓ | P0 |
 | F6 | DKIM 金鑰產生與一鍵複製 DNS 記錄 | 兩 | 兩 | ✓ | P0 |
 | F7 | SPF／DMARC 建議記錄產生器與即時檢測 | 兩 | 兩 | ✓ | P0 |
-| F8 | 受管 Webmail 安裝器（SnappyMail **3.2.1** 與 Roundcube **1.7.7**） | 兩 | 兩 | ✓ | P1 |
+| F8 | 受管 Webmail 安裝器（SnappyMail **3.3.3** 與 Roundcube **1.7.7**） | 兩 | 兩 | ✓ | P1 |
 | F9 | Webmail 單一登入（SSO） | — | D | ✓ | Better |
 | F10 | 每網域獨立 Rspamd 反垃圾郵件策略 | H | D | ✓ | P0 |
 | F11 | 可選 ClamAV 防毒掃描 | H | D | ✗ | P2 |

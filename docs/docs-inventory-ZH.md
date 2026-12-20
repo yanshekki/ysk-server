@@ -2,8 +2,8 @@
 
 > 語言：中文（香港書面語）| [English](./docs-inventory.md)
 
-追蹤截至 **YSK Server v1.4.1**（`2026-12-13`）的**文件**覆蓋率與對齊狀態。  
-標準：[docs-standard-ZH.md](./docs-standard-ZH.md)。計劃切片：**D0–D5** + **v1.2.0／v1.3.0／v1.4.0／v1.4.1 封板**。
+追蹤截至 **YSK Server v1.4.2**（`2026-12-20`）的**文件**覆蓋率與對齊狀態。  
+標準：[docs-standard-ZH.md](./docs-standard-ZH.md)。計劃切片：**D0–D5** + **v1.2.0／v1.3.0／v1.4.0／v1.4.1／v1.4.2 封板**。
 
 | 狀態 | 含義 |
 |------|------|
@@ -22,7 +22,7 @@
 | **D2** | 領域手冊（`vpn`、`vnc`、`apache`、`system-host`、`databases`、`runtimes`、`docker`、`validators`） | 60% | ✅ 完成 |
 | **D3** | 其餘 `features/*` 手冊深化 + v1.3.0 新增能力 | 85% | ✅ 完成 |
 | **D4** | INDEX 整理、`user-manual` Day-0…N、Agent 文件、對齊矩陣中文化 | 95% | ✅ 完成 |
-| **D5** | `docs:bilingual`（100 對正式雙語文件）+ `cli-panel-parity.mjs --strict`（`0` 個缺口） | 100% | ✅ 已封板（v1.3.0） |
+| **D5** | `docs:bilingual`（101 對正式雙語文件）+ `cli-panel-parity.mjs --strict`（`0` 個缺口） | 100% | ✅ 已封板（v1.3.0） |
 
 ---
 
@@ -104,4 +104,4 @@ pnpm gates
 pnpm docs:bilingual
 ```
 
-*最後更新：2026-12-08 — YSK Server v1.3.0（100 對正式中英文文件，0 個 CLI 對齊缺口）。*
+*最後更新：2026-12-20 — YSK Server v1.4.2（101 對正式中英文文件，0 個 CLI 對齊缺口）。*

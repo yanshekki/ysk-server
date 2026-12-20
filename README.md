@@ -14,7 +14,7 @@ Language: [中文](README.zh.md) · English
 | **Website** | [https://ysk.hk/](https://ysk.hk/) |
 | **Product** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
 | **Contact** | [email@ysk.hk](mailto:email@ysk.hk) |
-| **Version** | 1.4.1 |
+| **Version** | 1.4.2 |
 | **License** | MIT |
 
 <p align="center">
@@ -64,6 +64,23 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 3. Change the password. Turn on 2FA.
 4. Issue a trusted panel certificate when you have a domain.
 
+## What's new in 1.4.2
+
+### Security
+- **ws 8.23.4** — High DoS patches (8.23.2 memory-exhaustion / uncaught-exception; 8.23.4 unaborted deflate and quadratic frame chunks) with override `ws@<8.23.4`.
+- **SnappyMail 3.3.3** — default download moves off 3.2.1 (3.3.1 XSS/SSRF). Roundcube stays **1.7.7**.
+- **semver 7.8.6** override for moderate ReDoS GHSA-rfgr-cjwv-66j6. `ip@2.0.1` via `bittorrent-tracker@11.2.3` is still unpatched upstream; no fork.
+
+### Fixes
+- `install.sh` repairs `@simplewebauthn/server@14.2.1`, matching core. Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42) failed Install matrix smoke because the repair was still 14.1.0.
+
+### Dependency upgrades
+- Production set from #42 plus later patches: `@simplewebauthn/server` **14.2.1**, `@simplewebauthn/browser` **14.2.0**, `playwright-core` **1.66.1**, `yaml` **2.9.1**, `ws` **8.23.4**. Also Vite **8.4.4**, i18next **27.2.15**, `react-i18next` **18.0.4**, `react-router-dom` **7.18.8**, `@types/react` **19.3.4**, tsx **4.23.16**.
+
+### Internal & CI
+- This page keeps the latest three versions.
+- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.2** together. Supersedes Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42).
+
 ## What's new in 1.4.1
 
 ### Security
@@ -95,26 +112,6 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 - Added RPC Gateway and proactive validator alerting test suites, aligned Ubuntu CI PHP version detection assertions, and expanded 13-locale parity catalogs (`12,997` keys per locale).
 - This page keeps the latest three versions.
 - **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.0** together.
-
-## What's new in 1.3.0
-
-### New features
-- **Release snapshots, 1-click rollback & PHP-FPM socket fast-path** — Node build pipelines deploy into `<homeDir>/releases/<timestamp>` with atomic live-switching and instant rollback (`/api/v1/projects/:id/releases|rollback`); PHP projects auto-detect host PHP-FPM Unix sockets (`fastcgi_pass unix:...`).
-- **Proactive encrypted alerting, Compose stack editor & live SSE logs** — push alerts to Telegram, Slack, Discord, and HMAC Webhooks (`yskenc:v1:` encrypted secrets), edit/deploy Docker Compose YAML stacks in `/docker` and CLI, stream live `journalctl -f` / `tail -F` SSE logs, and sync CLI ↔ running daemon instantaneously via `StoreSession` auto-reload across 59 CLI handlers.
-
-### Improvements
-- **Mobile, tablet & desktop responsive UI + message deduplication** — `1024px` slide-over drawer, single-row touch-scrollable `WorkspaceSwitcher` across 19 pages, `16px` mobile inputs (no iOS zoom), Host Browser soft-keyboard (`⌨`), `0px` horizontal overflow across 240 multi-viewport renders, zero-CSP external `/theme-init.js`, and 5-layer `OpsResult.notes` / `PageStatusBar` / Toast / banner deduplication.
-
-### Fixes
-- **Ubuntu 24.04 stack & CLI reliability** — `install.sh` auto-resolves `systemd-resolved` port 53 conflicts for PowerDNS, splits Ubuntu/Debian PHP repos, runs Postgres ops via `runuser -u postgres`, isolates tenant Node/Python from `/usr/local/bin`, ensures zero-residue `uninstall.sh --purge-data`, and hardens CLI `--data-dir`, `--help`, and `YSK_EXECUTE=1` (`exit 3`) gates.
-
-### Security
-- **21-point defense-in-depth hardening** — `<dataDir>/workspace` sandbox for AI `ToolExecutor`, parameter-bound non-replayable approval tokens, SFTP `root`/system account blocks, symlink-safe tenant PM2/Cron/Tar/Chown isolation, strict WebAuthn Origin checks, RFC 6143 `viewOnly` VNC filtering, full `GET` RBAC coverage, `0600` `ysk.json` & masked install logs, and Node tarball SHA-256 verification.
-
-### Internal & CI
-- Sealed CLI parity (`cli-panel-parity.mjs --strict`, `0` open gaps), refreshed `install/checksums.sha256`, and updated bilingual docs.
-- This page keeps the latest three versions.
-- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.3.0** together.
 
 [Full changelog](./CHANGELOG.md)
 

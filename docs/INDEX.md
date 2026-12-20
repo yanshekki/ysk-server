@@ -2,14 +2,14 @@
 
 > Language: English | [中文](./INDEX-ZH.md)
 
-**Product:** single-host Linux control plane + hosting panel (`ysk-server` **v1.4.1**)  
+**Product:** single-host Linux control plane + hosting panel (`ysk-server` **v1.4.2**)  
 **Not:** multi-tenant reseller SaaS, managed cloud landlord, or guaranteed global email inbox delivery.
 
 ## Start here
 
 | Doc | Purpose |
 |-----|---------|
-| [../README.md](../README.md) | Product overview + v1.4.1 highlights + quick start |
+| [../README.md](../README.md) | Product overview + v1.4.2 highlights + quick start |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | Issues, Discussions, 17 `pnpm gates`, Dependabot, install CI |
 | [testing/README.md](./testing/README.md) | Unit tests, Vitest 5 coverage, honesty doctrine |
 | [getting-started/install.md](./getting-started/install.md) | **`install.sh`** full system stack (Ubuntu 22.04/24.04/26.04) + npm / source |
@@ -31,7 +31,7 @@
 
 | Doc | Purpose |
 |-----|---------|
-| [docs-standard.md](./docs-standard.md) | **How we write** Panel + CLI docs (100 EN / `zh-HK` formal pairs) |
+| [docs-standard.md](./docs-standard.md) | **How we write** Panel + CLI docs (101 EN / `zh-HK` formal pairs) |
 | [docs-inventory.md](./docs-inventory.md) | Domain × file × sealed parity inventory (56 CLI commands, 59 handlers) |
 | [copy-i18n-standard.md](./copy-i18n-standard.md) | Copy, brand-freeze, and Hong Kong written Chinese glossary standard |
 | [i18n.md](./i18n.md) | 13 locales (`12,970` keys/locale, RTL support, 56 localized About-tab guides) |
@@ -119,6 +119,6 @@
 ## Bilingual conventions
 
 - Every formal doc has a structurally parallel **`-ZH.md`** sibling written in **Hong Kong Traditional Chinese (`香港書面語`)** with identical headings, code blocks, and tables.
-- Verify structure anytime with `pnpm docs:bilingual` (`node scripts/docs-bilingual-check.mjs`, 100 formal pairs).
+- Verify structure anytime with `pnpm docs:bilingual` (`node scripts/docs-bilingual-check.mjs`, 101 formal pairs).
 - Prefer **CLI + `--json`** for AI agents; host mutations remain **dry-run** until `--execute` + `YSK_EXECUTE=1` (and `root` where required).
 - Historical audit snapshots: [Security Phase 0](security/phase-0-review.md) · [Security Phase 7](security/phase-7-review.md) · [Security audit 1.0.8](security/audit-1.0.8.md).

@@ -30,6 +30,21 @@ Free, open, **single-host**. Install on your VPS or bare metal. The same core dr
 
 Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 
+## What's new in 1.4.2
+
+### Security
+- **ws 8.23.4** High DoS patches with override `ws@<8.23.4`. **SnappyMail 3.3.3** default (3.3.1 XSS/SSRF). **semver 7.8.6** override. `ip@2.0.1` via `bittorrent-tracker` still unpatched; no fork.
+
+### Fixes
+- `install.sh` repairs `@simplewebauthn/server@14.2.1`, matching core (Dependabot #42 smoke failed on 14.1.0).
+
+### Dependency upgrades
+- `@simplewebauthn/server` **14.2.1**, `@simplewebauthn/browser` **14.2.0**, `playwright-core` **1.66.1**, `yaml` **2.9.1**, `ws` **8.23.4**, Vite **8.4.4**, i18next **27.2.15**, `react-i18next` **18.0.4**, `react-router-dom` **7.18.8**, `@types/react` **19.3.4**, tsx **4.23.16**.
+
+### Internal & CI
+- This page keeps the latest three versions.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.2**.
+
 ## What's new in 1.4.1
 
 ### Security
@@ -55,22 +70,6 @@ Host writes need **root** + `YSK_EXECUTE=1`. Dry-run never reports success.
 ### Internal & CI
 - This page keeps the latest three versions.
 - `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.0**.
-
-## What's new in 1.3.0
-
-### New features
-- **Release snapshots, 1-click rollback & PHP-FPM socket fast-path** — Node build pipelines deploy into `<homeDir>/releases/<timestamp>` with atomic live-switching and instant rollback; PHP projects auto-detect host PHP-FPM Unix sockets (`fastcgi_pass unix:...`).
-- **Proactive encrypted alerting, Compose editor & full CLI parity** — Telegram/Slack/Discord/HMAC Webhook alerting (`yskenc:v1:` encrypted secrets), managed Docker Compose stack editor & CLI (`docker compose up|down|logs`), live `journalctl -f` / `tail -F` SSE streaming, and `StoreSession` live CLI ↔ daemon auto-reload across 59 handlers (`0` parity gaps).
-
-### Improvements
-- Full Mobile (`390px`), Tablet (`768px` / `1024px`), and Desktop (`1440px+`) responsive UI (`1024px` slide-over drawer, single-row `WorkspaceSwitcher` across 19 pages, `16px` mobile inputs, `0px` horizontal overflow across 240 renders), zero-CSP `/theme-init.js`, and 5-layer `OpsResult.notes` / `PageStatusBar` / Toast / banner deduplication.
-
-### Fixes & Security
-- Ubuntu 24.04 PowerDNS port-53 auto-fix, Postgres `runuser -u postgres` execution, isolated tenant Node/Python installs, zero-residue `uninstall.sh --purge-data`, and 21 defense-in-depth security fixes (`<dataDir>/workspace` AI tool sandbox, parameter-bound approval tokens, SFTP `root` blocks, strict WebAuthn Origin, RFC 6143 `viewOnly` VNC filter, full `GET` RBAC, `0600` `ysk.json`, and Node SHA-256 verification).
-
-### Internal & CI
-- This page keeps the latest three versions.
-- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.3.0**.
 
 [Full changelog](https://github.com/yanshekki/ysk-server/blob/main/CHANGELOG.md)
 
@@ -139,8 +138,8 @@ ysk-server readiness --json
 | Package | Role |
 |:--------|:-----|
 | **[ysk-server](https://www.npmjs.com/package/ysk-server)** | **This package** — CLI + API + embedded panel |
-| [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) | Types and locales (1.4.1) |
-| [ysk-server-core](https://www.npmjs.com/package/ysk-server-core) | Hosting and security core (1.4.1) |
+| [ysk-server-shared](https://www.npmjs.com/package/ysk-server-shared) | Types and locales (1.4.2) |
+| [ysk-server-core](https://www.npmjs.com/package/ysk-server-core) | Hosting and security core (1.4.2) |
 
 `ysk-server` **bundles** shared and core so `npm install -g` is reliable.
 

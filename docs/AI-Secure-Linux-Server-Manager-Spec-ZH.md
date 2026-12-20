@@ -40,7 +40,7 @@
 - **13 種語言**（預設 `zh-HK` 香港書面語，每語 `12,970` 個鍵、56 篇多語「關於」指南，支援 `ar`／`ur` RTL 排版）
 - **完整架站功能**，涵蓋 9 種執行環境（Node.js 具備 `<homeDir>/releases/<ts>` 建置快照與一鍵回滾、PHP 具備 Nginx → PHP-FPM Unix Socket 快速通道、Python、Go、Rust、Java、Kotlin、Bun、靜態站點）、資料庫（MySQL、MariaDB、PostgreSQL、Redis）、檔案／FTPS／WebDAV／BT Tracker、SSL、PowerDNS／Cloudflare DNS、Nginx／Apache、Docker 與 Compose 堆疊編輯器、VPN、VNC 及 L1 驗證者節點（Beta）
 - **加密主動告警與即時可觀測性**（Telegram、Slack、Discord、HMAC-SHA256 Webhook 密鑰以 `yskenc:v1:` 靜態加密、30 秒指標歷史、即時 SSE `journalctl -f`／`tail -F` 日誌串流）
-- **智能軟件更新**與**引導式專業郵件伺服器**（Postfix、Dovecot、Rspamd、OpenDKIM、SnappyMail 3.2.1、Roundcube 1.7.7），並誠實列出外部可送達性檢查
+- **智能軟件更新**與**引導式專業郵件伺服器**（Postfix、Dovecot、Rspamd、OpenDKIM、SnappyMail 3.3.3、Roundcube 1.7.7），並誠實列出外部可送達性檢查
 
 ### 1.2 核心原則
 
@@ -221,14 +221,14 @@ apps/web/src/
 
 ### 5.1 核心目標
 
-- 快速部署經安全強化的自建郵件堆疊（Postfix + Dovecot + Rspamd + OpenDKIM + Let's Encrypt + SnappyMail **3.2.1**／Roundcube **1.7.7**）
+- 快速部署經安全強化的自建郵件堆疊（Postfix + Dovecot + Rspamd + OpenDKIM + Let's Encrypt + SnappyMail **3.3.3**／Roundcube **1.7.7**）
 - 自動產生 DNS 記錄與即時健康評分，並**誠實列明**取決於外部 DNS 商、雲端供應商 Port 25 政策與 IP 信譽的外部事項
 
 ### 5.2 主機自動化堆疊
 
 - Postfix MTA + Dovecot IMAP／POP3 初始化與 TLS 憑證綁定
 - Rspamd 反垃圾郵件 + OpenDKIM 金鑰產生與簽署 + DMARC 策略輔助
-- 多網域、多信箱、別名、配額、佇列清理及 Webmail 安裝器（PHP `>=8.2` 預設安裝 `SnappyMail 3.2.1` 及 `Roundcube 1.7.7`）
+- 多網域、多信箱、別名、配額、佇列清理及 Webmail 安裝器（PHP `>=8.2` 預設安裝 `SnappyMail 3.3.3` 及 `Roundcube 1.7.7`）
 
 ### 5.3 操作員外部必辦清單（面板與 CLI 同步提示）
 

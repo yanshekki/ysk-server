@@ -2,8 +2,8 @@
 
 > Language: English | [中文](./docs-inventory-ZH.md)
 
-Tracks **documentation** coverage and parity state through **YSK Server v1.4.1** (`2026-12-13`).  
-Standards: [docs-standard.md](./docs-standard.md). Programme slices: **D0–D5** + **v1.2.0 / v1.3.0 / v1.4.0 / v1.4.1 seal**.
+Tracks **documentation** coverage and parity state through **YSK Server v1.4.2** (`2026-12-20`).  
+Standards: [docs-standard.md](./docs-standard.md). Programme slices: **D0–D5** + **v1.2.0 / v1.3.0 / v1.4.0 / v1.4.1 / v1.4.2 seal**.
 
 | Status | Meaning |
 |--------|---------|
@@ -22,7 +22,7 @@ Standards: [docs-standard.md](./docs-standard.md). Programme slices: **D0–D5**
 | **D2** | Domain handbooks (`vpn`, `vnc`, `apache`, `system-host`, `databases`, `runtimes`, `docker`, `validators`) | 60% | ✅ done |
 | **D3** | Remaining `features/*` handbooks deepened + v1.3.0 capabilities | 85% | ✅ done |
 | **D4** | INDEX polish, `user-manual` Day-0…N, agent docs, parity ZH | 95% | ✅ done |
-| **D5** | `docs:bilingual` (100 formal pairs) + `cli-panel-parity.mjs --strict` (`0` open gaps) | 100% | ✅ sealed (v1.3.0) |
+| **D5** | `docs:bilingual` (101 formal pairs) + `cli-panel-parity.mjs --strict` (`0` open gaps) | 100% | ✅ sealed (v1.3.0) |
 
 ---
 
@@ -104,4 +104,4 @@ pnpm gates
 pnpm docs:bilingual
 ```
 
-*Last updated: 2026-12-08 — YSK Server v1.3.0 (100 formal EN/ZH pairs, 0 CLI parity gaps).*
+*Last updated: 2026-12-20 — YSK Server v1.4.2 (101 formal EN/ZH pairs, 0 CLI parity gaps).*

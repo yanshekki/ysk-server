@@ -2,14 +2,14 @@
 
 > 語言：中文（香港書面語）| [English](./INDEX.md)
 
-**產品：** 單機 Linux 控制平面 + 架站面板（`ysk-server` **v1.4.1**）  
+**產品：** 單機 Linux 控制平面 + 架站面板（`ysk-server` **v1.4.2**）  
 **不是：** 多租戶 Reseller SaaS、託管雲端房東平台，亦不保證全球郵件必然直達收件匣。
 
 ## 由此開始
 
 | 文件 | 用途 |
 |------|------|
-| [../README-ZH.md](../README-ZH.md) | 產品概覽、v1.4.1 重點與快速上手 |
+| [../README-ZH.md](../README-ZH.md) | 產品概覽、v1.4.2 重點與快速上手 |
 | [../CONTRIBUTING-ZH.md](../CONTRIBUTING-ZH.md) | 議題、討論區、17 項 `pnpm gates`、Dependabot、安裝 CI |
 | [testing/README-ZH.md](./testing/README-ZH.md) | 單元測試、Vitest 5 覆蓋率與誠實運維原則 |
 | [getting-started/install-ZH.md](./getting-started/install-ZH.md) | **`install.sh`** 完整系統堆疊（Ubuntu 22.04／24.04／26.04）+ npm／源碼安裝 |
@@ -31,7 +31,7 @@
 
 | 文件 | 用途 |
 |------|------|
-| [docs-standard-ZH.md](./docs-standard-ZH.md) | **如何撰寫**面板 + CLI 文件（100 對 EN／香港書面語正式文件） |
+| [docs-standard-ZH.md](./docs-standard-ZH.md) | **如何撰寫**面板 + CLI 文件（101 對 EN／香港書面語正式文件） |
 | [docs-inventory-ZH.md](./docs-inventory-ZH.md) | 域 × 檔案 × 已封板對齊盤點（56 個 CLI 命令、59 個處理器） |
 | [copy-i18n-standard-ZH.md](./copy-i18n-standard-ZH.md) | 文案、品牌凍結與香港書面語詞彙標準 |
 | [i18n-ZH.md](./i18n-ZH.md) | 13 種語言（每語 `12,970` 鍵、RTL 支援、56 篇多語「關於」指南） |
@@ -119,6 +119,6 @@
 ## 雙語規範
 
 - 每份正式文件均設有結構對等的 **`-ZH.md`** 姊妹檔，採用**香港書面語**撰寫，標題層級、代碼塊與表格數量完全一致。
-- 隨時可透過 `pnpm docs:bilingual`（`node scripts/docs-bilingual-check.mjs`，共 100 對正式文件）驗證結構對齊。
+- 隨時可透過 `pnpm docs:bilingual`（`node scripts/docs-bilingual-check.mjs`，共 101 對正式文件）驗證結構對齊。
 - AI 代理優先使用 **CLI + `--json`**；主機變更預設維持 **dry-run**，直至傳入 `--execute` 及設定 `YSK_EXECUTE=1`（並於需要時以 `root` 執行）。
 - 歷史審計快照：[安全 Phase 0](security/phase-0-review-ZH.md) · [安全 Phase 7](security/phase-7-review-ZH.md) · [安全審計 1.0.8](security/audit-1.0.8-ZH.md)。
