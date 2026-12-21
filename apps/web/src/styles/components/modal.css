@@ -38,10 +38,10 @@
   flex-direction: column;
   overflow: hidden;
   isolation: isolate;
-  background: #fff;
-  background: var(--bg-white, #fff);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  border-top: 4px solid var(--cobalt);
+  border-radius: 0;
   box-shadow: var(--shadow-lg);
   padding: 0;
   animation: modal-rise 0.18s ease-out;
@@ -362,7 +362,7 @@
   margin: 0;
   padding: var(--space-4) var(--space-modal-pad) var(--space-modal-pad);
   border-top: 1px solid var(--border-light);
-  background: var(--bg-white);
+  background: var(--bg-nav);
 }
 
 

@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { canSeeFeature } from 'ysk-server-shared';
 import { useAuth } from '../../shared/hooks/useAuth';
 import { useCapabilities } from '../../shared/hooks/useCapabilities';
 import { useUpdatesNavBadge } from '../../shared/hooks/useUpdatesNavBadge';
 import { useNavBookmarks } from '../../shared/hooks/useNavBookmarks';
-import { FEATURE_SECTIONS, type FeatureItem } from '../../shared/nav/features';
+import { FEATURE_SECTIONS, type FeatureItem, type FeatureSection } from '../../shared/nav/features';
 import { FeatureIcon, buttonClassName } from '../../shared/components/ui';
 import { GlobalSearch } from '../../shared/components/GlobalSearch';
 import { api } from '../../shared/services/api';
@@ -30,6 +30,36 @@ const NAV_PATHS = FEATURE_SECTIONS.flatMap((s) => s.items.map((i) => i.to));
 
 const NAV_COLLAPSE_KEY = 'ysk.nav.collapsed';
 const NAV_MODE_KEY = 'ysk.nav.mode';
+
+/** Desktop Mega-Menu top-level groups covering all 11 feature sections (reuses existing nav.sections.* keys) */
+type MegaGroupDef = {
+  id: 'sites' | 'databases' | 'security' | 'system';
+  labelKey: string;
+  sectionKeys: readonly string[];
+};
+
+const MEGA_GROUPS: readonly MegaGroupDef[] = [
+  {
+    id: 'sites',
+    labelKey: 'nav.sections.sites',
+    sectionKeys: ['sites', 'mail', 'dnsSsl', 'runtimes'],
+  },
+  {
+    id: 'databases',
+    labelKey: 'nav.sections.databases',
+    sectionKeys: ['databases', 'files'],
+  },
+  {
+    id: 'security',
+    labelKey: 'nav.sections.security',
+    sectionKeys: ['security', 'containers', 'validators'],
+  },
+  {
+    id: 'system',
+    labelKey: 'nav.sections.system',
+    sectionKeys: ['system'],
+  },
+];
 
 /** Map DB main item key -> companion service route & key */
 const DB_SERVICE_PAIR: Record<string, { to: string; key: string }> = {
@@ -99,6 +129,8 @@ const NAV_SOFTWARE_IDS: Record<string, string[]> = {
   bun: ['bun'],
 };
 
+const COMPACT_FOOTER_PREFIXES = ['/terminal', '/vnc', '/browse'];
+
 function loadNavCollapsed(): Set<string> {
   try {
     const raw = JSON.parse(localStorage.getItem(NAV_COLLAPSE_KEY) || 'null');
@@ -147,10 +179,13 @@ export function AppShell() {
   } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const headerRef = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
+  const [activeMega, setActiveMega] = useState<MegaGroupDef['id'] | null>(null);
   const [collapsedNav, setCollapsedNav] = useState<Set<string>>(loadNavCollapsed);
   const [navMode, setNavMode] = useState<'streamlined' | 'all'>(loadNavMode);
   const [extOpen, setExtOpen] = useState(false);
+  const [megaExtOpen, setMegaExtOpen] = useState(false);
   const [installedIds, setInstalledIds] = useState<Set<string>>(new Set());
   const [hostLabel, setHostLabel] = useState<string>('');
   const [hostHealthy, setHostHealthy] = useState<boolean>(true);
@@ -187,6 +222,8 @@ export function AppShell() {
 
   useEffect(() => {
     setOpen(false);
+    setActiveMega(null);
+    setMegaExtOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
@@ -202,6 +239,25 @@ export function AppShell() {
       window.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!activeMega) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveMega(null);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (headerRef.current && target && !headerRef.current.contains(target)) {
+        setActiveMega(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [activeMega]);
 
   const isAdmin = Boolean(user?.roles?.includes('admin'));
   const updatesBadge = useUpdatesNavBadge();
@@ -339,6 +395,22 @@ export function AppShell() {
     return { primarySections: primary, extensionItems: ext };
   }, [allAllowedSections, installedIds, location.pathname, navMode]);
 
+  const extensionBySection = useMemo(() => {
+    const map = new Map<string, FeatureItem[]>();
+    if (navMode === 'all') return map;
+    const extSet = new Set(extensionItems.map((i) => `${i.key}:${i.to}`));
+    for (const sec of allAllowedSections) {
+      const matched = sec.items.filter((i) => extSet.has(`${i.key}:${i.to}`));
+      if (matched.length > 0) map.set(sec.sectionKey, matched);
+    }
+    return map;
+  }, [allAllowedSections, extensionItems, navMode]);
+
+  const allowedMegaGroups = useMemo(() => {
+    const allowedKeySet = new Set(allAllowedSections.map((s) => s.sectionKey));
+    return MEGA_GROUPS.filter((g) => g.sectionKeys.some((sk) => allowedKeySet.has(sk)));
+  }, [allAllowedSections]);
+
   function switchNavMode(mode: 'streamlined' | 'all') {
     setNavMode(mode);
     try {
@@ -363,6 +435,9 @@ export function AppShell() {
     ? t(`roles.${primaryRole}`, { defaultValue: primaryRole })
     : null;
   const locale = normalizeLocale(i18n.language);
+  const compactFooter = COMPACT_FOOTER_PREFIXES.some(
+    (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
+  );
 
   const themeModeLabel =
     themePref === 'system'
@@ -420,7 +495,7 @@ export function AppShell() {
       <span className="shell__user">
         {user?.username ?? '—'}
         {roleLabel && roleLabel !== user?.username ? (
-          <span className="badge badge--beside">{roleLabel}</span>
+          <span className="badge badge--beside shell__user-role">{roleLabel}</span>
         ) : null}
       </span>
       <button
@@ -467,6 +542,23 @@ export function AppShell() {
     return isNavActive(item.to, location.pathname);
   }
 
+  function isMegaGroupActive(group: MegaGroupDef): boolean {
+    return allAllowedSections
+      .filter((s) => group.sectionKeys.includes(s.sectionKey))
+      .some((s) => s.items.some((it) => isItemActiveInNav(it)));
+  }
+
+  function groupHasUpdateBadge(group: MegaGroupDef): number | undefined {
+    if (group.id === 'system' && updatesBadge.count > 0) return updatesBadge.count;
+    return undefined;
+  }
+
+  function itemDisplayLabel(item: FeatureItem): string {
+    return item.key === 'runtimes'
+      ? t('nav.sections.runtimes')
+      : t(`nav.${item.key}`, { defaultValue: item.key });
+  }
+
   function renderNavItem(item: FeatureItem) {
     const badgeN = navBadgeFor(item.to);
     const servicePair = DB_SERVICE_PAIR[item.key];
@@ -474,10 +566,7 @@ export function AppShell() {
       servicePair != null && (isAdmin || canSeeFeature(servicePair.key, capabilities));
     const showProjectPins = item.to === '/projects' && bookmarks.projects.length > 0;
     const showEmailPins = item.to === '/email' && bookmarks.emailDomains.length > 0;
-    const itemLabel =
-      item.key === 'runtimes'
-        ? t('nav.sections.runtimes')
-        : t(`nav.${item.key}`, { defaultValue: item.key });
+    const itemLabel = itemDisplayLabel(item);
 
     return (
       <div key={`${item.key}:${item.to}`} className="shell__nav-item">
@@ -561,14 +650,105 @@ export function AppShell() {
     );
   }
 
+  function renderMegaItem(item: FeatureItem) {
+    const badgeN = navBadgeFor(item.to);
+    const servicePair = DB_SERVICE_PAIR[item.key];
+    const canSeeService =
+      servicePair != null && (isAdmin || canSeeFeature(servicePair.key, capabilities));
+    const itemLabel = itemDisplayLabel(item);
+    const active = isItemActiveInNav(item);
+
+    return (
+      <div
+        key={`${item.key}:${item.to}`}
+        className={`shell__mega-card${active ? ' is-active' : ''}`}
+      >
+        <NavLink
+          to={item.to}
+          end={item.to === '/'}
+          className="shell__mega-card-link"
+          onClick={() => setActiveMega(null)}
+        >
+          <span className="shell__mega-card-icon" aria-hidden>
+            <FeatureIcon name={item.key} size={16} />
+          </span>
+          <span className="shell__mega-card-title">{itemLabel}</span>
+          {badgeN != null ? (
+            <span
+              className="shell__link-badge"
+              title={t('updates.navBadgeTitle', { n: badgeN })}
+            >
+              {badgeN > 99 ? '99+' : badgeN}
+            </span>
+          ) : null}
+        </NavLink>
+        {canSeeService && servicePair ? (
+          <NavLink
+            to={servicePair.to}
+            className={() =>
+              `shell__service-gear${isNavActive(servicePair.to, location.pathname) ? ' active' : ''}`
+            }
+            title={t(`nav.${servicePair.key}`, { defaultValue: t('nav.serviceSettings') })}
+            aria-label={t(`nav.${servicePair.key}`, { defaultValue: t('nav.serviceSettings') })}
+            onClick={() => setActiveMega(null)}
+          >
+            <FeatureIcon name="gear" size={14} />
+          </NavLink>
+        ) : null}
+      </div>
+    );
+  }
+
+  const activeMegaGroup = activeMega
+    ? allowedMegaGroups.find((g) => g.id === activeMega) ?? null
+    : null;
+
+  const megaPrimarySections: FeatureSection[] = useMemo(() => {
+    if (!activeMegaGroup) return [];
+    return primarySections.filter((s) => activeMegaGroup.sectionKeys.includes(s.sectionKey));
+  }, [activeMegaGroup, primarySections]);
+
+  const megaExtensionItems: FeatureItem[] = useMemo(() => {
+    if (!activeMegaGroup || navMode === 'all') return [];
+    return activeMegaGroup.sectionKeys.flatMap((sk) => extensionBySection.get(sk) ?? []);
+  }, [activeMegaGroup, extensionBySection, navMode]);
+
+  const footerGroups = useMemo(() => {
+    const allowedMap = new Map(allAllowedSections.map((s) => [s.sectionKey, s.items]));
+    return MEGA_GROUPS.map((g) => {
+      const items = g.sectionKeys
+        .flatMap((sk) => allowedMap.get(sk) ?? [])
+        .filter((it) => it.to !== '/')
+        .slice(0, 6);
+      return {
+        id: g.id,
+        title: t(g.labelKey, { defaultValue: g.id }),
+        items,
+      };
+    }).filter((g) => g.items.length > 0);
+  }, [allAllowedSections, t]);
+
   return (
     <div className="shell">
+      <div className="arch-grid-guides" aria-hidden>
+        <div className="arch-grid-guides__inner">
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+        </div>
+      </div>
+
       {open && <div className="shell__backdrop" onClick={() => setOpen(false)} aria-hidden />}
-      <aside id="shell-sidebar" className={`shell__sidebar${open ? ' is-open' : ''}`}>
-        <div className="shell__brand">
-          <img src="/logo.svg" alt="YSK Limited" width={30} height={30} />
-          <span className="gradient-text">YSK Server</span>
-          {compactChrome ? (
+
+      {compactChrome || open ? (
+        <aside id="shell-sidebar" className={`shell__sidebar${open ? ' is-open' : ''}`}>
+          <div className="shell__brand">
+            <img src="/logo.svg" alt="YSK Limited" width={30} height={30} />
+            <span className="arch-wordmark">
+              YSK<span className="arch-wordmark__accent">.SERVER</span>
+            </span>
             <button
               type="button"
               className="btn btn--ghost btn--sm shell__drawer-close"
@@ -577,78 +757,76 @@ export function AppShell() {
             >
               ✕
             </button>
-          ) : null}
-        </div>
-        <div className="shell__filter-bar" role="group" aria-label={t('nav.mainAria')}>
-          <button
-            type="button"
-            className={`shell__filter-btn${navMode === 'streamlined' ? ' is-active' : ''}`}
-            onClick={() => switchNavMode('streamlined')}
-          >
-            {t('nav.filterInstalled')}
-          </button>
-          <button
-            type="button"
-            className={`shell__filter-btn${navMode === 'all' ? ' is-active' : ''}`}
-            onClick={() => switchNavMode('all')}
-          >
-            {t('nav.filterAll', { count: totalVisibleCount })}
-          </button>
-        </div>
-        <nav className="shell__nav" aria-label={t('nav.mainAria')}>
-          {primarySections.map((section) => (
-            <div key={section.sectionKey} className="shell__nav-section">
-              {section.sectionKey !== 'overview' ? (
+          </div>
+          <div className="shell__filter-bar" role="group" aria-label={t('nav.mainAria')}>
+            <button
+              type="button"
+              className={`shell__filter-btn${navMode === 'streamlined' ? ' is-active' : ''}`}
+              onClick={() => switchNavMode('streamlined')}
+            >
+              {t('nav.filterInstalled')}
+            </button>
+            <button
+              type="button"
+              className={`shell__filter-btn${navMode === 'all' ? ' is-active' : ''}`}
+              onClick={() => switchNavMode('all')}
+            >
+              {t('nav.filterAll', { count: totalVisibleCount })}
+            </button>
+          </div>
+          <nav className="shell__nav" aria-label={t('nav.mainAria')}>
+            {primarySections.map((section) => (
+              <div key={section.sectionKey} className="shell__nav-section">
+                {section.sectionKey !== 'overview' ? (
+                  <button
+                    type="button"
+                    className="shell__nav-section-title"
+                    aria-expanded={!collapsedNav.has(section.sectionKey)}
+                    onClick={() => {
+                      setCollapsedNav((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(section.sectionKey)) next.delete(section.sectionKey);
+                        else next.add(section.sectionKey);
+                        try {
+                          localStorage.setItem(NAV_COLLAPSE_KEY, JSON.stringify([...next]));
+                        } catch {
+                          /* ignore */
+                        }
+                        return next;
+                      });
+                    }}
+                  >
+                    <span className="shell__nav-section-label">
+                      {t(`nav.sections.${section.sectionKey}`, {
+                        defaultValue: section.sectionKey,
+                      })}
+                    </span>
+                    <span className="shell__nav-section-caret" aria-hidden>
+                      {collapsedNav.has(section.sectionKey) ? '▸' : '▾'}
+                    </span>
+                  </button>
+                ) : null}
+                {(!collapsedNav.has(section.sectionKey) ||
+                  section.items.some((it) => isItemActiveInNav(it))) &&
+                  section.items.map((item) => renderNavItem(item))}
+              </div>
+            ))}
+
+            {extensionItems.length > 0 ? (
+              <div className="shell__ext-box">
                 <button
                   type="button"
-                  className="shell__nav-section-title"
-                  aria-expanded={!collapsedNav.has(section.sectionKey)}
-                  onClick={() => {
-                    setCollapsedNav((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(section.sectionKey)) next.delete(section.sectionKey);
-                      else next.add(section.sectionKey);
-                      try {
-                        localStorage.setItem(NAV_COLLAPSE_KEY, JSON.stringify([...next]));
-                      } catch {
-                        /* ignore */
-                      }
-                      return next;
-                    });
-                  }}
+                  className="shell__ext-toggle"
+                  aria-expanded={extOpen}
+                  onClick={() => setExtOpen((v) => !v)}
                 >
-                  <span className="shell__nav-section-label">
-                    {t(`nav.sections.${section.sectionKey}`, {
-                      defaultValue: section.sectionKey,
-                    })}
-                  </span>
-                  <span className="shell__nav-section-caret" aria-hidden>
-                    {collapsedNav.has(section.sectionKey) ? '▸' : '▾'}
-                  </span>
+                  <span>{t('nav.extensionsGroup', { count: extensionItems.length })}</span>
+                  <span aria-hidden>{extOpen ? '▾' : '▸'}</span>
                 </button>
-              ) : null}
-              {(!collapsedNav.has(section.sectionKey) ||
-                section.items.some((it) => isItemActiveInNav(it))) &&
-                section.items.map((item) => renderNavItem(item))}
-            </div>
-          ))}
-
-          {extensionItems.length > 0 ? (
-            <div className="shell__ext-box">
-              <button
-                type="button"
-                className="shell__ext-toggle"
-                aria-expanded={extOpen}
-                onClick={() => setExtOpen((v) => !v)}
-              >
-                <span>{t('nav.extensionsGroup', { count: extensionItems.length })}</span>
-                <span aria-hidden>{extOpen ? '▾' : '▸'}</span>
-              </button>
-              {extOpen ? extensionItems.map((item) => renderNavItem(item)) : null}
-            </div>
-          ) : null}
-        </nav>
-        {compactChrome ? (
+                {extOpen ? extensionItems.map((item) => renderNavItem(item)) : null}
+              </div>
+            ) : null}
+          </nav>
           <div className="shell__account-drawer">
             <div className="shell__account-id">
               <span className="shell__account-name">{user?.username ?? '—'}</span>
@@ -684,50 +862,278 @@ export function AppShell() {
               </button>
             </div>
           </div>
-        ) : null}
-        <div className="shell__footer">
-          <p className="shell__powered">
-            {t('files.publicSharePoweredPrefix', { defaultValue: 'Powered by ' })}
-            <a href="https://ysk.hk/" target="_blank" rel="noreferrer">
-              {t('company', { defaultValue: 'YSK Limited' })}
-            </a>
-            {t('files.publicSharePoweredSuffix', { defaultValue: '' })}
-            {panelVersion ? (
-              <span className="shell__version muted"> v{panelVersion}</span>
+          <div className="shell__footer">
+            <p className="shell__powered">
+              {t('files.publicSharePoweredPrefix', { defaultValue: 'Powered by ' })}
+              <a href="https://ysk.hk/" target="_blank" rel="noreferrer">
+                {t('company', { defaultValue: 'YSK Limited' })}
+              </a>
+              {t('files.publicSharePoweredSuffix', { defaultValue: '' })}
+              {panelVersion ? (
+                <span className="shell__version muted"> v{panelVersion}</span>
+              ) : null}
+            </p>
+            {updatesBadge.panelUpdateAvailable && updatesBadge.panelLatest ? (
+              <NavLink to="/updates" className="shell__update">
+                {t('updates.footerNewVersion', { version: updatesBadge.panelLatest })}
+              </NavLink>
             ) : null}
-          </p>
-          {updatesBadge.panelUpdateAvailable && updatesBadge.panelLatest ? (
-            <NavLink to="/updates" className="shell__update">
-              {t('updates.footerNewVersion', { version: updatesBadge.panelLatest })}
-            </NavLink>
-          ) : null}
-        </div>
-      </aside>
+          </div>
+        </aside>
+      ) : null}
 
       <div className="shell__main">
-        <header className="shell__top">
-          <button
-            type="button"
-            className={`${buttonClassName({ variant: 'secondary', size: 'sm' })} shell__menu-btn`}
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-            aria-controls="shell-sidebar"
-            aria-label={t('common.menu')}
-          >
-            ☰
-          </button>
-          <div className="shell__search">
-            <GlobalSearch />
+        <header ref={headerRef} className="shell__top">
+          <div className="arch-shell shell__top-inner">
+            <button
+              type="button"
+              className={`${buttonClassName({ variant: 'secondary', size: 'sm' })} shell__menu-btn`}
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-controls="shell-sidebar"
+              aria-label={t('common.menu')}
+            >
+              ☰
+            </button>
+
+            {!compactChrome ? (
+              <Link to="/" className="shell__brand-top">
+                <img src="/logo.svg" alt="YSK Limited" width={30} height={30} />
+                <span className="arch-wordmark">
+                  YSK<span className="arch-wordmark__accent">.SERVER</span>
+                </span>
+              </Link>
+            ) : null}
+
+            {!compactChrome ? (
+              <nav className="shell__topbar-nav" aria-label={t('nav.mainAria')}>
+                <NavLink
+                  to="/"
+                  end
+                  className={({ isActive }) =>
+                    `shell__topbar-link${isActive ? ' is-active' : ''}`
+                  }
+                >
+                  {t('nav.dashboard')}
+                </NavLink>
+                {allowedMegaGroups.map((group) => {
+                  const isOpen = activeMega === group.id;
+                  const isActive = isMegaGroupActive(group);
+                  const badgeN = groupHasUpdateBadge(group);
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      data-mega-trigger={group.id}
+                      aria-expanded={isOpen}
+                      className={`shell__topbar-link shell__mega-trigger${isOpen ? ' is-open' : ''}${isActive ? ' is-active' : ''}`}
+                      onClick={() => {
+                        setActiveMega((prev) => (prev === group.id ? null : group.id));
+                        setMegaExtOpen(false);
+                      }}
+                    >
+                      <span>{t(group.labelKey, { defaultValue: group.id })}</span>
+                      {badgeN != null ? (
+                        <span
+                          className="shell__link-badge"
+                          title={t('updates.navBadgeTitle', { n: badgeN })}
+                        >
+                          {badgeN > 99 ? '99+' : badgeN}
+                        </span>
+                      ) : null}
+                      <span className="shell__mega-caret" aria-hidden>
+                        {isOpen ? '▴' : '▾'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+            ) : null}
+
+            <div className="shell__search">
+              <GlobalSearch />
+            </div>
+
+            {compactChrome ? (
+              themeButton
+            ) : (
+              <div className="shell__account-bar">{accountControls}</div>
+            )}
           </div>
-          {compactChrome ? themeButton : <div className="shell__account-bar">{accountControls}</div>}
+
+          {!compactChrome && activeMegaGroup ? (
+            <div
+              className="shell__mega-panel"
+              data-mega-panel={activeMegaGroup.id}
+              role="region"
+              aria-label={t(activeMegaGroup.labelKey, { defaultValue: activeMegaGroup.id })}
+            >
+              <div className="arch-shell shell__mega-grid">
+                <div className="shell__mega-intro">
+                  <div className="arch-eyebrow">YSK.SERVER</div>
+                  <h2 className="shell__mega-title">
+                    {t(activeMegaGroup.labelKey, { defaultValue: activeMegaGroup.id })}
+                  </h2>
+                  <div className="shell__filter-bar shell__filter-bar--mega" role="group" aria-label={t('nav.mainAria')}>
+                    <button
+                      type="button"
+                      className={`shell__filter-btn${navMode === 'streamlined' ? ' is-active' : ''}`}
+                      onClick={() => switchNavMode('streamlined')}
+                    >
+                      {t('nav.filterInstalled')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`shell__filter-btn${navMode === 'all' ? ' is-active' : ''}`}
+                      onClick={() => switchNavMode('all')}
+                    >
+                      {t('nav.filterAll', { count: totalVisibleCount })}
+                    </button>
+                  </div>
+
+                  {activeMegaGroup.id === 'sites' && bookmarks.projects.length > 0 ? (
+                    <div className="shell__mega-pins" aria-label={t('nav.bookmarkedProjects')}>
+                      <div className="shell__mega-group-label">{t('nav.bookmarkedProjects')}</div>
+                      {bookmarks.projects.map((p) => (
+                        <NavLink
+                          key={p.id}
+                          to={`/projects/${p.id}`}
+                          className={({ isActive }) =>
+                            `shell__mega-pin${isActive ? ' is-active' : ''}`
+                          }
+                          onClick={() => setActiveMega(null)}
+                          title={p.domain || p.label}
+                        >
+                          <FeatureIcon name="star" size={12} />
+                          <span>{p.domain || p.label}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  {activeMegaGroup.id === 'sites' && bookmarks.emailDomains.length > 0 ? (
+                    <div className="shell__mega-pins" aria-label={t('nav.bookmarkedEmailDomains')}>
+                      <div className="shell__mega-group-label">{t('nav.bookmarkedEmailDomains')}</div>
+                      {bookmarks.emailDomains.map((e) => (
+                        <NavLink
+                          key={e.id}
+                          to={`/email/domains/${encodeURIComponent(e.id)}`}
+                          className={({ isActive }) =>
+                            `shell__mega-pin${isActive ? ' is-active' : ''}`
+                          }
+                          onClick={() => setActiveMega(null)}
+                          title={e.domain}
+                        >
+                          <FeatureIcon name="star" size={12} />
+                          <span>{e.domain}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="shell__mega-body">
+                  <div className="shell__mega-sections">
+                    {megaPrimarySections.map((sec) => (
+                      <div key={sec.sectionKey} className="shell__mega-section">
+                        <div className="shell__mega-group-label">
+                          {t(`nav.sections.${sec.sectionKey}`, { defaultValue: sec.sectionKey })}
+                        </div>
+                        <div className="shell__mega-items">
+                          {sec.items.map((item) => renderMegaItem(item))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {megaExtensionItems.length > 0 ? (
+                    <div className="shell__mega-ext">
+                      <button
+                        type="button"
+                        className="shell__ext-toggle"
+                        aria-expanded={megaExtOpen}
+                        onClick={() => setMegaExtOpen((v) => !v)}
+                      >
+                        <span>{t('nav.extensionsGroup', { count: megaExtensionItems.length })}</span>
+                        <span aria-hidden>{megaExtOpen ? '▾' : '▸'}</span>
+                      </button>
+                      {megaExtOpen ? (
+                        <div className="shell__mega-items shell__mega-items--ext">
+                          {megaExtensionItems.map((item) => renderMegaItem(item))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          ) : null}
         </header>
+
         <main className="shell__content">
-          {catalogReady ? (
-            <Outlet key={normalizeLocale(i18n.language)} />
-          ) : (
-            <div className="u-pad-panel muted u-text-sm">{t('common.loading')}</div>
-          )}
+          <div className="arch-shell">
+            {catalogReady ? (
+              <Outlet key={normalizeLocale(i18n.language)} />
+            ) : (
+              <div className="u-pad-panel muted u-text-sm">{t('common.loading')}</div>
+            )}
+          </div>
         </main>
+
+        <footer className={`arch-footer${compactFooter ? ' arch-footer--compact' : ''}`}>
+          {!compactFooter ? (
+            <div className="arch-shell arch-footer__inner">
+              <div className="arch-footer__grid">
+                <div>
+                  <Link to="/" className="arch-footer__brand">
+                    <img src="/logo.svg" alt="YSK Limited" width={30} height={30} />
+                    <span className="arch-footer__brand-text">YSK LIMITED</span>
+                  </Link>
+                  <div className="arch-footer__meta">
+                    <div>YSK.SERVER{panelVersion ? ` · v${panelVersion}` : ''}</div>
+                    {hostLabel ? <div>{hostLabel}</div> : null}
+                  </div>
+                  {updatesBadge.panelUpdateAvailable && updatesBadge.panelLatest ? (
+                    <NavLink to="/updates" className="arch-footer__update">
+                      {t('updates.footerNewVersion', { version: updatesBadge.panelLatest })}
+                    </NavLink>
+                  ) : null}
+                </div>
+
+                {footerGroups.map((fg) => (
+                  <div key={fg.id}>
+                    <h3 className="arch-footer__heading">{fg.title}</h3>
+                    <ul className="arch-footer__list">
+                      {fg.items.map((item) => (
+                        <li key={`${item.key}:${item.to}`}>
+                          <NavLink to={item.to}>{itemDisplayLabel(item)}</NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="arch-footer__bar">
+            <div className="arch-shell arch-footer__bar-inner">
+              <div>
+                {t('files.publicSharePoweredPrefix', { defaultValue: 'Powered by ' })}
+                <a href="https://ysk.hk/" target="_blank" rel="noreferrer">
+                  {t('company', { defaultValue: 'YSK Limited' })}
+                </a>
+                {t('files.publicSharePoweredSuffix', { defaultValue: '' })}
+                {panelVersion ? ` · v${panelVersion}` : ''}
+              </div>
+              <div className="u-flex-gap">
+                <Link to="/legal/terms">{t('legal.terms')}</Link>
+                <Link to="/legal/privacy">{t('legal.privacy')}</Link>
+                <Link to="/legal/disclaimer">{t('legal.disclaimer')}</Link>
+              </div>
+            </div>
+          </div>
+        </footer>
       </div>
     </div>
   );

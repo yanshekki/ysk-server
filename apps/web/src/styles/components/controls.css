@@ -32,9 +32,9 @@
   gap: 0.3rem;
   white-space: nowrap;
   padding: 0.28rem 0.5rem 0.28rem 0.55rem;
-  border-radius: var(--radius-full);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, var(--border-color));
-  background: color-mix(in srgb, var(--color-primary) 12%, var(--surface-elevated));
+  border-radius: 0;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 42%, var(--border-color));
+  background: color-mix(in srgb, var(--color-primary) 14%, var(--surface-elevated));
   color: var(--text-main);
   font-size: var(--text-xs);
   font-weight: 650;
@@ -450,12 +450,12 @@
 .preset-chips__chip {
   font: inherit;
   font-size: var(--text-xs);
-  font-weight: 650;
+  font-weight: 700;
   white-space: nowrap;
   padding: 0.35rem 0.65rem;
-  border-radius: var(--radius-full);
+  border-radius: 0;
   border: 1px solid var(--border-color);
-  background: var(--bg-white);
+  background: var(--bg-card);
   color: var(--text-sub);
   cursor: pointer;
 }

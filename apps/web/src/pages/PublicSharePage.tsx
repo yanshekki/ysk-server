@@ -565,8 +565,18 @@ export function PublicSharePage() {
 
   return (
     <div className="pub-share">
-      <div className="pub-share__shell">
-        <header className="pub-share__top">
+      <div className="arch-grid-guides" aria-hidden>
+        <div className="arch-grid-guides__inner">
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+        </div>
+      </div>
+
+      <header className="pub-share__topbar">
+        <div className="arch-shell pub-share__top">
           <a
             className="pub-share__brand-link"
             href={COMPANY_URL}
@@ -577,12 +587,14 @@ export function PublicSharePage() {
               className="pub-share__logo"
               src="/logo.svg"
               alt=""
-              width={44}
-              height={44}
+              width={32}
+              height={32}
             />
             <span className="pub-share__brand-text">
-              <span className="pub-share__product">{product}</span>
-              <span className="pub-share__company">{company}</span>
+              <span className="arch-wordmark">
+                YSK<span className="arch-wordmark__accent">.SERVER</span>
+              </span>
+              <span className="pub-share__company">{product} · {company}</span>
             </span>
           </a>
 
@@ -627,7 +639,10 @@ export function PublicSharePage() {
               />
             </button>
           </div>
-        </header>
+        </div>
+      </header>
+
+      <div className="pub-share__shell">
 
         <main className="pub-share__card">
           <div className="pub-share__head">
@@ -853,17 +868,21 @@ export function PublicSharePage() {
             </div>
           ) : null}
         </main>
-
-        <footer className="pub-share__foot">
-          <p className="pub-share__powered">
-            {t('files.publicSharePoweredPrefix')}
-            <a href={COMPANY_URL} target="_blank" rel="noreferrer">
-              {company}
-            </a>
-            {t('files.publicSharePoweredSuffix')}
-          </p>
-        </footer>
       </div>
+
+      <footer className="arch-footer arch-footer--compact">
+        <div className="arch-footer__bar">
+          <div className="arch-shell arch-footer__bar-inner">
+            <div>
+              {t('files.publicSharePoweredPrefix')}
+              <a href={COMPANY_URL} target="_blank" rel="noreferrer">
+                {company}
+              </a>
+              {t('files.publicSharePoweredSuffix')}
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

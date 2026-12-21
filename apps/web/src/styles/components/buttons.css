@@ -1,4 +1,4 @@
-/* —— Buttons (shared) — ONE size only (md / 40px). sm|lg aliases keep API, same look. —— */
+/* —— Buttons (shared) — ysk.hk sharp 0px + wipe hover primary —— */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -8,14 +8,14 @@
   height: var(--control-height); /* same as inputs — one chrome height */
   min-height: var(--control-height);
   padding: 0 1rem;
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   border: 1px solid transparent;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.875rem;
   line-height: 1;
   cursor: pointer;
-  transition: transform var(--transition), box-shadow var(--transition), background var(--transition),
-    border-color var(--transition);
+  transition: color 0.2s var(--ease-out-cubic), background 0.2s var(--ease-out-cubic),
+    border-color 0.2s var(--ease-out-cubic);
   white-space: nowrap;
   vertical-align: middle;
 }
@@ -29,39 +29,56 @@
 }
 
 .btn--primary {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   color: #fff;
-  background: #2563eb;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    var(--shadow-xs);
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  box-shadow: none;
+}
+
+.btn--primary::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  z-index: -1;
+  background: #0e1015;
+  transition: width 0.42s var(--ease-out-quart);
+}
+
+.btn--primary:hover:not(:disabled)::before,
+.btn--primary:focus-visible:not(:disabled)::before {
+  width: 100%;
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: #1d4ed8;
-  box-shadow: var(--shadow-hover);
+  background: var(--cobalt);
+  border-color: var(--cobalt-bright);
+  color: #ffffff;
 }
 
 :root[data-theme='dark'] .btn--primary {
-  background: #3b82f6;
+  background: var(--cobalt);
   color: #ffffff;
 }
 
 :root[data-theme='dark'] .btn--primary:hover:not(:disabled) {
-  background: #2563eb;
+  background: var(--cobalt);
 }
 
 .btn--secondary {
   color: var(--text-main);
-  background: var(--bg-white);
+  background: var(--bg-card);
   border-color: var(--border-color);
-  box-shadow: var(--shadow-xs);
+  box-shadow: none;
 }
 
 .btn--secondary:hover:not(:disabled) {
-  border-color: var(--brand-blue-light);
-  color: var(--brand-blue);
-  background: var(--bg-subtle);
+  border-color: var(--cobalt-bright);
+  color: var(--text-main);
+  background: var(--bg-card-hover);
 }
 
 .btn--ghost {
@@ -70,17 +87,19 @@
 }
 
 .btn--ghost:hover:not(:disabled) {
-  color: var(--brand-blue);
-  background: rgba(59, 130, 246, 0.08);
+  color: var(--text-main);
+  background: rgba(59, 130, 246, 0.1);
 }
 
 .btn--danger {
   color: #fff;
   background: #dc2626;
+  border-color: #dc2626;
 }
 
 .btn--danger:hover:not(:disabled) {
   background: #b91c1c;
+  border-color: #b91c1c;
 }
 
 /* 3-tier precision button sizing (sm: dense tables/toolbars, md: standard controls, lg: hero/auth CTA) */
@@ -89,7 +108,7 @@
   min-height: 2rem;
   padding: 0 0.72rem;
   font-size: 0.8125rem;
-  border-radius: 7px;
+  border-radius: 0;
 }
 
 .btn--md {

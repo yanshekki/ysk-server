@@ -1,7 +1,7 @@
-/* —— Feature icon grid (Dashboard / System index) —— */
+/* —— Feature icon grid (ysk.hk Product Matrix Tiles) —— */
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: var(--space-grid);
 }
 
@@ -11,20 +11,21 @@
   align-items: flex-start;
   gap: var(--space-2);
   padding: var(--space-tile);
-  min-height: 8rem;
-  background: var(--bg-white);
+  min-height: 8.5rem;
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-xs);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
   text-decoration: none;
   color: inherit;
-  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+  transition: border-color var(--transition), background var(--transition);
 }
 
 .feature-tile:hover {
-  border-color: var(--brand-blue-light);
-  box-shadow: var(--shadow-hover);
-  transform: translateY(-1px);
+  background: var(--bg-card-hover);
+  border-color: var(--border-color);
+  border-bottom-color: var(--cobalt);
 }
 
 .feature-tile__top {
@@ -39,12 +40,13 @@
 .feature-tile__icon {
   font-size: 1.5rem;
   line-height: 1;
+  color: var(--cobalt-bright);
 }
 
 .feature-tile__badge {
   flex-shrink: 0;
-  font-size: 0.7rem !important;
-  padding: 0.2rem 0.5rem !important;
+  font-size: 0.68rem !important;
+  padding: 0.16rem 0.45rem !important;
 }
 
 .feature-tile__title {

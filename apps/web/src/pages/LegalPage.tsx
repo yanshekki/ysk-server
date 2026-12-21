@@ -72,10 +72,23 @@ export function LegalPage() {
 
   return (
     <div className="legal-page" data-legal-doc={articleId} data-legal-lang={bodyLocale}>
+      <div className="arch-grid-guides" aria-hidden>
+        <div className="arch-grid-guides__inner">
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+        </div>
+      </div>
+
       <header className="legal-page__top">
         <Link to="/legal" className="legal-page__brand">
-          <img src="/logo.svg" alt="" width={32} height={32} />
-          <span>{LEGAL_PRODUCT}</span>
+          <img src="/logo.svg" alt="" width={30} height={30} />
+          <span className="arch-wordmark">
+            YSK<span className="arch-wordmark__accent">.SERVER</span>
+          </span>
+          <span className="sr-only">{LEGAL_PRODUCT}</span>
         </Link>
         <div className="legal-page__top-actions">
           <button

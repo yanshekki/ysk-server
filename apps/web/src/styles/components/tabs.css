@@ -107,11 +107,11 @@
   appearance: none;
   background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: 3px solid transparent;
   margin-bottom: -1px;
-  padding: 0.85rem 1.15rem;
+  padding: 0.8rem 1.15rem;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   font-size: var(--text-sm);
   color: var(--text-sub);
   cursor: pointer;
@@ -120,7 +120,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  transition: color 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
 .tabs__tab-label {
@@ -132,31 +132,37 @@
   align-items: center;
   justify-content: center;
   min-width: 1.25rem;
-  height: 1.25rem;
+  height: 1.2rem;
   padding: 0 0.35rem;
-  border-radius: var(--radius-full);
-  background: var(--bg-subtle);
+  border-radius: 0;
+  background: var(--surface-sunken);
   color: var(--text-sub);
-  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
   font-weight: 700;
   line-height: 1;
 }
 
 .tabs__tab[aria-selected='true'] .tabs__tab-badge {
-  background: rgba(59, 130, 246, 0.12);
-  color: var(--brand-blue);
+  background: rgba(37, 99, 235, 0.22);
+  color: var(--brand-blue-light);
+}
+
+:root[data-theme='light'] .tabs__tab[aria-selected='true'] .tabs__tab-badge {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--cobalt-deep);
 }
 
 .tabs__tab:hover {
-  color: var(--brand-blue);
-  background: rgba(59, 130, 246, 0.04);
+  color: var(--text-main);
+  background: rgba(59, 130, 246, 0.06);
 }
 
 .tabs__tab[aria-selected='true'],
 .tabs__tab--on {
-  color: var(--brand-blue);
-  border-bottom-color: var(--brand-blue);
-  background: rgba(59, 130, 246, 0.06);
+  color: var(--text-main);
+  border-bottom-color: var(--cobalt);
+  background: rgba(37, 99, 235, 0.08);
 }
 
 .tabs__tab:not([aria-selected='true']):not(.tabs__tab--on) {

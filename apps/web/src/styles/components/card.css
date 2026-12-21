@@ -1,9 +1,9 @@
 /* —— Card (shared across all pages) —— */
 .card {
-  background: var(--bg-white);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
+  border-radius: 0;
+  box-shadow: none;
   padding: var(--space-card);
   min-width: 0;
   /* Stack direct children with consistent air — fixes “label stuck to table” */

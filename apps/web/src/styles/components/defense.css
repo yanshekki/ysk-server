@@ -2879,7 +2879,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--brand-blue-soft);
   font-size: var(--text-xs);
   font-weight: 800;

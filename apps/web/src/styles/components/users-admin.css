@@ -24,7 +24,7 @@
   flex-shrink: 0;
   width: 3rem;
   height: 3rem;
-  border-radius: 999px;
+  border-radius: 0;
   display: grid;
   place-items: center;
   font-weight: 800;
@@ -491,8 +491,8 @@
   align-items: center;
   padding: 0.45rem 0.85rem;
   border: 1.5px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--bg-white);
+  border-radius: 0;
+  background: var(--bg-card);
   cursor: pointer;
   font-size: var(--text-sm);
   font-weight: 600;

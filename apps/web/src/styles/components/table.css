@@ -2,13 +2,13 @@
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
+  border-radius: 0;
 }
 
 table.data {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
 }
 
 table.data th,
@@ -20,12 +20,13 @@ table.data td {
 }
 
 table.data th {
-  background: var(--bg-subtle);
-  color: var(--text-sub);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
   font-weight: 700;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 table.data tr:last-child td {
@@ -42,10 +43,10 @@ table.data tr.data-table__row--activate {
 
 /* DataTable shell — dense list card */
 .data-table {
-  background: var(--bg-white);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-xs);
+  border-radius: 0;
+  box-shadow: none;
   padding: 0;
   overflow: hidden;
   min-width: 0;
@@ -121,13 +122,13 @@ table.data tr.data-table__row--activate {
 .data-table__actions-cell {
   position: sticky;
   right: 0;
-  background: var(--bg-white);
+  background: var(--bg-card);
   z-index: 3;
   box-shadow: -1px 0 0 var(--border-light);
 }
 
 table.data tr:hover td.data-table__actions-cell {
-  background: color-mix(in srgb, var(--brand-blue) 4%, var(--bg-white));
+  background: var(--bg-card-hover);
 }
 
 .data-table__actions-col {

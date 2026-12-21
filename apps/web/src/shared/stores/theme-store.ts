@@ -7,24 +7,24 @@ const STORAGE_KEY = 'ysk-theme';
 const listeners = new Set<() => void>();
 
 function readSavedPreference(): ThemePreference {
-  if (typeof window === 'undefined') return 'system';
+  if (typeof window === 'undefined') return 'dark';
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
   } catch {
     /* ignore */
   }
-  return 'system';
+  return 'dark';
 }
 
 function resolveSystemTheme(): ResolvedTheme {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return 'light';
+    return 'dark';
   }
   try {
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 
@@ -86,7 +86,7 @@ export const setMode = setThemePreference;
 
 export function toggleTheme(): void {
   const next: ThemePreference =
-    currentPref === 'system' ? 'dark' : currentPref === 'dark' ? 'light' : 'system';
+    currentPref === 'dark' ? 'light' : currentPref === 'light' ? 'system' : 'dark';
   setThemePreference(next);
 }
 

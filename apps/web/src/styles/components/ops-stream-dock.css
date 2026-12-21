@@ -28,10 +28,11 @@
   max-height: min(24rem, calc(100vh - 4rem));
   display: flex;
   flex-direction: column;
-  background: var(--bg-white, #fff);
-  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.1));
-  border-radius: 0.75rem;
-  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.18);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--cobalt);
+  border-radius: 0;
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
@@ -157,14 +158,17 @@
   align-items: center;
   gap: 0.55rem;
   max-width: min(22rem, calc(100vw - 2rem));
-  padding: 0.65rem 1rem;
-  border: 1px solid var(--border-color, rgba(0, 0, 0, 0.1));
-  border-radius: 999px;
-  background: var(--bg-white, #fff);
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
+  padding: 0.6rem 0.95rem;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--cobalt);
+  border-radius: 0;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-md);
   cursor: pointer;
-  font-weight: 600;
-  color: var(--text-sub, #374151);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-main);
 }
 
 .ops-stream-dock--mini:hover {

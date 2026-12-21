@@ -51,7 +51,7 @@
 
 .dock-meter {
   height: 0.45rem;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--bg-muted, #e2e8f0);
   overflow: hidden;
 }

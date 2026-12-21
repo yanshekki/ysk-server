@@ -187,7 +187,7 @@
   flex-shrink: 0;
   width: 1.35rem;
   height: 1.35rem;
-  border-radius: 999px;
+  border-radius: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -242,7 +242,7 @@
   display: inline-flex;
   align-items: center;
   padding: 0.4rem 0.85rem;
-  border-radius: 999px;
+  border-radius: 0;
   border: 1px solid var(--border-light, #e2e8f0);
   background: var(--bg-subtle, #f8fafc);
   font-size: 0.84rem;

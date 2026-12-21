@@ -25,16 +25,14 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-sm);
+  border-radius: 0;
   font-size: 0.9rem;
   line-height: 1.45;
   font-weight: 550;
   /* Solid surface + strong elevation so nothing shows through */
-  background: var(--surface-elevated, var(--bg-white));
-  border: 1px solid var(--border-color, #e2e8f0);
-  box-shadow:
-    0 4px 6px -1px rgba(15, 23, 42, 0.1),
-    0 12px 28px -4px rgba(15, 23, 42, 0.18);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-md);
   position: relative;
   overflow: hidden;
   animation: ysk-toast-in 0.2s ease-out;
@@ -57,10 +55,11 @@
   width: 1.35rem;
   height: 1.35rem;
   margin-top: 0.05rem;
-  border-radius: 999px;
+  border-radius: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 800;
   line-height: 1;

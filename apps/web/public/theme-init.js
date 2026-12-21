@@ -1,6 +1,6 @@
 (function () {
   try {
-    var pref = localStorage.getItem('ysk-theme') || 'system';
+    var pref = localStorage.getItem('ysk-theme') || 'dark';
     var dark =
       pref === 'dark' ||
       (pref === 'system' &&

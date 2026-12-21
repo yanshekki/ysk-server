@@ -10,6 +10,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   overflow-x: clip;
+  scroll-padding-top: calc(var(--header-height) + 24px);
+  background: var(--bg-canvas);
 }
 
 /* RTL (ar, ur): document dir is set by applyDocumentLocale in shared/lib/i18n.ts */
@@ -19,7 +21,8 @@ html[dir='rtl'] body {
 }
 
 html[dir='rtl'] .shell__nav,
-html[dir='rtl'] .shell__sidebar {
+html[dir='rtl'] .shell__sidebar,
+html[dir='rtl'] .shell__mega-panel {
   text-align: start;
 }
 
@@ -28,9 +31,10 @@ body {
   min-height: 100vh;
   font-family: var(--font-sans);
   color: var(--text-main);
-  background: var(--bg-page);
+  background: var(--bg-canvas);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* Kill browser default spacing that fights the design system */
@@ -53,8 +57,14 @@ svg {
 }
 
 a {
-  color: var(--brand-blue);
+  color: var(--cobalt-bright);
   text-decoration: none;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--cobalt-bright);
+  outline-offset: 2px;
 }
 
 button,
@@ -75,9 +85,11 @@ p:last-child {
 h1,
 h2,
 h3 {
+  font-family: var(--font-display);
   margin: 0 0 var(--space-2);
-  line-height: 1.25;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 
 ul {

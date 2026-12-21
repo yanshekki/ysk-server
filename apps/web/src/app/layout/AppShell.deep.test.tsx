@@ -66,29 +66,54 @@ describe('AppShell full interactions', () => {
     authStore.clear();
   });
 
-  it('navigates via sidebar links from ftp to projects', async () => {
+  it('navigates via mega-menu links from ftp to projects and closes on Escape', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: false,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          dispatchEvent: () => false,
+          onchange: null,
+        }) as MediaQueryList,
+    );
     const user = userEvent.setup();
     installFetchMock(shellRoutes());
     renderShell('/ftp');
 
     expect(screen.getByTestId('page')).toHaveTextContent('ftp');
 
-    // single FTPS nav entry
+    // Open Databases & Files mega-menu to reveal /ftp link
+    const dbTrigger = document.querySelector('[data-mega-trigger="databases"]') as HTMLElement | null;
+    expect(dbTrigger).toBeTruthy();
+    await user.click(dbTrigger!);
+    expect(document.querySelector('[data-mega-panel="databases"]')).toBeTruthy();
     const ftpLink = screen.getAllByRole('link').find((a) =>
       (a.getAttribute('href') ?? '') === '/ftp',
     );
     expect(ftpLink).toBeTruthy();
 
-    // projects link
+    // Escape closes active mega-menu panel
+    await user.keyboard('{Escape}');
+    expect(document.querySelector('[data-mega-panel="databases"]')).toBeNull();
+
+    // Open Sites mega-menu and navigate to /projects
+    const sitesTrigger = document.querySelector('[data-mega-trigger="sites"]') as HTMLElement | null;
+    expect(sitesTrigger).toBeTruthy();
+    await user.click(sitesTrigger!);
     const projects = screen.getAllByRole('link').find((a) =>
-      (a.getAttribute('href') ?? '') === '/projects' || /project|站點|站点/i.test(a.textContent ?? ''),
+      (a.getAttribute('href') ?? '') === '/projects',
     );
-    if (projects) {
-      await user.click(projects);
-      await waitFor(() => {
-        expect(screen.getByTestId('page')).toHaveTextContent(/project/i);
-      });
-    }
+    expect(projects).toBeTruthy();
+    await user.click(projects!);
+    await waitFor(() => {
+      expect(screen.getByTestId('page')).toHaveTextContent(/project/i);
+    });
+    expect(document.querySelector('[data-mega-panel="sites"]')).toBeNull();
   });
 
   it('search shows hits and navigates on click; empty query clears', async () => {
@@ -183,6 +208,21 @@ describe('AppShell full interactions', () => {
   });
 
   it('non-admin nav is capability-filtered', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      (query: string) =>
+        ({
+          matches: false,
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          dispatchEvent: () => false,
+          onchange: null,
+        }) as MediaQueryList,
+    );
+    const user = userEvent.setup();
     installFetchMock([
       softwareReadyRoute(),
       {
@@ -201,7 +241,18 @@ describe('AppShell full interactions', () => {
       expect(document.querySelector('.shell__user')?.textContent).toMatch(/op/i);
     });
 
-    // Should still have some nav (dashboard/projects) — not crash
+    // Close on outside click using an allowed mega-menu group (sites contains projects)
+    const sitesTrigger = document.querySelector('[data-mega-trigger="sites"]') as HTMLElement | null;
+    expect(sitesTrigger).toBeTruthy();
+    await user.click(sitesTrigger!);
+    expect(document.querySelector('[data-mega-panel="sites"]')).toBeTruthy();
+    await user.click(screen.getByTestId('page'));
+    expect(document.querySelector('[data-mega-panel="sites"]')).toBeNull();
+
+    // Disallowed security mega-menu (all items capability-gated) should be filtered out for this operator
+    expect(document.querySelector('[data-mega-trigger="security"]')).toBeNull();
+
+    // Should still have main nav landmark (dashboard/projects) — not crash
     expect(screen.getByRole('navigation', { name: /main/i })).toBeInTheDocument();
   });
 

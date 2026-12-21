@@ -42,12 +42,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem 0.65rem;
-  padding: 0.4rem 0.75rem;
-  min-height: 2.4rem;
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle, #f8fafc);
+  gap: 0.45rem 0.85rem;
+  padding: 0.5rem 0.9rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--cobalt);
+  border-radius: 0;
+  background: var(--bg-nav);
 }
 
 .page-status__pill {
@@ -73,13 +74,17 @@
 }
 
 .page-status__chip-lab {
+  font-family: var(--font-mono);
   color: var(--text-muted);
-  font-weight: 600;
-  font-size: var(--text-xs);
+  font-weight: 700;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .page-status__chip-val {
-  font-weight: 700;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: var(--text-main);
   font-size: var(--text-sm);
 }
@@ -144,9 +149,9 @@
 
 .ops-panel {
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  background: var(--bg-white);
-  box-shadow: var(--shadow-xs);
+  border-radius: 0;
+  background: var(--bg-card);
+  box-shadow: none;
   padding: var(--space-5);
   display: flex;
   flex-direction: column;
@@ -396,12 +401,13 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.35rem 0.7rem;
-  border-radius: var(--radius-full);
+  border-radius: 0;
   border: 1px solid var(--border-color);
-  background: var(--bg-white);
+  background: var(--bg-card);
   color: var(--text-sub);
-  font-size: var(--text-sm);
-  font-weight: 650;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -684,6 +690,8 @@
   min-width: 8rem;
   flex: 1 1 auto;
   overflow: visible;
+  padding-left: 0.85rem;
+  border-left: 4px solid var(--cobalt);
 }
 
 .page-header__actions {
@@ -792,9 +800,11 @@
 }
 
 .feature-page .page-header h1 {
-  font-size: 1.25rem;
+  font-size: clamp(1.3rem, 2.1vw, 1.65rem);
+  font-weight: 900;
+  letter-spacing: -0.025em;
   margin: 0;
-  line-height: 1.25;
+  line-height: 1.2;
   overflow: visible;
   white-space: normal;
   overflow-wrap: break-word;

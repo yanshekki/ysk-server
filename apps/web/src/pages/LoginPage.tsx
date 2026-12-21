@@ -207,190 +207,236 @@ export function LoginPage() {
 
   return (
     <div className="login-page" key={normalizeLocale(i18n.language)}>
-      <div className="login-card">
-        <div className="login-card__brand">
-          <img src="/logo.svg" alt="YSK Limited" width={56} height={56} />
-          <h1>
-            <span className="gradient-text">{t('login.title')}</span>
-          </h1>
-          <p>{t('login.subtitle')}</p>
-          <div className="u-flex-gap">
-            <label className="login-card__lang">
-              <span className="sr-only">{t('common.language')}</span>
-              <select
-                className="shell__lang-select"
-                value={normalizeLocale(i18n.language)}
-                onChange={(e) => setAppLocale(e.target.value as LocaleCode, { syncServer: false })}
-                title={t('common.switchLanguage')}
-                aria-label={t('common.language')}
-              >
-                {LOCALES.map((code) => (
-                  <option key={code} value={code}>
-                    {LOCALE_LABELS[code]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="theme-btn"
-              onClick={toggleTheme}
-              title={`${t('nav.themeToggle')} (${t(
-                themePref === 'system'
-                  ? 'nav.themeSystem'
-                  : themePref === 'dark'
-                    ? 'nav.themeDark'
-                    : 'nav.themeLight',
-              )})`}
-              aria-label={t('nav.themeToggle')}
-            >
-              <FeatureIcon
-                name={
-                  themePref === 'system'
-                    ? 'themeSystem'
-                    : themeResolved === 'dark'
-                      ? 'moon'
-                      : 'sun'
-                }
-                size={16}
-              />
-            </button>
-          </div>
-        </div>
-
-        {sessionBanner ? <Alert variant="info">{sessionBanner}</Alert> : null}
-        {/* One alert only: prefer error; otherwise TOTP prompt when field is revealed. */}
-        {error ? (
-          <Alert variant="error">{error}</Alert>
-        ) : needsTotp ? (
-          <Alert variant="info">{t('login.totpRequired')}</Alert>
-        ) : null}
-
-        {mustChange ? (
-        <form className="login-card__form" onSubmit={(e) => void onChangePassword(e)}>
-          <Alert variant="info">{t('errors.auth.mustChangePassword')}</Alert>
-          <FormLayout>
-            {passkeySession ? (
-              <Field label={t('security.currentPassword')} htmlFor="current-password" flush>
-                <PasswordInput
-                  id="current-password"
-                  value={password}
-                  onChange={bindInput(setPassword)}
-                  autoComplete="current-password"
-                />
-              </Field>
-            ) : null}
-            <Field label={t('login.newPassword')} htmlFor="new-password" flush required>
-              <PasswordInput
-                id="new-password"
-                value={newPassword}
-                onChange={bindInput(setNewPassword)}
-                autoComplete="new-password"
-                required
-                minLength={8}
-              />
-            </Field>
-            <Field label={t('login.newPasswordAgain')} htmlFor="new-password2" flush required>
-              <PasswordInput
-                id="new-password2"
-                value={newPassword2}
-                onChange={bindInput(setNewPassword2)}
-                autoComplete="new-password"
-                required
-                minLength={8}
-              />
-            </Field>
-          </FormLayout>
-          <FormActions>
-            <button
-              type="submit"
-              className={buttonClassName({ variant: 'primary', fullWidth: true })}
-              disabled={loading}
-              title={loading ? t('login.submitting') : t('login.changePassword')}
-            >
-              {loading ? t('login.submitting') : t('login.changePassword')}
-            </button>
-          </FormActions>
-        </form>
-        ) : (
-        <form className="login-card__form" onSubmit={(e) => void onSubmit(e)}>
-          <FormLayout>
-            <Field label={t('login.username')} htmlFor="username" flush required>
-              <input
-                id="username"
-                value={username}
-                onChange={bindInput(setUsername)}
-                autoComplete="username"
-                required
-              />
-            </Field>
-            <Field label={t('login.password')} htmlFor="password" flush required>
-              <PasswordInput
-                id="password"
-                value={password}
-                onChange={bindInput(setPassword)}
-                autoComplete="current-password"
-                required
-              />
-            </Field>
-            {needsTotp || totp ? (
-              <Field
-                label={t('login.totpLabel')}
-                htmlFor="totp"
-                hint={t('login.totpHint')}
-                flush
-              >
-                <input
-                  id="totp"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={totp}
-                  onChange={bindInput(setTotp)}
-                  placeholder="000000"
-                  maxLength={6}
-                />
-              </Field>
-            ) : null}
-          </FormLayout>
-          <FormActions>
-            <button
-              type="submit"
-              className={buttonClassName({ variant: 'primary', size: 'lg', fullWidth: true })}
-              disabled={loading || passkeyBusy}
-              title={loading ? t('login.submitting') : t('login.submit')}
-            >
-              {loading ? t('login.submitting') : t('login.submit')}
-            </button>
-          </FormActions>
-          <div className="login-divider">{t('login.passkeyDivider')}</div>
-          <button
-            type="button"
-            className={buttonClassName({ variant: 'secondary', size: 'lg', fullWidth: true })}
-            disabled={loading || passkeyBusy}
-            title={t('login.passkeySubmit')}
-            onClick={() => void onPasskeySignIn()}
-          >
-            <FeatureIcon name="passkey" size={17} />
-            <span>{passkeyBusy ? t('login.submitting') : t('login.passkeySubmit')}</span>
-          </button>
-        </form>
-        )}
-
-        <div className="login-card__footer">
-          <nav className="login-card__legal" aria-label={t('legal.hubTitle')}>
-            <Link to="/legal/terms">{t('legal.terms')}</Link>
-            <Link to="/legal/privacy">{t('legal.privacy')}</Link>
-            <Link to="/legal/disclaimer">{t('legal.disclaimer')}</Link>
-          </nav>
-          <p className="login-card__powered">
-            {t('files.publicSharePoweredPrefix', { defaultValue: 'Powered by ' })}
-            <a href="https://ysk.hk/" target="_blank" rel="noreferrer">
-              {t('company', { defaultValue: 'YSK Limited' })}
-            </a>
-            {t('files.publicSharePoweredSuffix', { defaultValue: '' })}
-          </p>
+      <div className="arch-grid-guides" aria-hidden>
+        <div className="arch-grid-guides__inner">
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
+          <div className="arch-grid-guides__col" />
         </div>
       </div>
+
+      <div className="login-shell">
+        <section className="login-hero">
+          <div className="login-hero__top">
+            <a
+              className="login-hero__brand"
+              href="https://ysk.hk/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <img src="/logo.svg" alt="YSK Limited" width={36} height={36} />
+              <span className="arch-wordmark">
+                YSK<span className="arch-wordmark__accent">.SERVER</span>
+              </span>
+            </a>
+          </div>
+
+          <div className="login-hero__body">
+            <div className="login-hero__eyebrow">
+              {t('company', { defaultValue: 'YSK Limited' })}
+            </div>
+            <h1 className="login-hero__title">{t('login.title')}</h1>
+            <p className="login-hero__sub">{t('login.subtitle')}</p>
+          </div>
+
+          <div className="login-hero__meta">
+            <span>YSK.HK</span>
+            <span>MIT</span>
+            <span>{t('legal.hubTitle')}</span>
+          </div>
+        </section>
+
+        <section className="login-panel">
+          <div className="login-card">
+            <div className="login-card__brand">
+              <div className="arch-eyebrow">YSK.SERVER</div>
+              <div className="login-card__tools">
+                <label className="login-card__lang">
+                  <span className="sr-only">{t('common.language')}</span>
+                  <select
+                    className="shell__lang-select"
+                    value={normalizeLocale(i18n.language)}
+                    onChange={(e) => setAppLocale(e.target.value as LocaleCode, { syncServer: false })}
+                    title={t('common.switchLanguage')}
+                    aria-label={t('common.language')}
+                  >
+                    {LOCALES.map((code) => (
+                      <option key={code} value={code}>
+                        {LOCALE_LABELS[code]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className="theme-btn"
+                  onClick={toggleTheme}
+                  title={`${t('nav.themeToggle')} (${t(
+                    themePref === 'system'
+                      ? 'nav.themeSystem'
+                      : themePref === 'dark'
+                        ? 'nav.themeDark'
+                        : 'nav.themeLight',
+                  )})`}
+                  aria-label={t('nav.themeToggle')}
+                >
+                  <FeatureIcon
+                    name={
+                      themePref === 'system'
+                        ? 'themeSystem'
+                        : themeResolved === 'dark'
+                          ? 'moon'
+                          : 'sun'
+                    }
+                    size={16}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {sessionBanner ? <Alert variant="info">{sessionBanner}</Alert> : null}
+            {/* One alert only: prefer error; otherwise TOTP prompt when field is revealed. */}
+            {error ? (
+              <Alert variant="error">{error}</Alert>
+            ) : needsTotp ? (
+              <Alert variant="info">{t('login.totpRequired')}</Alert>
+            ) : null}
+
+            {mustChange ? (
+            <form className="login-card__form" onSubmit={(e) => void onChangePassword(e)}>
+              <Alert variant="info">{t('errors.auth.mustChangePassword')}</Alert>
+              <FormLayout>
+                {passkeySession ? (
+                  <Field label={t('security.currentPassword')} htmlFor="current-password" flush>
+                    <PasswordInput
+                      id="current-password"
+                      value={password}
+                      onChange={bindInput(setPassword)}
+                      autoComplete="current-password"
+                    />
+                  </Field>
+                ) : null}
+                <Field label={t('login.newPassword')} htmlFor="new-password" flush required>
+                  <PasswordInput
+                    id="new-password"
+                    value={newPassword}
+                    onChange={bindInput(setNewPassword)}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                  />
+                </Field>
+                <Field label={t('login.newPasswordAgain')} htmlFor="new-password2" flush required>
+                  <PasswordInput
+                    id="new-password2"
+                    value={newPassword2}
+                    onChange={bindInput(setNewPassword2)}
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                  />
+                </Field>
+              </FormLayout>
+              <FormActions>
+                <button
+                  type="submit"
+                  className={`${buttonClassName({ variant: 'primary', fullWidth: true })} btn-wipe btn-wipe--ink`}
+                  disabled={loading}
+                  title={loading ? t('login.submitting') : t('login.changePassword')}
+                >
+                  <span>{loading ? t('login.submitting') : t('login.changePassword')}</span>
+                  <span aria-hidden>→</span>
+                </button>
+              </FormActions>
+            </form>
+            ) : (
+            <form className="login-card__form" onSubmit={(e) => void onSubmit(e)}>
+              <FormLayout>
+                <Field label={t('login.username')} htmlFor="username" flush required>
+                  <input
+                    id="username"
+                    value={username}
+                    onChange={bindInput(setUsername)}
+                    autoComplete="username"
+                    required
+                  />
+                </Field>
+                <Field label={t('login.password')} htmlFor="password" flush required>
+                  <PasswordInput
+                    id="password"
+                    value={password}
+                    onChange={bindInput(setPassword)}
+                    autoComplete="current-password"
+                    required
+                  />
+                </Field>
+                {needsTotp || totp ? (
+                  <Field
+                    label={t('login.totpLabel')}
+                    htmlFor="totp"
+                    hint={t('login.totpHint')}
+                    flush
+                  >
+                    <input
+                      id="totp"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={totp}
+                      onChange={bindInput(setTotp)}
+                      placeholder="000000"
+                      maxLength={6}
+                    />
+                  </Field>
+                ) : null}
+              </FormLayout>
+              <FormActions>
+                <button
+                  type="submit"
+                  className={`${buttonClassName({ variant: 'primary', size: 'lg', fullWidth: true })} btn-wipe btn-wipe--ink`}
+                  disabled={loading || passkeyBusy}
+                  title={loading ? t('login.submitting') : t('login.submit')}
+                >
+                  <span>{loading ? t('login.submitting') : t('login.submit')}</span>
+                  <span aria-hidden>→</span>
+                </button>
+              </FormActions>
+              <div className="login-divider">{t('login.passkeyDivider')}</div>
+              <button
+                type="button"
+                className={buttonClassName({ variant: 'secondary', size: 'lg', fullWidth: true })}
+                disabled={loading || passkeyBusy}
+                title={t('login.passkeySubmit')}
+                onClick={() => void onPasskeySignIn()}
+              >
+                <FeatureIcon name="passkey" size={17} />
+                <span>{passkeyBusy ? t('login.submitting') : t('login.passkeySubmit')}</span>
+              </button>
+            </form>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <footer className="arch-footer arch-footer--compact">
+        <div className="arch-footer__bar">
+          <div className="arch-shell arch-footer__bar-inner">
+            <div>
+              {t('files.publicSharePoweredPrefix', { defaultValue: 'Powered by ' })}
+              <a href="https://ysk.hk/" target="_blank" rel="noreferrer">
+                {t('company', { defaultValue: 'YSK Limited' })}
+              </a>
+              {t('files.publicSharePoweredSuffix', { defaultValue: '' })}
+            </div>
+            <div className="u-flex-gap">
+              <Link to="/legal/terms">{t('legal.terms')}</Link>
+              <Link to="/legal/privacy">{t('legal.privacy')}</Link>
+              <Link to="/legal/disclaimer">{t('legal.disclaimer')}</Link>
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

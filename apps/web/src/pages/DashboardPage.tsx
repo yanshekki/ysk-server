@@ -657,11 +657,11 @@ export function DashboardPage() {
                   ) : null}
 
                   <div className="telemetry-strip">
-                    <div className="telemetry-card">
+                    <div className="telemetry-card horizontal-cobalt">
                       <div className="telemetry-card__top">
                         <div>
                           <div className="telemetry-card__label">{t('dashboard.cpuLoad')}</div>
-                          <div className="telemetry-card__value">{cpuPct}%</div>
+                          <div className="telemetry-card__value display-metric">{cpuPct}%</div>
                         </div>
                         <span className="telemetry-card__sub">{cpuCount} CPU</span>
                       </div>
@@ -672,11 +672,11 @@ export function DashboardPage() {
                       />
                     </div>
 
-                    <div className="telemetry-card">
+                    <div className="telemetry-card horizontal-cobalt">
                       <div className="telemetry-card__top">
                         <div>
                           <div className="telemetry-card__label">{t('dashboard.memUsage')}</div>
-                          <div className="telemetry-card__value">{memPctTop}%</div>
+                          <div className="telemetry-card__value display-metric">{memPctTop}%</div>
                         </div>
                         <span className="telemetry-card__sub">{t('dashboard.liveTrend')}</span>
                       </div>
@@ -687,11 +687,11 @@ export function DashboardPage() {
                       />
                     </div>
 
-                    <div className="telemetry-card">
+                    <div className="telemetry-card horizontal-cobalt">
                       <div className="telemetry-card__top">
                         <div>
                           <div className="telemetry-card__label">{t('dashboard.diskUsage')}</div>
-                          <div className="telemetry-card__value">
+                          <div className="telemetry-card__value display-metric">
                             {metrics?.disk ? `${diskPctTop}%` : '—'}
                           </div>
                         </div>
@@ -705,13 +705,13 @@ export function DashboardPage() {
                       </span>
                     </div>
 
-                    <div className="telemetry-card">
+                    <div className="telemetry-card horizontal-cobalt">
                       <div className="telemetry-card__top">
                         <div>
                           <div className="telemetry-card__label">
                             {t('nav.readiness')}
                           </div>
-                          <div className="telemetry-card__value">
+                          <div className="telemetry-card__value display-metric">
                             {readiness?.score
                               ? `${readiness.score.ready}/${readiness.score.total}`
                               : '—'}

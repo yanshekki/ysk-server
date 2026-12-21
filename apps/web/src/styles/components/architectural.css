@@ -1,0 +1,341 @@
+/**
+ * ysk.hk Architectural Design Language — shared structural primitives.
+ * Zero CDN dependencies; sharp 0px geometry; cobalt anchor bars; 5-col grid guides.
+ */
+
+.arch-shell {
+  width: 100%;
+  min-width: 0;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--shell-gutter);
+  box-sizing: border-box;
+}
+
+/* Fixed 5-column architectural hairline grid overlay (2 cols on <=1023px) */
+.arch-grid-guides {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  max-width: var(--container-max);
+  margin-inline: auto;
+  padding-inline: var(--shell-gutter);
+  box-sizing: border-box;
+}
+
+.arch-grid-guides__inner {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: 100%;
+  border-left: 1px solid var(--grid-guide);
+  border-right: 1px solid var(--grid-guide);
+}
+
+.arch-grid-guides__col {
+  border-right: 1px solid var(--grid-guide);
+}
+
+.arch-grid-guides__col:last-child {
+  border-right: none;
+}
+
+@media (max-width: 1023px) {
+  .arch-grid-guides__inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .arch-grid-guides__col:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+/* Cobalt anchor bars */
+.vertical-cobalt {
+  position: relative;
+  border-left: 6px solid var(--cobalt);
+}
+
+.vertical-cobalt--sm {
+  position: relative;
+  border-left: 4px solid var(--cobalt);
+}
+
+.horizontal-cobalt {
+  position: relative;
+  border-bottom: 4px solid var(--cobalt);
+}
+
+/* Monospace uppercase eyebrow label */
+.arch-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cobalt-bright);
+  line-height: 1.3;
+}
+
+/* Brand wordmark (YSK.SERVER) */
+.arch-wordmark {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--text-main);
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+.arch-wordmark__accent {
+  color: var(--cobalt-bright);
+}
+
+/* High-contrast light lavender-slate surface band (ysk.hk #contact / CTA signature) */
+.arch-contrast-band {
+  background: var(--bg-contact);
+  color: var(--ink-dark);
+}
+
+/* Display typography scale */
+.display-metric {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  line-height: 0.96;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wipe CTA button (ysk.hk signature) */
+.btn-wipe {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.15rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 1.25rem 0.65rem 1.4rem;
+  border-radius: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.22s var(--ease-out-cubic), border-color 0.22s var(--ease-out-cubic);
+}
+
+.btn-wipe::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  z-index: -1;
+  transition: width 0.45s var(--ease-out-quart);
+}
+
+.btn-wipe:hover::before,
+.btn-wipe:focus-visible::before {
+  width: 100%;
+}
+
+.btn-wipe--primary {
+  background: var(--cobalt);
+  color: #ffffff;
+  border: 1px solid var(--cobalt);
+}
+
+.btn-wipe--primary::before {
+  background: #0e1015;
+}
+
+.btn-wipe--primary:hover {
+  color: #ffffff;
+}
+
+.btn-wipe--secondary {
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+}
+
+.btn-wipe--secondary::before {
+  background: var(--cobalt);
+}
+
+.btn-wipe--secondary:hover {
+  color: #ffffff;
+  border-color: var(--cobalt);
+}
+
+.btn-wipe--ink {
+  background: #131314;
+  color: #ffffff;
+  border: 1px solid #131314;
+}
+
+.btn-wipe--ink::before {
+  background: var(--cobalt);
+}
+
+.btn-wipe--ink:hover {
+  color: #ffffff;
+  border-color: var(--cobalt);
+}
+
+/* Signature void-black architectural footer */
+.arch-footer {
+  position: relative;
+  z-index: 10;
+  background: #000000;
+  color: #a2afb2;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.arch-footer__inner {
+  padding-top: 2.5rem;
+  padding-bottom: 2rem;
+}
+
+.arch-footer__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
+  gap: 2rem;
+}
+
+@media (max-width: 1024px) {
+  .arch-footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .arch-footer__grid {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+}
+
+.arch-footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #ffffff;
+  text-decoration: none;
+  margin-bottom: 0.85rem;
+}
+
+.arch-footer__brand img {
+  width: 30px;
+  height: 30px;
+}
+
+.arch-footer__brand-text {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #ffffff;
+}
+
+.arch-footer__meta {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.6;
+  color: #7c8285;
+  border-left: 2px solid var(--cobalt);
+  padding-left: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.arch-footer__heading {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.arch-footer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+}
+
+.arch-footer__list a {
+  color: #a2afb2;
+  text-decoration: none;
+  transition: color 0.16s ease;
+}
+
+.arch-footer__list a:hover {
+  color: #ffffff;
+}
+
+.arch-footer__update {
+  display: inline-block;
+  margin-top: 0.65rem;
+  padding: 0.25rem 0.55rem;
+  border-left: 3px solid var(--cobalt);
+  background: #131314;
+  color: #93c5fd;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.arch-footer__update:hover {
+  background: #1d1d1d;
+  color: #ffffff;
+}
+
+.arch-footer__bar {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: #000000;
+  padding: 0.85rem 0;
+}
+
+.arch-footer__bar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: #7c8285;
+}
+
+.arch-footer__bar a {
+  color: #93c5fd;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.arch-footer__bar a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+/* Compact single-row footer for full-viewport tool routes (terminal / vnc / hostBrowse) */
+.arch-footer--compact .arch-footer__bar {
+  border-top: none;
+  padding: 0.65rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-wipe::before {
+    transition: none;
+  }
+}

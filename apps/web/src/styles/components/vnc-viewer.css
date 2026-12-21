@@ -334,8 +334,8 @@
 
 .vnc-share-page {
   min-height: 100vh;
-  padding: var(--space-4);
-  background: var(--bg-page);
+  padding: 0;
+  background: var(--bg-canvas);
   color: var(--text-main);
   display: flex;
   flex-direction: column;
@@ -343,5 +343,12 @@
 }
 
 .vnc-share-page__head {
-  font-size: var(--text-lg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 0.75rem var(--shell-gutter);
+  background: var(--bg-nav);
+  border-bottom: 1px solid var(--border-color);
+  border-left: 4px solid var(--cobalt);
 }

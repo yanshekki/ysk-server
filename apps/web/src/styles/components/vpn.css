@@ -195,7 +195,7 @@ html.dark .vpn-cfg__qr-wrap {
   gap: 0.3rem 0.45rem;
   padding: 0.35rem 0.65rem;
   border: 1px solid var(--border-color);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--surface-elevated);
   font-size: var(--text-xs, 0.75rem);
   line-height: 1.3;
