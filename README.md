@@ -14,7 +14,7 @@ Language: [中文](README.zh.md) · English
 | **Website** | [https://ysk.hk/](https://ysk.hk/) |
 | **Product** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
 | **Contact** | [email@ysk.hk](mailto:email@ysk.hk) |
-| **Version** | 1.4.2 |
+| **Version** | 1.5.0 |
 | **License** | MIT |
 
 <p align="center">
@@ -64,6 +64,21 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 3. Change the password. Turn on 2FA.
 4. Issue a trusted panel certificate when you have a domain.
 
+## What's new in 1.5.0
+
+### New features
+- **`ysk.hk` architectural dark-first layout & desktop Mega-Menu** — restyled `apps/web` to the obsidian palette (`#000000` / `#131314` / `#1d1d1d` / `#212020`, `#e1dfe9` light contrast band, solid cobalt accents, `0px` sharp corners, 5-column grid guides, `.btn-wipe`, zero-CDN fonts keeping CSP `font-src 'self'`). Switched default theme to `dark` (3-state `dark → light → system → dark` toggle retained) and replaced the left sidebar with a `66px` top navbar + 4 capability-filtered 5-column Mega-Menus (`≤1024px` drawer retained) and a `#000000` 5-column footer.
+
+### Fixes
+- **Full-panel layout audit remediation (P0/P1/P2)** — cleared `1025px` header overlap and `+5px` overflow across 46 pages, fixed dark/light `/login` input/button/wordmark contrast, fixed mobile `/share/:token` topbar/card/footer and `/files` `390px` toolbar wrapping, themed `ErrorBoundary` to dark/light sharp cards, squared remaining pill controls (including `/protection` `.def-ramp__step`), replaced corner miter seams with inset shadows, and polished `.btn--primary`, `/legal`, `/support`, `/projects`, and `VncViewer`.
+
+### Dependency upgrades
+- `typescript` **7.0.2** → **7.1.2** (Dependabot [#45](https://github.com/yanshekki/ysk-server/pull/45)).
+
+### Internal & CI
+- This page keeps the latest three versions.
+- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.5.0** together.
+
 ## What's new in 1.4.2
 
 ### Security
@@ -92,26 +107,6 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 ### Internal & CI
 - This page keeps the latest three versions.
 - **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.1** together.
-
-## What's new in 1.4.0
-
-### New features
-- **10-chain production `rpc` mode & Nginx HTTPS/WSS RPC Gateway** — all 10 L1 chains (`eth`, `avax`, `near`, `ada` with Ogmios v7 JSON-RPC/WS sidecar, `btc` Bitcoin Core 31.3 + `testnet4`/`txindex`/`rest`, `cosmos` Tendermint + LCD REST `1317` / gRPC `9090`, `sui` with index processing, `aptos`, `dot`, `sol` Agave HTTP `8899` + PubSub WS `8900`) support production `rpc` profiles plus one-click Nginx HTTPS + WSS publishing (`ysk-server validators rpc-publish|rpc-unpublish|rpc-gateway`), dual-mode `yskrpc_<32hex>` API-key auth (`X-YSK-RPC-Key` / `Bearer` headers and `/k/<key>` URL paths), rate limiting, CORS allowlists, admin/debug method blocking, and ready-to-paste `viem` / `@solana/web3.js` / `@mysten/sui` / `cosmjs` / `@ysk-kit/rpc` snippets.
-- **Validator proactive alerting & slashing-safety guards** — duplicate consensus/producer public-key detection blocks accidental double-sign starts, and `/metrics` proactive alerting dispatches Telegram, Slack, Discord, or HMAC Webhook notifications on container `OOMKilled` (exit 137), `peers === 0`, 15-minute block height stalls, and Cardano KES certificate expiry (`<= 7d`).
-
-### Improvements & Dependency upgrades
-- **16+1 verified Dec 2026 L1 client upgrades** — Reth **v2.12.1**, Geth **v1.17.11**, Nethermind **2.3.0**, Lighthouse **v8.3.3**, Prysm **v7.4.0** (GCR), Teku **26.11.1**, Nimbus **multiarch-v26.11.2**, AvalancheGo **v1.15.3**, NEAR **2.15.0**, Cardano **11.1.3** + Ogmios **v7.0.0** + Mithril **2624.0-c1c8be9**, Bitcoin Core **31.3**, Gaia **v29.2.1**, Sui **v1.85.2/v1.85.3**, Aptos **v1.50.1**, Polkadot **stable2611**, and Agave **v3.1.14**, backed by OCI Registry Manifest tag verification.
-
-### Fixes
-- **Realistic validator RAM budgets, 10-chain health probes & firewall accuracy** — raised default memory limits on Sui (`24g`/`32g`), Aptos (`16g`), and Solana (`32g`/`48g`), split dual-service Ethereum `el`/`cl` RAM `65%/35%`, preserved custom `limits` across upgrades/edits, wired all 10 chains in `defaultHealthProbe`, allocated non-overlapping 21-port Solana gossip spans, and enforced exact TCP/UDP/range P2P UFW rules with cleanup on delete.
-
-### Security
-- **Validator Compose sandbox & RPC auth hardening** — `validateValidatorComposeSafety` rejects `privileged`, host namespaces, `cap_add`, `devices`, `docker.sock`, and out-of-instance host bind-mounts; validator directories enforce `0700` and key files `0600`; strict IPv4 regex blocks `sed` config injection; Bitcoin Core enforces deterministic HMAC-SHA256 `-rpcauth` (`0600`) and `-disablewallet=1`.
-
-### Internal & CI
-- Added RPC Gateway and proactive validator alerting test suites, aligned Ubuntu CI PHP version detection assertions, and expanded 13-locale parity catalogs (`12,997` keys per locale).
-- This page keeps the latest three versions.
-- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.0** together.
 
 [Full changelog](./CHANGELOG.md)
 

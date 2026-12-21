@@ -2,8 +2,8 @@
 
 > 語言：中文（香港書面語）| [English](./docs-inventory.md)
 
-追蹤截至 **YSK Server v1.4.2**（`2026-12-20`）的**文件**覆蓋率與對齊狀態。  
-標準：[docs-standard-ZH.md](./docs-standard-ZH.md)。計劃切片：**D0–D5** + **v1.2.0／v1.3.0／v1.4.0／v1.4.1／v1.4.2 封板**。
+追蹤截至 **YSK Server v1.5.0**（`2026-12-21`）的**文件**覆蓋率與對齊狀態。  
+標準：[docs-standard-ZH.md](./docs-standard-ZH.md)。計劃切片：**D0–D5** + **v1.2.0／v1.3.0／v1.4.0／v1.4.1／v1.4.2／v1.5.0 封板**。
 
 | 狀態 | 含義 |
 |------|------|
@@ -104,4 +104,4 @@ pnpm gates
 pnpm docs:bilingual
 ```
 
-*最後更新：2026-12-20 — YSK Server v1.4.2（101 對正式中英文文件，0 個 CLI 對齊缺口）。*
+*最後更新：2026-12-21 — YSK Server v1.5.0（101 對正式中英文文件，0 個 CLI 對齊缺口）。*

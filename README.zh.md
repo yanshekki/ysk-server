@@ -14,7 +14,7 @@ Language: [English](README.md) · 中文
 | **網站** | [https://ysk.hk/](https://ysk.hk/) |
 | **產品** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
 | **聯絡** | [email@ysk.hk](mailto:email@ysk.hk) |
-| **版本** | 1.4.2 |
+| **版本** | 1.5.0 |
 | **授權** | MIT |
 
 <p align="center">
@@ -64,6 +64,21 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 3. 更改密碼。啟用 2FA。
 4. 取得域名後，為面板簽發受信任憑證。
 
+## 1.5.0 新內容
+
+### 新功能
+- **`ysk.hk` 建築風格深色介面與桌面 Mega-Menu** — 全面翻新 `apps/web` 至深色曜石配色（`#000000`／`#131314`／`#1d1d1d`／`#212020`、`#e1dfe9` 淺色對比塊、實色鈷藍、`0px` 直角、5 欄建築格線、`.btn-wipe`、零外部 CDN 字型並保留 CSP `font-src 'self'`）。預設主題改為 `dark`（保留三段式 `dark → light → system → dark` 切換），以 `66px` 固定頂欄＋4 組按權限過濾的 5 欄 Mega-Menu（`≤1024px` 保留側滑抽屜）取代側邊欄，並加入 5 欄 `#000000` 頁尾。
+
+### 修正
+- **全站 61 頁／4 視口 Layout 稽核修復（P0／P1／P2）** — 消除 46 頁 `1025px` 頂欄重疊與 `+5px` 溢出、修正深／淺色 `/login` 輸入框與字標對比、修復手機 `/share/:token` 頂欄／卡片／頁尾與 `/files` `390px` 工具列換行、`ErrorBoundary` 改為主題直角樣式、清除殘留膠囊圓角（含 `/protection` `.def-ramp__step`）、以內陰影消除斜切接角，並微調 `.btn--primary`、`/legal`、`/support`、`/projects` 及 `VncViewer`。
+
+### 依賴升級
+- `typescript` **7.0.2** → **7.1.2**（Dependabot [#45](https://github.com/yanshekki/ysk-server/pull/45)）。
+
+### 內部／CI
+- 本頁只保留最近三個版本。
+- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.5.0**。
+
 ## 1.4.2 新內容
 
 ### 安全
@@ -92,26 +107,6 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 ### 內部／CI
 - 本頁只保留最近三個版本。
 - **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.4.1**。
-
-## 1.4.0 新內容
-
-### 新功能
-- **10 條公鏈生產級 `rpc` 模式與內建 Nginx HTTPS/WSS RPC Gateway** — 全部 10 條 L1 公鏈（`eth`、`avax`、`near`、`ada` 配 Ogmios v7 JSON-RPC/WS Sidecar、`btc` Bitcoin Core 31.3 + `testnet4`／`txindex`／`rest`、`cosmos` Tendermint + LCD REST `1317`／gRPC `9090`、`sui` Indexer、`aptos`、`dot`、`sol` Agave HTTP `8899` + PubSub WS `8900`）均完整支援生產級 `rpc` 模式，並提供一鍵發佈 Nginx HTTPS + WSS 網關（`ysk-server validators rpc-publish|rpc-unpublish|rpc-gateway`）、雙模式 `yskrpc_<32hex>` API 金鑰認證（`X-YSK-RPC-Key`／`Bearer` Header 與 `/k/<key>` 網址路徑）、速率限制、CORS 白名單、高危管理方法攔截，以及一鍵複製 `viem`／`@solana/web3.js`／`@mysten/sui`／`cosmjs`／`@ysk-kit/rpc` 連線片段。
-- **Validator 主動式運維告警與防雙簽罰沒保護** — 啟動節點時自動比對同機共識／出塊公鑰指紋，防止意外同時啟動而雙重簽署（Slashing Guard），並連接 `/metrics` 加密告警管道，於容器 `OOMKilled`（Exit 137）、`peers === 0`、區塊高度停滯 ≥15 分鐘及 Cardano KES 證書剩餘有效期 ≤7 日時自動推送 Telegram、Slack、Discord 或 HMAC Webhook 告警。
-
-### 改進與客戶端升級
-- **16+1 款 L1 客戶端升級至 2026-12 實測穩定版** — Reth **v2.12.1**、Geth **v1.17.11**、Nethermind **2.3.0**、Lighthouse **v8.3.3**、Prysm **v7.4.0**（修正 GCR 路徑）、Teku **26.11.1**、Nimbus **multiarch-v26.11.2**、AvalancheGo **v1.15.3**、NEAR **2.15.0**、Cardano **11.1.3** + Ogmios **v7.0.0** + Mithril **2624.0-c1c8be9**、Bitcoin Core **31.3**、Gaia **v29.2.1**、Sui **v1.85.2／v1.85.3**、Aptos **v1.50.1**、Polkadot **stable2611** 及 Agave **v3.1.14**，並加入 OCI Registry Manifest 標籤存在性預檢。
-
-### 修正
-- **真實鏈上記憶體配額、10 鏈升級健康探針與防火牆精準開埠** — 上調 Sui（`24g`／`32g`）、Aptos（`16g`）與 Solana（`32g`／`48g`）預設防 OOM 記憶體、將 Ethereum `el`／`cl` 雙服務記憶體按 `65%/35%` 拆分、於升級與編輯時完整保留自訂 `limits`、補齊 10 條鏈 `defaultHealthProbe`、為 Solana 分配不重疊的 21 埠 Gossip 區段，並按協定精準同步 TCP／UDP／埠段 UFW 規則與刪除時自動清理。
-
-### 安全
-- **Validator Compose 沙箱防逃逸與 RPC 強制認證** — `validateValidatorComposeSafety` 嚴格攔截 `privileged`、宿主機 Namespace、`cap_add`、`devices`、`docker.sock` 及越界宿主機路徑掛載；鎖定 Validator 目錄為 `0700`、私鑰與金鑰檔為 `0600`；嚴格驗證 IPv4 格式杜絕 `sed` 注入；Bitcoin Core 強制啟用 HMAC-SHA256 `-rpcauth`（`0600`）與 `-disablewallet=1`。
-
-### 內部／CI
-- 新增 RPC Gateway 與主動式 Validator 告警測試套件、對齊 Ubuntu CI PHP 版本自動偵測斷言，並擴充 13 語系完整對齊詞庫（每語系 `12,997` 鍵）。
-- 本頁只保留最近三個版本。
-- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.4.0**。
 
 [完整變更紀錄](./CHANGELOG.zh.md)
 

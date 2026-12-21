@@ -4,6 +4,24 @@
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
 
+## 1.5.0 — 2026-12-21
+
+### 新功能
+- **`ysk.hk` 建築風格深色介面與桌面 Mega-Menu** — 全面翻新 `apps/web` 以對齊 `https://ysk.hk/` 深色曜石配色（`#000000`／`#131314`／`#1d1d1d`／`#212020`／`#28282a`、`#e1dfe9` 淺色對比塊、實色鈷藍 `#2563eb`/`#3b82f6`/`#1d4ed8`、`0px` 直角、5 欄建築格線、`.btn-wipe`、零外部 CDN 系統字型並保留 CSP `font-src 'self'`）。預設主題改為 `dark`，保留三段式 `dark → light → system → dark` 切換。以 `66px` 固定頂部導航列與 4 組按權限過濾的 5 欄 Mega-Menu（`sites`、`databases`、`security`、`system`；`≤1024px` 保留側滑抽屜）取代側邊欄，並新增 5 欄 `#000000` 頁尾（`/terminal`、`/vnc`、`/browse` 使用精簡版）。同步改版 `DashboardPage`、分割式 `LoginPage`、`PublicSharePage`、`LegalPage` 與共用 UI 基礎元件。
+
+### 修正
+- **全站 61 頁／4 視口（`1440`／`1280`／`1025`／`390`）Layout 稽核修復（P0／P1／P2）**：
+  - P0：將 `design-system-v2.css` 的 `.shell__host-pill` 隱藏斷點由 `1024px` 上調至 `1360px`，消除 46 個登入後頁面於 `1025px` 的頂欄重疊與 `+5px` 溢出；補齊深色模式 `.login-card` 輸入框選擇器權重與 `.btn-wipe--ink` 樣式；淺色模式固定 `.login-hero .arch-wordmark` 為白色；`/share/:token` 頂部列改 `min-height` 並移除舊版手機圓角卡片與外邊距覆寫。
+  - P1：允許 `/files` 手機工具列 `.fm-toolbar__primary` 換行（`390px` 溢出歸零）；`ErrorBoundary.css` 改用主題 CSS 變數與 `0px` 直角；清除殘留膠囊圓角（`list-toolbar`、`lc-chip`／`lc-toggle`、`met-toggle`、`sdu-step__num` 及 `/protection` `.def-ramp__step`，並改善暗底藍／紅步驟字色對比）。
+  - P2：將厚邊框配 `1px` 細框改用 `box-shadow: inset ...` 消除斜切接角；調整 `.btn--primary` 左內距並於停用態隱藏 `::before` 黑條；置中 `.legal-page__mit`；收緊 `/support` 行動按鈕寬度；`.list-row__side` 改為橫向排列；修正 `VncViewer` 畫質標籤 `u-sr-only` → `sr-only` 與間距。
+
+### 依賴升級
+- 開發次版本／修補群組 `typescript` **7.0.2** → **7.1.2**（Dependabot [#45](https://github.com/yanshekki/ysk-server/pull/45)）。
+
+### 內部／CI
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.5.0**。根目錄與 `apps/web` 工作區版本維持 `1.0.0`。
+- README 頁只保留最近三個版本（`1.5.0`、`1.4.2`、`1.4.1`），更舊紀錄見本檔。
+
 ## 1.4.2 — 2026-12-20
 
 ### 安全

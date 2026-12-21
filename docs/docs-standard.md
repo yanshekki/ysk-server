@@ -2,7 +2,7 @@
 
 > Language: English | [中文](./docs-standard-ZH.md)
 
-**Scope:** formal product docs under `docs/`, `CONTRIBUTING*`, and root `README*` (**101** gated EN/ZH pairs in v1.4.2).  
+**Scope:** formal product docs under `docs/`, `CONTRIBUTING*`, and root `README*` (**101** gated EN/ZH pairs in v1.5.0).  
 **Not in scope:** UI locale JSON (`packages/shared/locales`), archived notes (`docs/_archive/`).
 
 ---
@@ -156,4 +156,4 @@ See [docs-inventory.md](./docs-inventory.md) for domain × file × parity tracki
 - Editing generated UI locale JSON files directly (`packages/shared/locales` — managed via `pnpm i18n:rebuild` and [i18n.md](./i18n.md))  
 - Inventing fake CLI wrappers for the 5 intentional interactive browser surfaces
 
-*Last updated: 2026-12-20 — YSK Server v1.4.2.*
+*Last updated: 2026-12-21 — YSK Server v1.5.0.*

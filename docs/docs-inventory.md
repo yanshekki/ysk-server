@@ -2,8 +2,8 @@
 
 > Language: English | [中文](./docs-inventory-ZH.md)
 
-Tracks **documentation** coverage and parity state through **YSK Server v1.4.2** (`2026-12-20`).  
-Standards: [docs-standard.md](./docs-standard.md). Programme slices: **D0–D5** + **v1.2.0 / v1.3.0 / v1.4.0 / v1.4.1 / v1.4.2 seal**.
+Tracks **documentation** coverage and parity state through **YSK Server v1.5.0** (`2026-12-21`).  
+Standards: [docs-standard.md](./docs-standard.md). Programme slices: **D0–D5** + **v1.2.0 / v1.3.0 / v1.4.0 / v1.4.1 / v1.4.2 / v1.5.0 seal**.
 
 | Status | Meaning |
 |--------|---------|
@@ -104,4 +104,4 @@ pnpm gates
 pnpm docs:bilingual
 ```
 
-*Last updated: 2026-12-20 — YSK Server v1.4.2 (101 formal EN/ZH pairs, 0 CLI parity gaps).*
+*Last updated: 2026-12-21 — YSK Server v1.5.0 (101 formal EN/ZH pairs, 0 CLI parity gaps).*

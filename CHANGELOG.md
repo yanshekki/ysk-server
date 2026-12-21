@@ -4,6 +4,24 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
+## 1.5.0 — 2026-12-21
+
+### New features
+- **`ysk.hk` architectural dark-first layout & desktop Mega-Menu** — restyled `apps/web` to match `https://ysk.hk/` obsidian palette (`#000000` / `#131314` / `#1d1d1d` / `#212020` / `#28282a`, `#e1dfe9` light contrast band, solid cobalt accents `#2563eb`/`#3b82f6`/`#1d4ed8`, `0px` sharp corners, 5-column architectural grid guides, `.btn-wipe`, zero-CDN local/system fonts preserving CSP `font-src 'self'`). Default theme switched to `dark` while keeping the 3-state `dark → light → system → dark` toggle. Replaced the left sidebar with a `66px` fixed top navbar and 4 capability-filtered 5-column Mega-Menu dropdowns (`sites`, `databases`, `security`, `system`; slide-in drawer retained at `≤1024px`) plus a 5-column `#000000` footer (compact on `/terminal`, `/vnc`, `/browse`). Restyled `DashboardPage`, split `LoginPage`, `PublicSharePage`, `LegalPage`, and shared UI primitives.
+
+### Fixes
+- **Full-panel layout audit remediation (P0/P1/P2)** — resolved across 61 routes and 4 viewports (`1440`, `1280`, `1025`, `390`):
+  - P0: moved `.shell__host-pill` hide breakpoint in `design-system-v2.css` from `1024px` to `1360px` to clear `1025px` header overlap and `+5px` overflow across 46 authenticated pages; matched `form.css` selector specificity for dark-mode `.login-card` inputs and `.btn-wipe--ink`; forced white `.arch-wordmark` on dark `.login-hero` in light mode; switched `.pub-share__topbar` to `min-height` and removed legacy mobile rounded-card / padding overrides on `/share/:token`.
+  - P1: allowed mobile `.fm-toolbar__primary` wrapping on `/files` (`390px` overflow `0px`); aligned `ErrorBoundary.css` to dark/light CSS variables with `0px` corners; squared remaining pill badges/toggles (`list-toolbar`, `lc-chip`/`lc-toggle`, `met-toggle`, `sdu-step__num`, and `/protection` `.def-ramp__step` with theme-aware cobalt/danger contrast).
+  - P2: replaced thick+1px corner border miter seams with `box-shadow: inset ...`; padded `.btn--primary` left edge and hid `::before` wipe bar when disabled; centered `.legal-page__mit`; wrapped `/support` CTA buttons; aligned `.list-row__side` horizontally; fixed `u-sr-only` → `sr-only` and gap on `VncViewer` quality selector.
+
+### Dependency upgrades
+- `typescript` **7.0.2** → **7.1.2** in the development minor/patch group (Dependabot [#45](https://github.com/yanshekki/ysk-server/pull/45)).
+
+### Internal & CI
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.5.0**. Root and `apps/web` workspace versions remain `1.0.0`.
+- README pages keep the latest three versions (`1.5.0`, `1.4.2`, `1.4.1`). Older notes remain here.
+
 ## 1.4.2 — 2026-12-20
 
 ### Security
