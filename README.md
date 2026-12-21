@@ -122,6 +122,41 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 </p>
 <p align="center"><sub>System tools — identity, panel HTTPS, network, and storage</sub></p>
 
+<p align="center">
+  <img src="docs/assets/screenshots/panel-login-en.jpg" alt="YSK Server sign-in — bilingual console login with passkey support" width="920" />
+</p>
+<p align="center"><sub>Sign in — bilingual console login with passkey support</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-projects-en.jpg" alt="YSK Server projects — sites, runtimes, and Git deploy" width="920" />
+</p>
+<p align="center"><sub>Projects — sites, runtimes, and Git deploy</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-files-en.jpg" alt="YSK Server files — file manager, public shares, and WebDAV" width="920" />
+</p>
+<p align="center"><sub>Files — manager, public shares, and WebDAV</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-databases-en.jpg" alt="YSK Server databases — MySQL, MariaDB, PostgreSQL, and Redis" width="920" />
+</p>
+<p align="center"><sub>Databases — MySQL, MariaDB, PostgreSQL, and Redis</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-protection-en.jpg" alt="YSK Server Defense Center — firewall, fail2ban, and response presets" width="920" />
+</p>
+<p align="center"><sub>Defense Center — firewall, fail2ban, and response presets</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-metrics-en.jpg" alt="YSK Server metrics — live host telemetry and history" width="920" />
+</p>
+<p align="center"><sub>Metrics — live host telemetry and history</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-terminal-en.jpg" alt="YSK Server terminal — web shell with per-user identity" width="920" />
+</p>
+<p align="center"><sub>Terminal — web shell with per-user identity</sub></p>
+
 ## Install
 
 ### Other ways
