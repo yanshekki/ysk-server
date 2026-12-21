@@ -33,16 +33,38 @@
 }
 
 /* Keep the signature #e1dfe9 / #ffffff login contrast panel crisp in dark mode */
-:root[data-theme='dark'] .login-card input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+:root[data-theme='dark'] .login-card input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']) {
   background-color: #f4f3f8;
   color: #131314;
   border-color: rgba(19, 19, 20, 0.22);
 }
 
-:root[data-theme='dark'] .login-card input:not([type='checkbox']):not([type='radio']):not([type='range']):focus {
+:root[data-theme='dark'] .login-card input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='hidden']):not([type='button']):not([type='submit']):not([type='reset']):focus {
   background-color: #ffffff;
   border-color: #2563eb;
   box-shadow: 0 0 0 1px #2563eb;
+}
+
+:root[data-theme='dark'] .btn.btn-wipe--ink {
+  background: #131314;
+  border-color: #131314;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .btn.btn-wipe--ink::before {
+  background: var(--cobalt);
+  width: 6px;
+}
+
+:root[data-theme='dark'] .btn.btn-wipe--ink:hover:not(:disabled)::before,
+:root[data-theme='dark'] .btn.btn-wipe--ink:focus-visible:not(:disabled)::before {
+  width: 100%;
+}
+
+:root[data-theme='dark'] .btn.btn-wipe--ink:hover:not(:disabled) {
+  background: #131314;
+  border-color: var(--cobalt);
+  color: #ffffff;
 }
 
 :root[data-theme='dark'] .login-card .shell__lang-select {
@@ -298,7 +320,7 @@
   background: var(--bg-card-hover);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1360px) {
   .shell__host-pill {
     display: none;
   }
@@ -624,8 +646,7 @@
   border-radius: 0;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-bottom: 3px solid var(--cobalt);
-  box-shadow: none;
+  box-shadow: inset 0 -3px 0 var(--cobalt);
 }
 
 .telemetry-card__top {
@@ -676,7 +697,7 @@
   border-radius: 0;
   background: var(--bg-nav);
   border: 1px solid var(--border-color);
-  border-left: 4px solid var(--cobalt);
+  box-shadow: inset 4px 0 0 var(--cobalt);
 }
 
 .onboarding-card__head {

@@ -32,6 +32,7 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  padding-left: calc(1rem + 3px);
   color: #fff;
   background: var(--cobalt);
   border-color: var(--cobalt);
@@ -46,6 +47,14 @@
   z-index: -1;
   background: #0e1015;
   transition: width 0.42s var(--ease-out-quart);
+}
+
+.btn--primary:disabled::before {
+  display: none;
+}
+
+.btn--primary.btn--sm {
+  padding-left: calc(0.72rem + 3px);
 }
 
 .btn--primary:hover:not(:disabled)::before,

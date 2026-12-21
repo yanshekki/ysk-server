@@ -223,22 +223,24 @@ export function SupportPage() {
                 <CodeBlock>{diagText}</CodeBlock>
               )}
             </details>
-            <Button
-              type="button"
-              size="md"
-              variant="secondary"
-              disabled={!diagText}
-              title={
-                diagState === 'loading'
-                  ? t('support.diagLoading')
-                  : !diagText
-                    ? t('support.diagLoadFailed')
-                    : t('support.diagCopyTitle')
-              }
-              onClick={() => void copyDiagnostic()}
-            >
-              {t('support.diagCopy')}
-            </Button>
+            <div className="u-flex u-flex-wrap u-gap-2">
+              <Button
+                type="button"
+                size="md"
+                variant="secondary"
+                disabled={!diagText}
+                title={
+                  diagState === 'loading'
+                    ? t('support.diagLoading')
+                    : !diagText
+                      ? t('support.diagLoadFailed')
+                      : t('support.diagCopyTitle')
+                }
+                onClick={() => void copyDiagnostic()}
+              >
+                {t('support.diagCopy')}
+              </Button>
+            </div>
           </CardSection>
         </Card>
 
@@ -280,9 +282,11 @@ export function SupportPage() {
         <Card>
           <CardSection title={t('support.helpTitle')}>
             <p className="u-text-sm u-mb-3 support-page__prose">{t('support.helpBody')}</p>
-            <a className="btn btn--primary btn--md" href={`mailto:${SUPPORT_EMAIL}`}>
-              {SUPPORT_EMAIL}
-            </a>
+            <div className="u-flex u-flex-wrap u-gap-2">
+              <a className="btn btn--primary btn--md" href={`mailto:${SUPPORT_EMAIL}`}>
+                {SUPPORT_EMAIL}
+              </a>
+            </div>
             <p className="u-text-sm muted u-mt-3 u-mb-0">
               {t('support.docsHint')}{' '}
               <a href="https://github.com/yanshekki/ysk-server/tree/main/docs" target="_blank" rel="noreferrer">

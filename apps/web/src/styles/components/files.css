@@ -485,11 +485,13 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  height: var(--header-height);
+  min-height: var(--header-height);
+  padding-block: 0.5rem;
   background: var(--bg-nav);
   border-bottom: 1px solid var(--border-color);
   display: flex;
   align-items: center;
+  width: 100%;
 }
 
 .pub-share__shell {
@@ -594,9 +596,8 @@
   width: 100%;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-left: 6px solid var(--cobalt);
   border-radius: 0;
-  box-shadow: none;
+  box-shadow: inset 6px 0 0 var(--cobalt);
   padding: clamp(1.75rem, 4vw, 2.5rem) clamp(1.5rem, 4vw, 2.75rem);
 }
 
@@ -783,22 +784,25 @@
 
 @media (max-width: 520px) {
   .pub-share {
-    padding: 1rem;
-    align-items: flex-start;
-    padding-top: 1.25rem;
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .pub-share__shell {
+    padding: 1.25rem 0.9rem 2rem;
   }
 
   .pub-share__top {
-    gap: 0.75rem;
+    gap: 0.65rem;
   }
 
   .pub-share__lang {
-    margin-left: auto;
+    margin-left: 0;
   }
 
   .pub-share__card {
     padding: 1.35rem 1.15rem 1.5rem;
-    border-radius: 1.1rem;
+    border-radius: 0;
   }
 
   .pub-share__file-panel {
@@ -1704,10 +1708,15 @@ input[type='radio'] {
     flex-direction: column;
     align-items: stretch;
     padding: 0.5rem;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .fm-toolbar__primary {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;

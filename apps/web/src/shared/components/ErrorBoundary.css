@@ -1,6 +1,7 @@
 /**
- * Self-contained styles for crash UI — keep independent of app tokens
- * so the error screen still renders if the main stylesheet failed.
+ * Self-contained styles for crash UI — keep fallbacks independent of app tokens
+ * so the error screen still renders cleanly in ysk.hk architectural dark style
+ * even if the main stylesheet failed.
  */
 .ysk-error-boundary {
   min-height: 100vh;
@@ -8,37 +9,44 @@
   align-items: center;
   justify-content: center;
   padding: 2rem;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans TC', sans-serif;
-  background: #f8fafc;
-  color: #0f172a;
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', 'PingFang HK', sans-serif);
+  background: var(--bg-canvas, #131314);
+  color: var(--text-main, #ffffff);
 }
 
 .ysk-error-boundary__card {
-  max-width: 420px;
+  max-width: 440px;
   width: 100%;
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+  background: var(--bg-card, #212020);
+  color: var(--text-main, #ffffff);
+  border: 1px solid var(--border-color, #383838);
+  border-radius: 0;
   padding: 1.5rem 1.75rem;
-  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  box-shadow: inset 4px 0 0 var(--danger, #f87171);
 }
 
 .ysk-error-boundary__title {
   margin: 0 0 0.5rem;
   font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .ysk-error-boundary__msg {
   margin: 0 0 1rem;
-  color: #64748b;
+  color: var(--text-sub, #c6cccd);
   font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .ysk-error-boundary__pre {
   margin: 0 0 1rem;
   padding: 0.75rem;
-  background: #f1f5f9;
-  border-radius: 8px;
+  background: var(--surface-sunken, #0d0e12);
+  color: var(--text-main, #ffffff);
+  border: 1px solid var(--border-color, #383838);
+  border-radius: 0;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.75rem;
   overflow: auto;
   max-height: 160px;
@@ -46,13 +54,17 @@
 
 .ysk-error-boundary__btn {
   appearance: none;
-  border: none;
-  border-radius: 8px;
-  background: #3b82f6;
-  color: #fff;
-  font-weight: 600;
-  padding: 0.55rem 1rem;
+  border: 1px solid var(--cobalt, #2563eb);
+  border-radius: 0;
+  background: var(--cobalt, #2563eb);
+  color: #ffffff;
+  font-weight: 700;
+  padding: 0.55rem 1.15rem;
   cursor: pointer;
+}
+
+.ysk-error-boundary__btn:hover {
+  background: var(--cobalt-deep, #1d4ed8);
 }
 
 @media (max-width: 480px) {

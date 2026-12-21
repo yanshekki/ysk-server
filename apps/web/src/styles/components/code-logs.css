@@ -54,27 +54,32 @@ pre.code--spaced {
 .lc-chip {
   appearance: none;
   border: 1px solid var(--border-color);
-  background: var(--bg-subtle);
+  background: var(--bg-card);
   color: var(--text-main);
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
   white-space: nowrap;
   padding: var(--space-chip-y) var(--space-chip-x);
-  border-radius: var(--radius-full);
+  border-radius: 0;
   cursor: pointer;
-  transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
+  transition: border-color 0.12s, background 0.12s;
 }
 
 .lc-chip:hover {
-  border-color: var(--brand-blue-light);
-  background: rgba(59, 130, 246, 0.08);
+  border-color: var(--cobalt-bright);
+  background: var(--bg-card-hover);
 }
 
 .lc-chip--active {
-  border-color: var(--brand-blue);
-  background: rgba(59, 130, 246, 0.12);
-  color: #1d4ed8;
-  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.2);
+  border-color: var(--cobalt);
+  background: rgba(37, 99, 235, 0.18);
+  color: var(--brand-blue-light);
+  box-shadow: none;
+}
+
+:root[data-theme='light'] .lc-chip--active {
+  color: var(--cobalt-deep);
 }
 
 .lc-chip--bookmark {
@@ -375,27 +380,32 @@ pre.code--spaced {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
   color: var(--text-sub);
   padding: 0.28rem 0.55rem;
-  border-radius: var(--radius-full);
+  border-radius: 0;
   border: 1px solid var(--border-color);
-  background: var(--bg-subtle);
+  background: var(--bg-card);
   cursor: pointer;
   user-select: none;
   line-height: 1.2;
 }
 
 .lc-toggle input {
-  accent-color: var(--brand-blue);
+  accent-color: var(--cobalt);
   margin: 0;
 }
 
 .lc-toggle--on {
-  border-color: rgba(59, 130, 246, 0.45);
-  background: rgba(59, 130, 246, 0.1);
-  color: #1d4ed8;
+  border-color: var(--cobalt);
+  background: rgba(37, 99, 235, 0.16);
+  color: var(--brand-blue-light);
+}
+
+:root[data-theme='light'] .lc-toggle--on {
+  color: var(--cobalt-deep);
 }
 
 /* Status strip between toolbar and log body */

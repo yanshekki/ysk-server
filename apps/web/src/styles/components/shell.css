@@ -751,6 +751,14 @@ html[dir='rtl'] .shell__sidebar {
   text-decoration: none;
 }
 
+.login-hero .arch-wordmark {
+  color: #ffffff;
+}
+
+.login-hero .arch-wordmark__accent {
+  color: #3b82f6;
+}
+
 .login-hero__brand img {
   width: 36px;
   height: 36px;
@@ -825,9 +833,8 @@ html[dir='rtl'] .shell__sidebar {
   background: #ffffff;
   color: #131314;
   border: 1px solid rgba(19, 19, 20, 0.16);
-  border-top: 4px solid #2563eb;
   border-radius: 0;
-  box-shadow: none;
+  box-shadow: inset 0 4px 0 #2563eb;
   padding: var(--space-7) var(--space-6);
 }
 
@@ -875,6 +882,10 @@ html[dir='rtl'] .shell__sidebar {
   background: #f4f3f8;
   color: #131314;
   border-color: rgba(19, 19, 20, 0.22);
+}
+
+.login-card .login-card__brand .arch-eyebrow {
+  color: #2563eb;
 }
 
 .login-card .btn--secondary {

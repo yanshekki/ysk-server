@@ -576,7 +576,7 @@ export function VncViewer({ target, createSession, onClose, onShare }: Props) {
             {scale ? t('vnc.viewer.fit') : t('vnc.viewer.oneToOne')}
           </Button>
           <label className="vnc-viewer__quality">
-            <span className="u-sr-only">{t('vnc.viewer.quality')}</span>
+            <span className="sr-only">{t('vnc.viewer.quality')}</span>
             <select
               className="u-input vnc-viewer__quality-select"
               value={qualityPreset}
