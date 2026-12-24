@@ -122,6 +122,41 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 </p>
 <p align="center"><sub>系統工具 — 身份、面板 HTTPS、網絡與儲存</sub></p>
 
+<p align="center">
+  <img src="docs/assets/screenshots/panel-login-zh-HK.jpg" alt="YSK Server 登入 — 支援 Passkey 的雙語主控台登入" width="920" />
+</p>
+<p align="center"><sub>登入 — 支援 Passkey 的雙語主控台登入</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-projects-zh-HK.jpg" alt="YSK Server 專案 — 網站、運行時與 Git 部署" width="920" />
+</p>
+<p align="center"><sub>專案 — 網站、運行時與 Git 部署</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-files-zh-HK.jpg" alt="YSK Server 檔案 — 檔案管理器、公開分享與 WebDAV" width="920" />
+</p>
+<p align="center"><sub>檔案 — 管理器、公開分享與 WebDAV</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-databases-zh-HK.jpg" alt="YSK Server 資料庫 — MySQL、MariaDB、PostgreSQL 與 Redis" width="920" />
+</p>
+<p align="center"><sub>資料庫 — MySQL、MariaDB、PostgreSQL 與 Redis</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-protection-zh-HK.jpg" alt="YSK Server 防護中心 — 防火牆、fail2ban 與應變預設" width="920" />
+</p>
+<p align="center"><sub>防護中心 — 防火牆、fail2ban 與應變預設</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-metrics-zh-HK.jpg" alt="YSK Server 指標 — 即時主機遙測與歷史" width="920" />
+</p>
+<p align="center"><sub>指標 — 即時主機遙測與歷史</sub></p>
+
+<p align="center">
+  <img src="docs/assets/screenshots/panel-terminal-zh-HK.jpg" alt="YSK Server 終端機 — 按用戶身份的網頁 Shell" width="920" />
+</p>
+<p align="center"><sub>終端機 — 按用戶身份的網頁 Shell</sub></p>
+
 ## 安裝
 
 ### 其他方式
