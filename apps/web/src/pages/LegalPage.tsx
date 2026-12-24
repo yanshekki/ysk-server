@@ -9,7 +9,6 @@ import {
   LEGAL_COMPANY,
   LEGAL_EMAIL,
   LEGAL_PATHS,
-  LEGAL_PRODUCT,
   LEGAL_SITE,
   formatLegalDate,
   getLegalDocument,
@@ -21,7 +20,7 @@ import {
   type LegalBodyLocale,
   type LegalDocId,
 } from 'ysk-server-shared';
-import { FeatureIcon } from '../shared/components/ui';
+import { FeatureIcon, ProductWordmark } from '../shared/components/ui';
 import { useTheme } from '../shared/stores/theme-store';
 import {
   LOCALES,
@@ -85,10 +84,7 @@ export function LegalPage() {
       <header className="legal-page__top">
         <Link to="/legal" className="legal-page__brand">
           <img src="/logo.svg" alt="" width={30} height={30} />
-          <span className="arch-wordmark">
-            YSK<span className="arch-wordmark__accent">.SERVER</span>
-          </span>
-          <span className="sr-only">{LEGAL_PRODUCT}</span>
+          <ProductWordmark />
         </Link>
         <div className="legal-page__top-actions">
           <button

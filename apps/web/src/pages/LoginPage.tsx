@@ -14,6 +14,7 @@ import {
   FormActions,
   FormLayout,
   PasswordInput,
+  ProductWordmark,
   buttonClassName } from '../shared/components/ui';
 import {
   LOCALES,
@@ -227,9 +228,7 @@ export function LoginPage() {
               rel="noreferrer"
             >
               <img src="/logo.svg" alt="YSK Limited" width={36} height={36} />
-              <span className="arch-wordmark">
-                YSK<span className="arch-wordmark__accent">.SERVER</span>
-              </span>
+              <ProductWordmark />
             </a>
           </div>
 
@@ -251,7 +250,7 @@ export function LoginPage() {
         <section className="login-panel">
           <div className="login-card">
             <div className="login-card__brand">
-              <div className="arch-eyebrow">YSK.SERVER</div>
+              <ProductWordmark />
               <div className="login-card__tools">
                 <label className="login-card__lang">
                   <span className="sr-only">{t('common.language')}</span>

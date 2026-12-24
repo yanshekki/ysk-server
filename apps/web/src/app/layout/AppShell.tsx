@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { canSeeFeature } from 'ysk-server-shared';
+import { canSeeFeature, PRODUCT_NAME } from 'ysk-server-shared';
 import { useAuth } from '../../shared/hooks/useAuth';
 import { useCapabilities } from '../../shared/hooks/useCapabilities';
 import { useUpdatesNavBadge } from '../../shared/hooks/useUpdatesNavBadge';
 import { useNavBookmarks } from '../../shared/hooks/useNavBookmarks';
 import { FEATURE_SECTIONS, type FeatureItem, type FeatureSection } from '../../shared/nav/features';
-import { FeatureIcon, buttonClassName } from '../../shared/components/ui';
+import { FeatureIcon, ProductWordmark, buttonClassName } from '../../shared/components/ui';
 import { GlobalSearch } from '../../shared/components/GlobalSearch';
 import { api } from '../../shared/services/api';
 import { fetchWithCache } from '../../shared/lib/query-cache';
@@ -746,9 +746,7 @@ export function AppShell() {
         <aside id="shell-sidebar" className={`shell__sidebar${open ? ' is-open' : ''}`}>
           <div className="shell__brand">
             <img src="/logo.svg" alt="YSK Limited" width={30} height={30} />
-            <span className="arch-wordmark">
-              YSK<span className="arch-wordmark__accent">.SERVER</span>
-            </span>
+            <ProductWordmark />
             <button
               type="button"
               className="btn btn--ghost btn--sm shell__drawer-close"
@@ -899,9 +897,7 @@ export function AppShell() {
             {!compactChrome ? (
               <Link to="/" className="shell__brand-top">
                 <img src="/logo.svg" alt="YSK Limited" width={30} height={30} />
-                <span className="arch-wordmark">
-                  YSK<span className="arch-wordmark__accent">.SERVER</span>
-                </span>
+                <ProductWordmark />
               </Link>
             ) : null}
 
@@ -970,7 +966,7 @@ export function AppShell() {
             >
               <div className="arch-shell shell__mega-grid">
                 <div className="shell__mega-intro">
-                  <div className="arch-eyebrow">YSK.SERVER</div>
+                  <ProductWordmark />
                   <h2 className="shell__mega-title">
                     {t(activeMegaGroup.labelKey, { defaultValue: activeMegaGroup.id })}
                   </h2>
@@ -1090,7 +1086,7 @@ export function AppShell() {
                     <span className="arch-footer__brand-text">YSK LIMITED</span>
                   </Link>
                   <div className="arch-footer__meta">
-                    <div>YSK.SERVER{panelVersion ? ` · v${panelVersion}` : ''}</div>
+                    <div>{PRODUCT_NAME}{panelVersion ? ` · v${panelVersion}` : ''}</div>
                     {hostLabel ? <div>{hostLabel}</div> : null}
                   </div>
                   {updatesBadge.panelUpdateAvailable && updatesBadge.panelLatest ? (
