@@ -261,4 +261,14 @@ describe('AppShell full interactions', () => {
     renderShell('/');
     expect(screen.getByText('admin')).toBeInTheDocument();
   });
+
+  it('shows YSK Server in chrome, not YSK.SERVER', () => {
+    installFetchMock(shellRoutes());
+    renderShell('/');
+    const marks = Array.from(document.querySelectorAll('.arch-wordmark'));
+    expect(marks.length).toBeGreaterThan(0);
+    expect(marks.every((el) => el.textContent === 'YSK Server')).toBe(true);
+    expect(document.body.textContent).toMatch(/YSK Server/);
+    expect(document.body.textContent).not.toMatch(/YSK\.SERVER/);
+  });
 });

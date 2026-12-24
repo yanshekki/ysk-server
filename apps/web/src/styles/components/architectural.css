@@ -77,7 +77,7 @@
   line-height: 1.3;
 }
 
-/* Brand wordmark (YSK.SERVER) */
+/* Brand wordmark (YSK Server) — keep title case; do not uppercase to YSK.SERVER */
 .arch-wordmark {
   font-family: var(--font-mono);
   font-size: 0.875rem;
@@ -85,7 +85,7 @@
   letter-spacing: 0.16em;
   color: var(--text-main);
   white-space: nowrap;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .arch-wordmark__accent {
