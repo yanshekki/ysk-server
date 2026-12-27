@@ -139,6 +139,8 @@ export { PresetChips } from './PresetChips';
 export type { PresetChipsProps, PresetChipOption } from './PresetChips';
 export { FeatureIcon } from './FeatureIcon';
 export type { FeatureIconProps } from './FeatureIcon';
+export { ProductWordmark } from './ProductWordmark';
+export type { ProductWordmarkProps } from './ProductWordmark';
 export { Drawer } from './Drawer';
 export type { DrawerProps } from './Drawer';
 export { Sparkline, MetricRing } from './Sparkline';

@@ -27,6 +27,10 @@ describe('LegalPage', () => {
     expect(screen.getByText(/english version controls/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/username/i)).not.toBeInTheDocument();
     expect(document.querySelector('[data-legal-doc="index"]')).toBeTruthy();
+    const marks = Array.from(document.querySelectorAll('.arch-wordmark'));
+    expect(marks.length).toBeGreaterThan(0);
+    expect(marks.every((el) => el.textContent === 'YSK Server')).toBe(true);
+    expect(screen.queryByText('YSK.SERVER')).not.toBeInTheDocument();
   });
 
   it('shows Terms, Privacy, and Disclaimer articles', () => {
@@ -87,5 +91,9 @@ describe('LoginPage legal footer', () => {
       'href',
       '/legal/disclaimer',
     );
+    const marks = Array.from(document.querySelectorAll('.arch-wordmark'));
+    expect(marks.length).toBeGreaterThan(0);
+    expect(marks.every((el) => el.textContent === 'YSK Server')).toBe(true);
+    expect(screen.queryByText('YSK.SERVER')).not.toBeInTheDocument();
   });
 });

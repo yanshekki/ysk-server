@@ -12,7 +12,7 @@ import {
   type LocaleCode,
   type BtShareStats,
 } from 'ysk-server-shared';
-import { Alert, Button, FeatureIcon, Field, FormActions } from '../shared/components/ui';
+import { Alert, Button, FeatureIcon, Field, FormActions, ProductWordmark } from '../shared/components/ui';
 import { useTheme } from '../shared/stores/theme-store';
 import { toast } from '../shared/stores/toast-store';
 import { setAppLocale } from '../shared/lib/i18n';
@@ -591,9 +591,7 @@ export function PublicSharePage() {
               height={32}
             />
             <span className="pub-share__brand-text">
-              <span className="arch-wordmark">
-                YSK<span className="arch-wordmark__accent">.SERVER</span>
-              </span>
+              <ProductWordmark />
               <span className="pub-share__company">{product} · {company}</span>
             </span>
           </a>
