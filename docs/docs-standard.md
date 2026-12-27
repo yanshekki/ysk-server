@@ -2,7 +2,7 @@
 
 > Language: English | [中文](./docs-standard-ZH.md)
 
-**Scope:** formal product docs under `docs/`, `CONTRIBUTING*`, and root `README*` (**101** gated EN/ZH pairs in v1.5.0).  
+**Scope:** formal product docs under `docs/`, `CONTRIBUTING*`, and root `README*` (**102** gated EN/ZH pairs in v1.5.1).  
 **Not in scope:** UI locale JSON (`packages/shared/locales`), archived notes (`docs/_archive/`).
 
 ---
@@ -138,7 +138,7 @@ Global flags (`--json`, `--execute`, `--data-dir`, `--locale`, `--limit`) and ex
 
 ```bash
 pnpm gates                             # all 17 governance checks (incl. strict CLI parity)
-pnpm docs:bilingual                    # 101 formal EN/ZH structural pairs
+pnpm docs:bilingual                    # 102 formal EN/ZH structural pairs
 pnpm docs:check                        # bilingual + CLI parity check
 ```
 
@@ -156,4 +156,4 @@ See [docs-inventory.md](./docs-inventory.md) for domain × file × parity tracki
 - Editing generated UI locale JSON files directly (`packages/shared/locales` — managed via `pnpm i18n:rebuild` and [i18n.md](./i18n.md))  
 - Inventing fake CLI wrappers for the 5 intentional interactive browser surfaces
 
-*Last updated: 2026-12-21 — YSK Server v1.5.0.*
+*Last updated: 2026-12-27 — YSK Server v1.5.1.*

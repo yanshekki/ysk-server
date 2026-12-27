@@ -14,7 +14,7 @@ Language: [中文](README.zh.md) · English
 | **Website** | [https://ysk.hk/](https://ysk.hk/) |
 | **Product** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
 | **Contact** | [email@ysk.hk](mailto:email@ysk.hk) |
-| **Version** | 1.5.0 |
+| **Version** | 1.5.1 |
 | **License** | MIT |
 
 <p align="center">
@@ -64,6 +64,19 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 3. Change the password. Turn on 2FA.
 4. Issue a trusted panel certificate when you have a domain.
 
+## What's new in 1.5.1
+
+### Security
+- **i18next 27.2.17** — 27.2.16 nested interpolation via `$t()` `defaultValue` / `joinArrays` (GHSA-5xg9-f724-hv46); 27.2.17 quadratic unclosed placeholders (GHSA-w4q2-6pcp-m7vr). Stay on 27.x.
+- Weekly supply-chain pass. SnappyMail **3.3.3** and Roundcube **1.7.7** unchanged. `ip@2.0.1` via `bittorrent-tracker@11.2.3` is still unpatched upstream; no fork.
+
+### Dependency upgrades
+- i18next **27.2.17**, `react-i18next` **18.0.5**, Vite **8.4.6**, `@vitejs/plugin-react` **6.4.0**.
+
+### Internal & CI
+- This page keeps the latest three versions.
+- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.5.1** together.
+
 ## What's new in 1.5.0
 
 ### New features
@@ -95,18 +108,6 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 ### Internal & CI
 - This page keeps the latest three versions.
 - **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.2** together. Supersedes Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42).
-
-## What's new in 1.4.1
-
-### Security
-- **API review findings 1–20 and Low items in 21** — fail-closed unmatched GET, outbound SSRF pinning, 90-day TTL on new API keys, structured Compose YAML policy, object-level project mutate checks, streaming downloads, authenticated RPS/SSE limits, HttpOnly `ysk_session` cookie, required WebAuthn `userVerification`, impersonation audit, RPC `confirmPublic`, workspace-bounded tool roots, and related Low items (HSTS, CORS reflect, explicit scrypt). Compatibility kept for existing public binds and Bearer sessions. See [#39](https://github.com/yanshekki/ysk-server/pull/39).
-
-### Dependency upgrades
-- `yaml` **2.8.1** → **2.8.3** (Dependabot [#41](https://github.com/yanshekki/ysk-server/pull/41)).
-
-### Internal & CI
-- This page keeps the latest three versions.
-- **Packages** — `ysk-server`, `ysk-server-shared`, and `ysk-server-core` ship **1.4.1** together.
 
 [Full changelog](./CHANGELOG.md)
 

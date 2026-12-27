@@ -4,6 +4,23 @@
 
 分類順序：**新功能**、**改進**、**修正**、**安全**、**依賴升級**、**內部／CI**。空的分類會省略。英文：[CHANGELOG.md](./CHANGELOG.md)。
 
+## 1.5.1 — 2026-12-27
+
+### 安全
+- 每週供應鏈檢查。i18next **27.2.17**（含 27.2.16）。上游發布說明：GHSA-5xg9-f724-hv46（`$t()` 的 `defaultValue`／`joinArrays` 嵌套插值，27.2.16）同 GHSA-w4q2-6pcp-m7vr（未關閉佔位符二次方搜尋，27.2.17）。維持 27.x。GitHub Advisory Database 喺覆核時未公開呢兩個 GHSA 頁。
+- SnappyMail 維持 **3.3.3**。Roundcube 維持 **1.7.7**（`snappymail-3.3.3.tar.gz` 仍 HTTP 200，7 126 157 bytes；`roundcubemail-1.7.7-complete.tar.gz` 仍 HTTP 200，6 480 086 bytes）。
+- `ip@2.0.1`（經 `bittorrent-tracker@11.2.3`）原套件上游仍未修。tracker 只喺 UDP announce 解析呼叫 `ip.toString()`。面板 DDNS 用自己的公網 IP 檢查。不加 override 或 fork。見 [docs/security/2026-12-27-supply-chain-ZH.md](docs/security/2026-12-27-supply-chain-ZH.md)。
+
+### 依賴升級
+- 直接修補／次版本：i18next **27.2.15** → **27.2.17**、`react-i18next` **18.0.4** → **18.0.5**、Vite **8.4.4** → **8.4.6**、`@vitejs/plugin-react` **6.3.1** → **6.4.0**。
+- 發布用 npm CLI 維持 **11.21.3**（11.x 最新）。安裝程式釘維持 `pnpm@9.15.9`、`pm2@6.0.14`、`node-gyp-build@4.8.4`、`@simplewebauthn/server@14.2.1`。
+- 留在現有線：pnpm **9.15.9**（12.31.0 延後；需要同意）、npm CLI 12（需要同意）、pm2 7（需要同意）、Kotlin 編譯器 **2.1.0**。
+- `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一齊出 **1.5.1**。
+
+### 內部／CI
+- Actions 仍然 SHA 釘 checkout **v7.0.1**、setup-node **v7.2.0**、pnpm/action-setup **v6.1.1**。今週這三個都沒有更新的發布。
+- README 頁只保留最近三個版本（`1.5.1`、`1.5.0`、`1.4.2`）。更舊的記喺呢度。開住的 PR [#47](https://github.com/yanshekki/ysk-server/pull/47) 冇改。
+
 ## 1.5.0 — 2026-12-21
 
 ### 新功能
