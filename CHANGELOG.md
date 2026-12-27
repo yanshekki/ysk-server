@@ -4,6 +4,23 @@ This file is the full release history. `README.md` keeps only the latest three v
 
 Categories, in order: **New features**, **Improvements**, **Fixes**, **Security**, **Dependency upgrades**, **Internal & CI**. Empty categories are omitted. Chinese: [CHANGELOG.zh.md](./CHANGELOG.zh.md).
 
+## 1.5.1 — 2026-12-27
+
+### Security
+- Weekly supply-chain pass. i18next **27.2.17** (includes 27.2.16). Upstream release notes: GHSA-5xg9-f724-hv46 (`$t()` `defaultValue` / `joinArrays` nested interpolation, 27.2.16) and GHSA-w4q2-6pcp-m7vr (quadratic search on unclosed placeholders, 27.2.17). Stay on 27.x. GitHub Advisory Database pages for those GHSA ids were not public at review time.
+- SnappyMail stays **3.3.3**. Roundcube stays **1.7.7** (`snappymail-3.3.3.tar.gz` still HTTP 200, 7 126 157 bytes; `roundcubemail-1.7.7-complete.tar.gz` still HTTP 200, 6 480 086 bytes).
+- `ip@2.0.1` (via `bittorrent-tracker@11.2.3`) still has no upstream patch on the original `ip` package. The tracker calls `ip.toString()` only, in UDP announce parsing. Panel DDNS uses its own public-IP checks. No override or fork. See [docs/security/2026-12-27-supply-chain.md](docs/security/2026-12-27-supply-chain.md).
+
+### Dependency upgrades
+- Direct patch/minor this week: i18next **27.2.15** → **27.2.17**, `react-i18next` **18.0.4** → **18.0.5**, Vite **8.4.4** → **8.4.6**, `@vitejs/plugin-react` **6.3.1** → **6.4.0**.
+- Release npm CLI stays **11.21.3** (latest 11.x). Installer pins stay `pnpm@9.15.9`, `pm2@6.0.14`, `node-gyp-build@4.8.4`, `@simplewebauthn/server@14.2.1`.
+- Left on the current line: pnpm **9.15.9** (12.31.0 deferred; needs consent), npm CLI 12 (needs consent), pm2 7 (needs consent), Kotlin compiler **2.1.0**.
+- `ysk-server`, `ysk-server-shared`, and `ysk-server-core` all ship **1.5.1**.
+
+### Internal & CI
+- Actions remain SHA-pinned at checkout **v7.0.1**, setup-node **v7.2.0**, and pnpm/action-setup **v6.1.1**. No newer release of those three.
+- README pages keep the latest three versions (`1.5.1`, `1.5.0`, `1.4.2`). Older notes remain here. Open PR [#47](https://github.com/yanshekki/ysk-server/pull/47) is unchanged.
+
 ## 1.5.0 — 2026-12-21
 
 ### New features

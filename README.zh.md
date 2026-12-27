@@ -14,7 +14,7 @@ Language: [English](README.md) · 中文
 | **網站** | [https://ysk.hk/](https://ysk.hk/) |
 | **產品** | [https://ysk.hk/products/ysk-server](https://ysk.hk/products/ysk-server) |
 | **聯絡** | [email@ysk.hk](mailto:email@ysk.hk) |
-| **版本** | 1.5.0 |
+| **版本** | 1.5.1 |
 | **授權** | MIT |
 
 <p align="center">
@@ -64,6 +64,19 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 3. 更改密碼。啟用 2FA。
 4. 取得域名後，為面板簽發受信任憑證。
 
+## 1.5.1 新內容
+
+### 安全
+- **i18next 27.2.17** — 27.2.16 經 `$t()` 的 `defaultValue`／`joinArrays` 嵌套插值（GHSA-5xg9-f724-hv46）；27.2.17 未關閉佔位符二次方搜尋（GHSA-w4q2-6pcp-m7vr）。維持 27.x。
+- 每週供應鏈檢查。SnappyMail **3.3.3** 同 Roundcube **1.7.7** 不變。`ip@2.0.1` 經 `bittorrent-tracker@11.2.3` 上游仍未修；不加 fork。
+
+### 依賴升級
+- i18next **27.2.17**、`react-i18next` **18.0.5**、Vite **8.4.6**、`@vitejs/plugin-react` **6.4.0**。
+
+### 內部／CI
+- 本頁只保留最近三個版本。
+- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.5.1**。
+
 ## 1.5.0 新內容
 
 ### 新功能
@@ -95,18 +108,6 @@ curl -fsSL https://raw.githubusercontent.com/yanshekki/ysk-server/main/install.s
 ### 內部／CI
 - 本頁只保留最近三個版本。
 - **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.4.2**。取代 Dependabot [#42](https://github.com/yanshekki/ysk-server/pull/42)。
-
-## 1.4.1 新內容
-
-### 安全
-- **關閉 API 安全審查發現 1–20 及第 21 項中的 Low 項** — 未匹配 GET fail-closed、出站 SSRF 釘選、新 API 金鑰 90 日到期、結構化 Compose YAML 政策、專案物件級變更檢查、串流下載、已認證 RPS／SSE 限制、HttpOnly `ysk_session` Cookie、WebAuthn `userVerification`、冒充審計、RPC `confirmPublic`、工具根目錄沙箱，以及 HSTS／CORS／scrypt 等 Low 項。既有公開綁定與 Bearer 工作階段維持兼容。見 [#39](https://github.com/yanshekki/ysk-server/pull/39)。
-
-### 依賴升級
-- `yaml` **2.8.1** → **2.8.3**（Dependabot [#41](https://github.com/yanshekki/ysk-server/pull/41)）。
-
-### 內部／CI
-- 本頁只保留最近三個版本。
-- **套件** — `ysk-server`、`ysk-server-shared`、`ysk-server-core` 一同發佈 **1.4.1**。
 
 [完整變更紀錄](./CHANGELOG.zh.md)
 
